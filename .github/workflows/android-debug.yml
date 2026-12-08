@@ -84,10 +84,17 @@ jobs:
           BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.1"
           "$BUILD_TOOLS/apksigner" verify --verbose --print-certs build/Juntos-debug.apk
           "$BUILD_TOOLS/zipalign" -c -v 4 build/Juntos-debug.apk
-          "$BUILD_TOOLS/aapt" dump badging build/Juntos-debug.apk | tee build/apk-metadata.txt
-          grep -q "package: name='com.juntoscoop.game.preview'" build/apk-metadata.txt
-          grep -q "sdkVersion:'24'" build/apk-metadata.txt
-          grep -q "targetSdkVersion:" build/apk-metadata.txt
+          APKANALYZER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name apkanalyzer | sort | tail -n 1)"
+          test -x "$APKANALYZER"
+          APP_ID="$("$APKANALYZER" manifest application-id build/Juntos-debug.apk)"
+          MIN_SDK="$("$APKANALYZER" manifest min-sdk build/Juntos-debug.apk)"
+          TARGET_SDK="$("$APKANALYZER" manifest target-sdk build/Juntos-debug.apk)"
+          VERSION="$("$APKANALYZER" manifest version-name build/Juntos-debug.apk)"
+          printf 'applicationId=%s\nminSdk=%s\ntargetSdk=%s\nversion=%s\n' "$APP_ID" "$MIN_SDK" "$TARGET_SDK" "$VERSION" | tee build/apk-metadata.txt
+          test "$APP_ID" = "com.juntoscoop.game.preview"
+          test "$MIN_SDK" = "24"
+          test -n "$TARGET_SDK"
+          test "$VERSION" = "0.1.1-preview"
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
