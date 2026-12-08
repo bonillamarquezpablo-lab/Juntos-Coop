@@ -1,0 +1,253 @@
+extends Node3D
+
+const PLAYER_SCENE: PackedScene = preload("res://scenes/player/player_avatar.tscn")
+
+@onready var world: WorldBuilder = $World
+@onready var player_spawner: MultiplayerSpawner = $PlayerSpawner
+
+var players: Dictionary = {}
+var local_player: PlayerAvatar
+var main_camera: Camera3D
+var menu: MainMenu
+var hud: GameHUD
+var is_solo_mode: bool = false
+var _game_started: bool = false
+var _gate_open: bool = false
+var _collected_hearts: Dictionary = {}
+var _victory_reached: bool = false
+var _metric_timer: float = 0.0
+
+func _ready() -> void:
+	player_spawner.spawn_function = Callable(self, "_spawn_player")
+	_build_camera()
+	_build_menu()
+	_connect_network_signals()
+
+func _process(delta: float) -> void:
+	if not _game_started:
+		return
+	if not is_instance_valid(local_player):
+		local_player = players.get(multiplayer.get_unique_id())
+	if is_instance_valid(local_player) and is_instance_valid(main_camera):
+		var target := local_player.global_position + Vector3(0.0, 7.8, 10.5)
+		main_camera.global_position = main_camera.global_position.lerp(target, 1.0 - exp(-5.5 * delta))
+		main_camera.look_at(local_player.global_position + Vector3(0.0, 0.85, -1.5), Vector3.UP)
+	if is_instance_valid(hud):
+		_metric_timer += delta
+		if _metric_timer >= 0.25:
+			_metric_timer = 0.0
+			hud.update_metrics(Engine.get_frames_per_second(), delta * 1000.0, players.size(), _collected_hearts.size())
+
+func _physics_process(_delta: float) -> void:
+	if not _game_started:
+		return
+	if is_instance_valid(local_player) and is_instance_valid(hud):
+		local_player.set_move_input(hud.move_vector)
+		if hud.consume_jump_request():
+			local_player.request_jump()
+	if multiplayer.is_server() or not NetworkSession.is_active():
+		_update_objectives()
+
+func _build_camera() -> void:
+	main_camera = Camera3D.new()
+	main_camera.name = "GameCamera"
+	main_camera.position = Vector3(0.0, 8.0, 11.0)
+	main_camera.current = true
+	main_camera.fov = 68.0
+	add_child(main_camera)
+
+func _build_menu() -> void:
+	menu = MainMenu.new()
+	add_child(menu)
+	menu.play_solo_requested.connect(_start_solo)
+	menu.host_requested.connect(_start_host)
+	menu.join_requested.connect(_join_host)
+
+func _connect_network_signals() -> void:
+	NetworkSession.peer_connected.connect(_on_peer_connected)
+	NetworkSession.peer_disconnected.connect(_on_peer_disconnected)
+	NetworkSession.connected_to_server.connect(_on_connected_to_server)
+	NetworkSession.connection_failed.connect(_on_connection_failed)
+	NetworkSession.server_disconnected.connect(_on_server_disconnected)
+	NetworkSession.status_changed.connect(_on_network_status_changed)
+
+func _start_solo() -> void:
+	NetworkSession.shutdown(false)
+	is_solo_mode = true
+	players.clear()
+	_collected_hearts.clear()
+	_gate_open = true
+	_victory_reached = false
+	world.set_gate_open(true)
+	var player := _spawn_player(1)
+	add_child(player)
+	_start_game_ui("Modo práctica · Puedes recorrer el nivel sin compañero.")
+
+func _start_host() -> void:
+	var result: Error = NetworkSession.start_host()
+	if result != OK:
+		menu.show_status("No se pudo crear la partida. Prueba de nuevo.")
+		return
+	is_solo_mode = false
+	players.clear()
+	_collected_hearts.clear()
+	_gate_open = false
+	_victory_reached = false
+	world.set_gate_open(false)
+	player_spawner.spawn(multiplayer.get_unique_id())
+	var addresses := NetworkSession.get_local_ipv4_addresses()
+	var status := "Esperando a tu compañero…"
+	if not addresses.is_empty():
+		status += "\nIP: " + " / ".join(addresses) + " · Puerto %d" % NetworkSession.PORT
+	_start_game_ui(status)
+
+func _join_host(ip_address: String) -> void:
+	var result: Error = NetworkSession.join_host(ip_address)
+	if result != OK:
+		menu.show_status("Escribe una IP válida y comprueba la misma Wi-Fi.")
+	else:
+		menu.show_status("Conectando… Mantén el juego abierto.")
+
+func _on_connected_to_server() -> void:
+	is_solo_mode = false
+	_start_game_ui("Conectado. Esperando sincronización de jugadores…")
+	call_deferred("_find_local_player")
+
+func _on_peer_connected(peer_id: int) -> void:
+	if not multiplayer.is_server() or players.size() >= 2:
+		return
+	player_spawner.spawn(peer_id)
+	if is_instance_valid(hud):
+		hud.set_network_status("Compañero conectado · Activad los dos pulsadores.")
+
+func _on_peer_disconnected(peer_id: int) -> void:
+	var disconnected_player: Node = players.get(peer_id)
+	if is_instance_valid(disconnected_player) and multiplayer.is_server():
+		player_spawner.despawn(disconnected_player)
+	players.erase(peer_id)
+	if is_instance_valid(hud):
+		hud.set_network_status("Tu compañero se ha desconectado. La sesión LAN sigue abierta.")
+	if local_player == disconnected_player:
+		local_player = null
+
+func _on_connection_failed() -> void:
+	NetworkSession.shutdown(false)
+	_return_to_menu("No se pudo conectar. Revisa la IP y la red Wi-Fi.")
+
+func _on_server_disconnected() -> void:
+	_return_to_menu("Se perdió la conexión con el anfitrión.")
+
+func _on_network_status_changed(message: String) -> void:
+	if is_instance_valid(menu) and not _game_started:
+		menu.show_status(message)
+
+func _start_game_ui(status: String) -> void:
+	_game_started = true
+	if is_instance_valid(menu):
+		menu.queue_free()
+		menu = null
+	hud = GameHUD.new()
+	add_child(hud)
+	hud.return_to_menu_requested.connect(_return_to_menu)
+	hud.set_network_status(status)
+	call_deferred("_find_local_player")
+
+func _find_local_player() -> void:
+	var local_id := multiplayer.get_unique_id()
+	local_player = players.get(local_id)
+	if is_instance_valid(local_player) and is_instance_valid(main_camera):
+		main_camera.global_position = local_player.global_position + Vector3(0.0, 7.8, 10.5)
+		main_camera.look_at(local_player.global_position + Vector3(0.0, 0.85, -1.5), Vector3.UP)
+
+func _spawn_player(data: Variant) -> Node:
+	var peer_id := int(data)
+	var player := PLAYER_SCENE.instantiate() as PlayerAvatar
+	player.name = "Player_%d" % peer_id
+	player.set_multiplayer_authority(peer_id)
+	player.player_color = Color("#f08d78") if peer_id == 1 else Color("#62c8ca")
+	player.position = Vector3(-2.2 if peer_id == 1 else 2.2, 0.0, 2.0)
+	players[peer_id] = player
+	player.tree_exited.connect(_on_player_tree_exited.bind(peer_id))
+	return player
+
+func _on_player_tree_exited(peer_id: int) -> void:
+	players.erase(peer_id)
+	if multiplayer.get_unique_id() == peer_id:
+		local_player = null
+
+func _update_objectives() -> void:
+	if not _gate_open and not is_solo_mode:
+		var first_owner := -1
+		var second_owner := -1
+		for peer_id: int in players:
+			var player: PlayerAvatar = players[peer_id]
+			if not is_instance_valid(player):
+				continue
+			if world.is_player_on_pad(player, 0):
+				first_owner = peer_id
+			if world.is_player_on_pad(player, 1):
+				second_owner = peer_id
+		if first_owner != -1 and second_owner != -1 and first_owner != second_owner:
+			if NetworkSession.is_active():
+				rpc("apply_gate_open", true)
+			else:
+				apply_gate_open(true)
+
+	for heart_index: int in range(world.HEART_POSITIONS.size()):
+		if _collected_hearts.has(heart_index):
+			continue
+		for player_value in players.values():
+			var player: PlayerAvatar = player_value
+			if is_instance_valid(player) and world.is_player_touching_heart(player, heart_index):
+				if NetworkSession.is_active():
+					rpc("apply_heart_collected", heart_index)
+				else:
+					apply_heart_collected(heart_index)
+				break
+
+	var required_players: int = 1 if is_solo_mode else 2
+	if not _victory_reached and players.size() >= required_players:
+		var arrived := 0
+		for player_value in players.values():
+			var player: PlayerAvatar = player_value
+			if is_instance_valid(player) and player.global_position.z < -52.0:
+				arrived += 1
+		if arrived >= required_players:
+			if NetworkSession.is_active():
+				rpc("apply_victory")
+			else:
+				apply_victory()
+
+@rpc("authority", "call_local", "reliable")
+func apply_gate_open(open: bool) -> void:
+	_gate_open = open
+	world.set_gate_open(open)
+	if is_instance_valid(hud):
+		hud.set_objective("¡Puerta abierta! Avanzad juntos." if open else "Pisad los dos pulsadores a la vez.")
+
+@rpc("authority", "call_local", "reliable")
+func apply_heart_collected(heart_index: int) -> void:
+	if _collected_hearts.has(heart_index):
+		return
+	_collected_hearts[heart_index] = true
+	world.set_heart_collected(heart_index)
+	if is_instance_valid(hud):
+		hud.set_objective("Recuerdos encontrados: %d/3" % _collected_hearts.size())
+
+@rpc("authority", "call_local", "reliable")
+func apply_victory() -> void:
+	if _victory_reached:
+		return
+	_victory_reached = true
+	if is_instance_valid(hud):
+		hud.show_victory()
+
+func _return_to_menu(_message: String = "") -> void:
+	get_tree().paused = false
+	NetworkSession.shutdown(false)
+	get_tree().reload_current_scene()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE and _game_started:
+		if is_instance_valid(hud):
+			hud.call("_toggle_pause")
