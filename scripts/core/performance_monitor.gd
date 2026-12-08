@@ -33,7 +33,7 @@ func get_snapshot() -> Dictionary:
 	var average_ms := total_ms / float(_sample_count) if _sample_count > 0 else 0.0
 	var p50_ms := _percentile(samples, 0.50)
 	var p95_ms := _percentile(samples, 0.95)
-	var max_ms := samples.back() if not samples.is_empty() else 0.0
+	var max_ms: float = float(samples.back()) if not samples.is_empty() else 0.0
 
 	return {
 		"fps": Engine.get_frames_per_second(),
