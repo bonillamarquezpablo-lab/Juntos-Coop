@@ -11,7 +11,7 @@ var jugadores: Dictionary = {}
 var destinos: Dictionary = {}
 var yo: CharacterBody3D
 var camara: Camera3D
-var menu_ui: CanvasLayer
+var menu_ui
 var menu: Control
 var aviso: Label
 var ip_texto: LineEdit
