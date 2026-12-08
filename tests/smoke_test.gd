@@ -6,7 +6,7 @@ const PERFORMANCE_MONITOR_SCRIPT = preload("res://scripts/core/performance_monit
 var _failed: bool = false
 
 func _initialize() -> void:
-	call_deferred("_run_tests")
+	_run_tests()
 
 func _run_tests() -> void:
 	var main := MAIN_SCENE.instantiate()
