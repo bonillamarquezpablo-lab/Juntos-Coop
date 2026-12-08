@@ -1,14 +1,20 @@
 extends Node3D
 
 const PUERTO := 7777
+const WorldBuilderScript = preload("res://scripts/world/world_builder.gd")
+const PlayerFactoryScript = preload("res://scripts/player/player_factory.gd")
+const MainMenuScript = preload("res://scripts/ui/main_menu.gd")
+
 const BOTONES := [Vector3(-3, 0, -6), Vector3(3, 0, -16)]
-var jugadores := {}
-var destinos := {}
+
+var jugadores: Dictionary = {}
+var destinos: Dictionary = {}
 var yo: CharacterBody3D
-var camara := Camera3D.new()
-var menu := VBoxContainer.new()
-var aviso := Label.new()
-var ip_texto := LineEdit.new()
+var camara: Camera3D
+var menu_ui: CanvasLayer
+var menu: Control
+var aviso: Label
+var ip_texto: LineEdit
 var puerta: Node3D
 var barra: Node3D
 var dedo := -1
@@ -18,93 +24,43 @@ var saltar := false
 var aturdido := 0.0
 var control_z := 0.0
 var saliendo := false
-var corazones := []
+var corazones: Array[Node3D] = []
 
-func _ready():
+
+func _ready() -> void:
 	crear_mundo()
 	crear_menu()
 	multiplayer.peer_connected.connect(crear_jugador)
 	multiplayer.connected_to_server.connect(empezar)
 	multiplayer.connection_failed.connect(reiniciar)
 	multiplayer.server_disconnected.connect(reiniciar)
-	multiplayer.peer_disconnected.connect(func(_id): reiniciar())
+	multiplayer.peer_disconnected.connect(func(_id: int) -> void: reiniciar())
 
-func caja(pos: Vector3, tam: Vector3, color: Color, solida := true) -> Node3D:
-	var n := Node3D.new()
-	if solida:
-		n.free()
-		n = StaticBody3D.new()
-	var malla := MeshInstance3D.new()
-	var forma := BoxMesh.new()
-	forma.size = tam
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	forma.material = mat
-	malla.mesh = forma
-	n.add_child(malla)
-	if solida:
-		var c := CollisionShape3D.new()
-		var b := BoxShape3D.new()
-		b.size = tam
-		c.shape = b
-		n.add_child(c)
-	n.position = pos
-	add_child(n)
-	return n
 
-func crear_mundo():
-	caja(Vector3(0, -0.5, -8), Vector3(10, 1, 24), Color.SEA_GREEN)
-	caja(Vector3(0, -0.5, -32), Vector3(10, 1, 18), Color.SEA_GREEN)
-	for b in BOTONES:
-		caja(b + Vector3(0, 0.05, 0), Vector3(2, 0.1, 2), Color.GOLD, false)
-	puerta = caja(Vector3(0, 2.5, -12), Vector3(16, 5, 0.5), Color.SADDLE_BROWN)
-	barra = caja(Vector3(0, 0.5, -30), Vector3(10, 0.4, 0.4), Color.RED, false)
-	caja(Vector3(0, 0.05, -39), Vector3(10, 0.1, 3), Color.WHITE, false)
-	for pos in [Vector3(3, 0.7, -3), Vector3(-3, 0.7, -18), Vector3(4, 0.7, -34)]:
-		corazones.append(caja(pos, Vector3(0.5, 0.5, 0.5), Color.DEEP_PINK, false))
-	var sol := DirectionalLight3D.new()
-	sol.rotation_degrees = Vector3(-55, 30, 0)
-	add_child(sol)
-	var cielo := WorldEnvironment.new()
-	cielo.environment = Environment.new()
-	cielo.environment.background_mode = Environment.BG_COLOR
-	cielo.environment.background_color = Color.SKY_BLUE
-	cielo.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	cielo.environment.ambient_light_color = Color(0.5, 0.5, 0.5)
-	add_child(cielo)
-	add_child(camara)
-	camara.position = Vector3(0, 7, 9)
-	camara.rotation_degrees.x = -35
+func crear_mundo() -> void:
+	var world_data: Dictionary = WorldBuilderScript.new().build(self)
+	puerta = world_data["door"]
+	barra = world_data["bar"]
+	corazones = world_data["hearts"]
+	camara = world_data["camera"]
 
-func crear_menu():
-	var capa := CanvasLayer.new()
-	add_child(capa)
-	aviso.position = Vector2(40, 30)
-	aviso.add_theme_font_size_override("font_size", 28)
-	capa.add_child(aviso)
-	for dato in [["(  ) Arrastra para moverte", Control.PRESET_BOTTOM_LEFT], ["Toca para SALTAR", Control.PRESET_BOTTOM_RIGHT]]:
-		var guia := Label.new()
-		guia.text = dato[0]
-		guia.add_theme_font_size_override("font_size", 30)
-		capa.add_child(guia)
-		guia.set_anchors_and_offsets_preset(dato[1], Control.PRESET_MODE_MINSIZE, 50)
-	menu.position = Vector2(440, 200)
-	menu.custom_minimum_size.x = 400
-	menu.theme = Theme.new()
-	menu.theme.default_font_size = 36
-	capa.add_child(menu)
-	boton("Crear partida", crear_partida)
-	ip_texto.placeholder_text = "IP de tu pareja"
-	menu.add_child(ip_texto)
-	boton("Unirse", unirse)
 
-func boton(texto: String, accion: Callable):
-	var b := Button.new()
-	b.text = texto
-	b.pressed.connect(accion)
-	menu.add_child(b)
+func crear_menu() -> void:
+	menu_ui = MainMenuScript.new()
+	add_child(menu_ui)
+	menu = menu_ui.menu_panel
+	aviso = menu_ui.status_label
+	ip_texto = menu_ui.ip_input
+	menu_ui.host_requested.connect(crear_partida)
+	menu_ui.join_requested.connect(_unirse_a_direccion)
 
-func crear_partida():
+
+func _unirse_a_direccion(address: String) -> void:
+	ip_texto.text = address
+	unirse()
+
+
+func crear_partida() -> void:
 	var red := ENetMultiplayerPeer.new()
 	if red.create_server(PUERTO, 1) != OK:
 		aviso.text = "No se pudo crear la partida"
@@ -115,121 +71,137 @@ func crear_partida():
 	for ip in IP.get_local_addresses():
 		if ip.begins_with("192.168.") or ip.begins_with("10.") or ip.begins_with("172."):
 			ips.append(ip)
-	aviso.text = "Tu IP: " + " o ".join(ips)
+	aviso.text = "Tu IP: " + (" o ".join(ips) if not ips.is_empty() else "No se detectó una IP Wi-Fi")
 
-func unirse():
+
+func unirse() -> void:
+	var address := ip_texto.text.strip_edges()
+	if address.is_empty():
+		aviso.text = "Escribe la IP de quien ha creado la partida"
+		return
 	var red := ENetMultiplayerPeer.new()
-	if red.create_client(ip_texto.text.strip_edges(), PUERTO) != OK:
+	if red.create_client(address, PUERTO) != OK:
 		aviso.text = "IP no válida"
 		return
 	multiplayer.multiplayer_peer = red
 	aviso.text = "Conectando..."
 
-func empezar():
-	menu.hide()
+
+func empezar() -> void:
+	menu_ui.show_game(true)
 	aviso.text = ""
 	crear_jugador(multiplayer.get_unique_id())
 	yo = jugadores[multiplayer.get_unique_id()]
 
-func crear_jugador(id: int):
+
+func crear_jugador(id: int) -> void:
 	if jugadores.has(id):
 		return
-	var p := CharacterBody3D.new()
-	var malla := MeshInstance3D.new()
-	var capsula := CapsuleMesh.new()
-	capsula.radius = 0.4
-	capsula.height = 1.6
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color.HOT_PINK if id == 1 else Color.DODGER_BLUE
-	capsula.material = mat
-	malla.mesh = capsula
-	p.add_child(malla)
-	var c := CollisionShape3D.new()
-	var forma := CapsuleShape3D.new()
-	forma.radius = 0.4
-	forma.height = 1.6
-	c.shape = forma
-	p.add_child(c)
-	p.position = Vector3(-1.5 if id == 1 else 1.5, 1, 0)
-	add_child(p)
-	jugadores[id] = p
+	var player := PlayerFactoryScript.create_player(id)
+	player.position = Vector3(-1.5 if id == 1 else 1.5, 1, 0)
+	add_child(player)
+	jugadores[id] = player
 
-func reiniciar():
+
+func reiniciar() -> void:
 	if saliendo:
 		return
 	saliendo = true
 	multiplayer.set_deferred("multiplayer_peer", null)
 	get_tree().reload_current_scene.call_deferred()
 
+
 @rpc("any_peer", "call_remote", "unreliable_ordered")
-func mover(pos: Vector3):
+func mover(pos: Vector3) -> void:
 	destinos[multiplayer.get_remote_sender_id()] = pos
 
-func _unhandled_input(e):
-	if e is InputEventScreenTouch:
-		if e.pressed:
-			if e.position.x < get_viewport().get_visible_rect().size.x / 2:
-				dedo = e.index
-				origen = e.position
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			if event.position.x < get_viewport().get_visible_rect().size.x / 2:
+				dedo = event.index
+				origen = event.position
 			else:
 				saltar = true
-		elif e.index == dedo:
+		elif event.index == dedo:
 			dedo = -1
 			palanca = Vector2.ZERO
-	elif e is InputEventScreenDrag and e.index == dedo:
-		palanca = ((e.position - origen) / 100.0).limit_length(1.0)
+	elif event is InputEventScreenDrag and event.index == dedo:
+		palanca = ((event.position - origen) / 100.0).limit_length(1.0)
 
-func _physics_process(delta):
-	barra.rotate_y(delta * 1.8)
+
+func _physics_process(delta: float) -> void:
+	if barra != null:
+		barra.rotate_y(delta * 1.8)
 	if yo == null or saliendo:
 		return
-	var dir := (Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down") + palanca).limit_length(1.0)
+
+	var direction := (Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down") + palanca).limit_length(1.0)
 	aturdido -= delta
-	if aturdido <= 0:
-		yo.velocity.x = dir.x * 6
-		yo.velocity.z = dir.y * 6
-	yo.velocity.y -= 20 * delta
+	if aturdido <= 0.0:
+		yo.velocity.x = direction.x * 6.0
+		yo.velocity.z = direction.y * 6.0
+	yo.velocity.y -= 20.0 * delta
+
 	if yo.is_on_floor() and (saltar or Input.is_action_just_pressed("ui_accept")):
-		yo.velocity.y = 8
+		yo.velocity.y = 8.0
 	saltar = false
-	var golpe := barra.to_local(yo.position)
-	if abs(golpe.x) < 5 and abs(golpe.z) < 0.6 and yo.position.y < 1.4:
+
+	var hit_local := barra.to_local(yo.position)
+	if abs(hit_local.x) < 5.0 and abs(hit_local.z) < 0.6 and yo.position.y < 1.4:
 		yo.velocity = Vector3(0, 5, 9)
 		aturdido = 0.5
+
 	yo.move_and_slide()
+	_actualizar_animacion(direction)
+
 	if yo.is_on_floor():
-		if yo.position.z < -23:
-			control_z = -25
-		elif yo.position.z < -13:
-			control_z = -14
-	if yo.position.y < -6:
+		if yo.position.z < -23.0:
+			control_z = -25.0
+		elif yo.position.z < -13.0:
+			control_z = -14.0
+	if yo.position.y < -6.0:
 		yo.position = Vector3(0, 2, control_z)
 		yo.velocity = Vector3.ZERO
+
 	camara.position = yo.position + Vector3(0, 7, 9)
 	if jugadores.size() == 2:
 		mover.rpc(yo.position)
+
 	var abierta := false
-	var en_meta := 0
+	var jugadores_en_meta := 0
 	for id in jugadores:
-		var p = jugadores[id]
-		if p != yo and destinos.has(id):
-			p.position = p.position.lerp(destinos[id], 0.4)
-		for b in BOTONES:
-			if Vector2(p.position.x - b.x, p.position.z - b.z).length() < 1.2 and p.position.y < 1.5:
+		var player: CharacterBody3D = jugadores[id]
+		if player != yo and destinos.has(id):
+			player.position = player.position.lerp(destinos[id], 0.4)
+		for button_position in BOTONES:
+			if Vector2(player.position.x - button_position.x, player.position.z - button_position.z).length() < 1.2 and player.position.y < 1.5:
 				abierta = true
-		if p.position.z < -37.5:
-			en_meta += 1
-	var recogidos := 0
-	for c in corazones:
-		c.rotate_y(delta * 2)
-		for p in jugadores.values():
-			if p.position.distance_to(c.position) < 1.0:
-				c.visible = false
-		if not c.visible:
-			recogidos += 1
+		if player.position.z < -37.5:
+			jugadores_en_meta += 1
+
+	var collected := 0
+	for heart in corazones:
+		heart.rotate_y(delta * 2.0)
+		for player in jugadores.values():
+			if player.position.distance_to(heart.position) < 1.0:
+				heart.visible = false
+		if not heart.visible:
+			collected += 1
+
 	puerta.visible = not abierta
 	puerta.get_child(1).disabled = abierta
-	if en_meta == 2:
+	if jugadores_en_meta == 2:
 		aviso.text = "¡Lo habéis conseguido juntos!"
 	elif jugadores.size() == 2:
-		aviso.text = "Corazones: %d/3" % recogidos
+		aviso.text = "Corazones: %d/3" % collected
+
+
+func _actualizar_animacion(direction: Vector2) -> void:
+	var animator := yo.get_node_or_null("AnimationPlayer") as AnimationPlayer
+	if animator == null:
+		return
+	var target_animation := "Walk" if direction.length() > 0.12 else "Idle"
+	if animator.current_animation != target_animation:
+		animator.play(target_animation)
