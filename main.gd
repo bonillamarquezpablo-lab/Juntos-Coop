@@ -202,6 +202,6 @@ func _actualizar_animacion(direction: Vector2) -> void:
 	var animator := yo.get_node_or_null("AnimationPlayer") as AnimationPlayer
 	if animator == null:
 		return
-	var target_animation := "Walk" if direction.length() > 0.12 else "Idle"
+	var target_animation := "Jump" if not yo.is_on_floor() else ("Walk" if direction.length() > 0.12 else "Idle")
 	if animator.current_animation != target_animation:
 		animator.play(target_animation)
