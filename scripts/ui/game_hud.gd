@@ -99,9 +99,16 @@ func consume_jump_request() -> bool:
 	_jump_pending = false
 	return requested
 
-func update_metrics(fps: int, frame_ms: float, player_count: int, hearts_collected: int) -> void:
-	if is_instance_valid(_metrics_label):
-		_metrics_label.text = "%d FPS  ·  %.1f ms  ·  Jugadores %d/2  ·  Recuerdos %d/3" % [fps, frame_ms, player_count, hearts_collected]
+func update_metrics(snapshot: Dictionary, player_count: int, hearts_collected: int) -> void:
+	if not is_instance_valid(_metrics_label):
+		return
+	var fps := int(snapshot.get("fps", 0))
+	var p95_ms := float(snapshot.get("frame_ms_p95", 0.0))
+	var max_ms := float(snapshot.get("frame_ms_max", 0.0))
+	var render_objects := int(snapshot.get("render_objects", 0))
+	var draw_calls := int(snapshot.get("draw_calls", 0))
+	var memory_mb := float(snapshot.get("static_memory_mb", 0.0))
+	_metrics_label.text = "%d FPS · P95 %.1f ms · Pico %.1f ms · Obj %d · Draw %d · %.0f MB · Jugadores %d/2 · Recuerdos %d/3" % [fps, p95_ms, max_ms, render_objects, draw_calls, memory_mb, player_count, hearts_collected]
 
 func set_network_status(message: String) -> void:
 	if is_instance_valid(_objective_label):
