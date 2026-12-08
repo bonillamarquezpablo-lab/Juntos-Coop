@@ -1,43 +1,40 @@
 # Auditoría de la base recibida
 
-Fuente inspeccionada: archivo `juntos.zip` entregado para este proyecto.
+Fuente inicial inspeccionada: archivo `juntos.zip` entregado para este proyecto. Revisión de código actualizada en la rama `feature/android-foundation-menu-world`.
 
-## Contenido encontrado
+## Contenido encontrado en la base original
 
 - `project.godot`: proyecto Godot 4, renderizador móvil, límite configurado de 60 FPS y resolución base 1280×720.
 - `main.tscn`: escena principal 3D que instancia `main.gd`.
-- `main.gd`: creación del escenario, menú, dos jugadores, controles táctiles, obstáculos, corazones y lógica básica de conexión.
-- `export_presets.cfg`: preset de exportación Android con arquitectura arm64-v8a e Internet habilitado.
-- `LEEME.txt`: indica Godot 4.7.2, Android, Wi-Fi local, puerto 7777 y objetivo de 60 FPS en Xiaomi Mi 11 Pro.
-- `debug.keystore`: venía dentro del ZIP original; se ha omitido de esta base para no versionar material de firma.
+- `main.gd`: escenario, menú, dos jugadores, controles táctiles, obstáculos y conexión básica.
+- `export_presets.cfg`: preset Android inicial con arquitectura arm64-v8a e Internet habilitado.
+- `LEEME.txt` de la fuente original: indica Godot 4.7.2, Android, Wi-Fi local, puerto 7777 y objetivo de 60 FPS.
+- `debug.keystore`: venía dentro del ZIP original; se omitió de esta base para no versionar material de firma.
 
-## Lo que ya hace el prototipo
+## Cambios de arquitectura en la rama de trabajo
 
-- Crea una pequeña pista con suelo, puerta, barra móvil, botones y objetos coleccionables.
-- Permite crear partida como anfitrión y unirse indicando una IP.
-- Usa `ENetMultiplayerPeer` y RPC para transmitir la posición del jugador.
-- Permite moverse y saltar mediante controles táctiles.
-- La puerta se abre al pisar los dos botones y el nivel termina cuando ambos llegan a la meta.
+- `scripts/world/world_builder.gd`: construye el escenario y devuelve referencias a puerta, obstáculo, coleccionables y cámara.
+- `scripts/player/player_factory.gd`: crea el cuerpo temporal, colisión y animaciones provisionales.
+- `scripts/ui/main_menu.gd`: crea un menú adaptable y ayudas táctiles.
+- `main.gd`: conserva la orquestación de sesión, entrada, física y reglas, delegando construcción del mundo, jugador y menú.
+
+La extracción es incremental: no se ha sustituido el motor ni se ha borrado el prototipo original.
 
 ## Límites y riesgos técnicos conocidos
 
 - La conexión está planteada para Wi-Fi local y dirección IP; no hay salas por código, emparejamiento, relay ni servicio de servidor para jugar desde redes distintas.
-- La sincronización actual no debe considerarse multijugador validado: `main.gd` envía posiciones mediante un RPC no fiable ordenado, pero no define una autoridad de partida completa ni sincroniza explícitamente un estado autoritativo para puertas, interruptores, objetos y final de nivel. La creación de los dos jugadores en ambos extremos también necesita verificarse con dos dispositivos reales.
-- La señal `peer_disconnected` provoca un reinicio de la escena completa. No existe todavía una recuperación de sesión ni una reconexión conservando el estado.
-- No hay creador de personajes ni persistencia de avatares.
-- El juego está concentrado prácticamente en un único script (`main.gd`), por lo que habrá que separar responsabilidades gradualmente, sin reescribirlo todo de golpe.
-- No hay campaña, selección de niveles, sistema de progreso, audio, opciones ni sistema de minijuegos.
-- No se recibió ningún workflow de `.github/workflows/`; aunque las notas originales mencionan GitHub Actions y publicación de APKs en Releases, el ZIP no contiene una automatización que permita verificar esa afirmación.
-- No se ha ejecutado el proyecto ni se ha compilado un APK durante esta auditoría. El objetivo de 60 FPS es una meta indicada en las notas, no un rendimiento medido.
+- La sincronización actual no debe considerarse multijugador validado: usa RPC no fiable ordenado para posiciones, sin una autoridad de partida completa ni sincronización autoritativa explícita de todos los estados.
+- La señal `peer_disconnected` provoca un reinicio de la escena completa. No existe todavía recuperación de sesión ni reconexión conservando el estado.
+- Las animaciones Idle, Walk y Jump de esta rama son movimientos provisionales de la cápsula. No son animaciones de un rig humanoide final.
+- No hay todavía campaña, selección de niveles, persistencia de progreso, audio ni sistema de minijuegos.
+- Se ha añadido un workflow para exportar APK de depuración, pero debe ejecutarse correctamente antes de considerar reproducible la compilación.
 
-## Limitación de esta auditoría
+## Qué debe verificarse
 
-Esta revisión es estática y se basa en los archivos incluidos en `juntos.zip`. No equivale a una ejecución del proyecto, una prueba de red ni una compilación. No se debe presentar la demo como jugable en cooperativo real hasta completar la lista de pruebas.
+1. Que el workflow importe el proyecto y exporte el APK con Godot 4.7.2.
+2. Que el APK se instale y arranque en Android físico.
+3. Que anfitrión y cliente se conecten en dos teléfonos de la misma Wi-Fi.
+4. Que ambos vean los mismos jugadores, puertas, interruptores, objetos y resultado.
+5. Medir FPS, percentiles de tiempo de frame, memoria y temperatura en sesiones prolongadas.
 
-## Próxima revisión técnica
-
-1. Importar y ejecutar con la versión Godot 4.7.x declarada por el proyecto.
-2. Probar anfitrión y cliente en dos teléfonos dentro de la misma Wi-Fi.
-3. Verificar aparición, movimiento, salto, colisiones, interruptores, objetos, desconexión y reconexión.
-4. Medir FPS y tiempos de frame en los dispositivos objetivo.
-5. Solo después, preparar el transporte para partidas por Internet.
+Esta auditoría de código no equivale a una ejecución en el editor, una prueba de red ni una medición de rendimiento. No se debe declarar superada ninguna de esas pruebas sin evidencia.
