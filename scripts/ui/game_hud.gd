@@ -42,6 +42,7 @@ func _ready() -> void:
 	header_column.add_child(_objective_label)
 
 	_metrics_label = Label.new()
+	_metrics_label.custom_minimum_size = Vector2(680.0, 24.0)
 	_metrics_label.offset_left = 26.0
 	_metrics_label.offset_top = 114.0
 	_metrics_label.add_theme_font_size_override("font_size", 12)
@@ -62,7 +63,7 @@ func _ready() -> void:
 	pause_button.pressed.connect(_toggle_pause)
 	_root.add_child(pause_button)
 
-	var joystick: Control = JOYSTICK_SCRIPT.new()
+	var joystick = JOYSTICK_SCRIPT.new()
 	joystick.anchor_left = 0.0
 	joystick.anchor_right = 0.0
 	joystick.anchor_top = 1.0
