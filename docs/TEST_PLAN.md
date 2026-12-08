@@ -1,31 +1,33 @@
-# Plan de pruebas
+# Plan de pruebas de la base Android
 
-## Importación y ejecución
+## CI e importación
+- [ ] Godot 4.7.2 importa todos los recursos sin errores.
+- [ ] La escena principal arranca en modo headless.
+- [ ] Se genera un APK Android arm64 de depuración.
+- [ ] El APK se instala y abre en un Android real.
 
-- [ ] El proyecto abre sin errores en Godot 4.7.x.
-- [ ] La escena principal inicia sin errores de script.
-- [ ] Los controles táctiles aparecen y responden correctamente.
+## Práctica individual
+- [ ] Menú visible en horizontal.
+- [ ] Iniciar práctica y entrar en nivel.
+- [ ] Joystick funciona en todas las direcciones.
+- [ ] Saltar, colisionar y reaparecer tras caer.
+- [ ] Recoger los tres recuerdos y llegar a meta.
+- [ ] Pausar, continuar y volver al menú.
 
 ## Dos dispositivos en la misma Wi-Fi
+- [ ] El anfitrión crea sesión y muestra IP.
+- [ ] El segundo teléfono se une.
+- [ ] Ambos ven dos avatares.
+- [ ] Movimiento, salto y animación se reflejan.
+- [ ] Los dos pulsadores abren la puerta solo con dos jugadores.
+- [ ] Coleccionables y victoria coinciden en ambos dispositivos.
+- [ ] Desconectar un teléfono no congela el otro.
+- [ ] Cierre y nuevo intento de sesión no dejan nodos duplicados.
 
-- [ ] El anfitrión crea una sesión.
-- [ ] El segundo teléfono se une con la IP correcta.
-- [ ] Ambos ven a los dos personajes.
-- [ ] Movimiento y salto se reflejan en ambos dispositivos.
-- [ ] Los personajes colisionan correctamente con el escenario.
-- [ ] Los dos interruptores abren la puerta en ambos dispositivos.
-- [ ] Los objetos recogidos muestran el mismo estado.
-- [ ] Caer o reiniciar no deja a los jugadores en estados distintos.
-- [ ] Al desconectar un teléfono, la sesión informa del problema y permite volver a empezar.
-- [ ] Los dos jugadores completan el nivel y ambos ven la victoria.
+## Rendimiento
+- [ ] FPS medio y percentiles de frame time.
+- [ ] Memoria, temperatura y consumo en sesión de 15 minutos.
+- [ ] Móvil objetivo, Android, GPU y renderer registrados.
+- [ ] Prueba en un dispositivo medio y otro de gama baja.
 
-## Rendimiento móvil
-
-- [ ] Registrar FPS medios y percentiles de tiempo de frame.
-- [ ] Comprobar memoria, temperatura y consumo en una sesión de al menos 15 minutos.
-- [ ] Probar una escena con ambos personajes, físicas y mecanismos activos.
-- [ ] Registrar modelo del teléfono, versión Android y renderer/GPU.
-
-## Internet
-
-No marcar como superado hasta probar una partida real entre dos redes diferentes, no solo dos teléfonos en la misma Wi-Fi.
+La lista no se considera superada hasta que las pruebas se realizan en los dispositivos físicos. El workflow headless es solo una comprobación temprana.
