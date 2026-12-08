@@ -1,0 +1,64 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/lab/character_lab.gd" id="1_lab"]
+[ext_resource type="PackedScene" path="res://scenes/characters/player_avatar.tscn" id="2_player"]
+
+[sub_resource type="BoxShape3D" id="FloorShape"]
+size = Vector3(40, 0.5, 40)
+
+[sub_resource type="BoxMesh" id="FloorMesh"]
+size = Vector3(40, 0.5, 40)
+
+[sub_resource type="Environment" id="Environment_Lab"]
+background_mode = 1
+background_color = Color(0.075, 0.105, 0.15, 1)
+
+[node name="CharacterLab" type="Node3D"]
+script = ExtResource("1_lab")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_Lab")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-48, -32, 0)
+shadow_enabled = true
+light_energy = 1.1
+
+[node name="Floor" type="StaticBody3D" parent="."]
+position = Vector3(0, -0.25, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Floor"]
+shape = SubResource("FloorShape")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Floor"]
+mesh = SubResource("FloorMesh")
+
+[node name="Player" parent="." instance=ExtResource("2_player")]
+position = Vector3(0, 0, 0)
+
+[node name="Camera3D" type="Camera3D" parent="."]
+position = Vector3(0, 3.2, 6.2)
+rotation_degrees = Vector3(-15, 0, 0)
+current = true
+fov = 70.0
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="Panel" type="PanelContainer" parent="HUD"]
+offset_left = 24.0
+offset_top = 20.0
+offset_right = 600.0
+offset_bottom = 156.0
+
+[node name="VBox" type="VBoxContainer" parent="HUD/Panel"]
+
+[node name="Title" type="Label" parent="HUD/Panel/VBox"]
+text = "JUNTOS | CHARACTER LAB"
+theme_override_font_sizes/font_size = 24
+
+[node name="Status" type="Label" parent="HUD/Panel/VBox"]
+text = "Cargando personaje..."
+autowrap_mode = 3
+
+[node name="Controls" type="Label" parent="HUD/Panel/VBox"]
+text = "Mover: WASD o flechas   |   Saltar: Espacio/Enter"
