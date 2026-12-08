@@ -91,70 +91,90 @@ func _set_animation(animation_name: StringName) -> void:
 func _build_character() -> void:
 	var collision := CollisionShape3D.new()
 	var capsule_shape := CapsuleShape3D.new()
-	capsule_shape.radius = 0.36
-	capsule_shape.height = 1.62
+	capsule_shape.radius = 0.32
+	capsule_shape.height = 1.92
 	collision.shape = capsule_shape
-	collision.position.y = 0.81
+	collision.position.y = 0.96
 	add_child(collision)
 
 	_visual_root = Node3D.new()
 	_visual_root.name = "VisualRoot"
 	add_child(_visual_root)
 
-	var body_material := StandardMaterial3D.new()
-	body_material.albedo_color = player_color
-	body_material.roughness = 0.78
-	var body_mesh := CapsuleMesh.new()
-	body_mesh.radius = 0.36
-	body_mesh.height = 1.62
-	body_mesh.material = body_material
-	var body_instance := MeshInstance3D.new()
-	body_instance.name = "Body"
-	body_instance.mesh = body_mesh
-	body_instance.position.y = 0.81
-	_visual_root.add_child(body_instance)
+	var body_material := _make_material(player_color, 0.78)
+	var skin_material := _make_material(Color("#efc3a2"), 0.88)
+	var accent_material := _make_material(player_color.lightened(0.22), 0.76)
+	var leg_material := _make_material(Color("#344a58"), 0.86)
+	var shoe_material := _make_material(Color("#e6e8df"), 0.72)
 
-	var head_material := StandardMaterial3D.new()
-	head_material.albedo_color = Color("#f0c5a5")
-	head_material.roughness = 0.88
+	var torso_mesh := CapsuleMesh.new()
+	torso_mesh.radius = 0.30
+	torso_mesh.height = 1.12
+	torso_mesh.material = body_material
+	var torso := MeshInstance3D.new()
+	torso.name = "Torso"
+	torso.mesh = torso_mesh
+	torso.position.y = 1.20
+	_visual_root.add_child(torso)
+
 	var head_mesh := SphereMesh.new()
-	head_mesh.radius = 0.25
-	head_mesh.height = 0.5
-	head_mesh.material = head_material
-	var head_instance := MeshInstance3D.new()
-	head_instance.name = "Head"
-	head_instance.mesh = head_mesh
-	head_instance.position = Vector3(0.0, 1.78, 0.0)
-	_visual_root.add_child(head_instance)
+	head_mesh.radius = 0.235
+	head_mesh.height = 0.47
+	head_mesh.material = skin_material
+	var head := MeshInstance3D.new()
+	head.name = "Head"
+	head.mesh = head_mesh
+	head.position = Vector3(0.0, 1.88, 0.0)
+	_visual_root.add_child(head)
 
-	var accent_material := StandardMaterial3D.new()
-	accent_material.albedo_color = player_color.lightened(0.28)
-	accent_material.roughness = 0.72
-	for side: float in [-1.0, 1.0]:
-		var arm_mesh := CapsuleMesh.new()
-		arm_mesh.radius = 0.105
-		arm_mesh.height = 0.76
-		arm_mesh.material = accent_material
-		var arm := MeshInstance3D.new()
-		arm.name = "ArmLeft" if side < 0.0 else "ArmRight"
-		arm.mesh = arm_mesh
-		arm.position = Vector3(side * 0.39, 0.96, 0.0)
-		arm.rotation.z = side * -0.12
-		_visual_root.add_child(arm)
+	_add_limb("ArmLeftPivot", "ArmLeft", Vector3(-0.34, 1.48, 0.0), 0.105, 0.78, accent_material, Vector3(0.0, -0.37, 0.0))
+	_add_limb("ArmRightPivot", "ArmRight", Vector3(0.34, 1.48, 0.0), 0.105, 0.78, accent_material, Vector3(0.0, -0.37, 0.0))
+	_add_limb("LegLeftPivot", "LegLeft", Vector3(-0.16, 0.78, 0.0), 0.13, 0.84, leg_material, Vector3(0.0, -0.40, 0.0))
+	_add_limb("LegRightPivot", "LegRight", Vector3(0.16, 0.78, 0.0), 0.13, 0.84, leg_material, Vector3(0.0, -0.40, 0.0))
+	_add_shoe("ShoeLeft", Vector3(-0.16, 0.08, -0.10), shoe_material)
+	_add_shoe("ShoeRight", Vector3(0.16, 0.08, -0.10), shoe_material)
 
 	var marker_mesh := SphereMesh.new()
-	marker_mesh.radius = 0.06
-	marker_mesh.height = 0.12
-	var marker_material := StandardMaterial3D.new()
-	marker_material.albedo_color = Color("#ffe18a")
-	marker_material.emission_enabled = true
-	marker_material.emission = Color("#8c6b24")
-	marker_mesh.material = marker_material
+	marker_mesh.radius = 0.055
+	marker_mesh.height = 0.11
+	marker_mesh.material = _make_material(Color("#ffe18a"), 0.5, 0.05)
 	var marker := MeshInstance3D.new()
 	marker.name = "PlayerMarker"
 	marker.mesh = marker_mesh
-	marker.position = Vector3(0.0, 2.12, 0.0)
+	marker.position = Vector3(0.0, 2.18, 0.0)
 	_visual_root.add_child(marker)
+
+func _add_limb(pivot_name: String, mesh_name: String, pivot_position: Vector3, radius: float, height: float, material: Material, mesh_offset: Vector3) -> void:
+	var pivot := Node3D.new()
+	pivot.name = pivot_name
+	pivot.position = pivot_position
+	_visual_root.add_child(pivot)
+	var mesh := CapsuleMesh.new()
+	mesh.radius = radius
+	mesh.height = height
+	mesh.material = material
+	var instance := MeshInstance3D.new()
+	instance.name = mesh_name
+	instance.mesh = mesh
+	instance.position = mesh_offset
+	pivot.add_child(instance)
+
+func _add_shoe(node_name: String, shoe_position: Vector3, material: Material) -> void:
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.28, 0.16, 0.42)
+	mesh.material = material
+	var instance := MeshInstance3D.new()
+	instance.name = node_name
+	instance.mesh = mesh
+	instance.position = shoe_position
+	_visual_root.add_child(instance)
+
+func _make_material(color: Color, roughness: float, metallic: float = 0.0) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = roughness
+	material.metallic = metallic
+	return material
 
 func _build_animation_player() -> void:
 	_animation_player = AnimationPlayer.new()
@@ -163,37 +183,87 @@ func _build_animation_player() -> void:
 	add_child(_animation_player)
 
 	var library := AnimationLibrary.new()
+
 	var idle := Animation.new()
-	idle.length = 1.4
+	idle.length = 1.8
 	idle.loop_mode = Animation.LOOP_LINEAR
-	var idle_track := idle.add_track(Animation.TYPE_VALUE)
-	idle.track_set_path(idle_track, NodePath(".:position"))
-	idle.track_insert_key(idle_track, 0.0, Vector3.ZERO)
-	idle.track_insert_key(idle_track, 0.7, Vector3(0.0, 0.025, 0.0))
-	idle.track_insert_key(idle_track, 1.4, Vector3.ZERO)
+	_add_animation_track(idle, ".:position", [
+		[0.0, Vector3.ZERO],
+		[0.9, Vector3(0.0, 0.018, 0.0)],
+		[1.8, Vector3.ZERO]
+	])
+	_add_animation_track(idle, "ArmLeftPivot:rotation", [
+		[0.0, Vector3.ZERO],
+		[0.9, Vector3(0.0, 0.0, -0.035)],
+		[1.8, Vector3.ZERO]
+	])
+	_add_animation_track(idle, "ArmRightPivot:rotation", [
+		[0.0, Vector3.ZERO],
+		[0.9, Vector3(0.0, 0.0, 0.035)],
+		[1.8, Vector3.ZERO]
+	])
 	library.add_animation("Idle", idle)
 
 	var run := Animation.new()
-	run.length = 0.42
+	run.length = 0.48
 	run.loop_mode = Animation.LOOP_LINEAR
-	var run_track := run.add_track(Animation.TYPE_VALUE)
-	run.track_set_path(run_track, NodePath(".:position"))
-	run.track_insert_key(run_track, 0.0, Vector3.ZERO)
-	run.track_insert_key(run_track, 0.21, Vector3(0.0, 0.075, 0.0))
-	run.track_insert_key(run_track, 0.42, Vector3.ZERO)
+	_add_animation_track(run, ".:position", [
+		[0.0, Vector3.ZERO],
+		[0.12, Vector3(0.0, 0.055, 0.0)],
+		[0.24, Vector3.ZERO],
+		[0.36, Vector3(0.0, 0.055, 0.0)],
+		[0.48, Vector3.ZERO]
+	])
+	_add_animation_track(run, "ArmLeftPivot:rotation", [
+		[0.0, Vector3(0.0, 0.0, -0.48)],
+		[0.24, Vector3(0.0, 0.0, 0.48)],
+		[0.48, Vector3(0.0, 0.0, -0.48)]
+	])
+	_add_animation_track(run, "ArmRightPivot:rotation", [
+		[0.0, Vector3(0.0, 0.0, 0.48)],
+		[0.24, Vector3(0.0, 0.0, -0.48)],
+		[0.48, Vector3(0.0, 0.0, 0.48)]
+	])
+	_add_animation_track(run, "LegLeftPivot:rotation", [
+		[0.0, Vector3(0.0, 0.0, 0.58)],
+		[0.24, Vector3(0.0, 0.0, -0.58)],
+		[0.48, Vector3(0.0, 0.0, 0.58)]
+	])
+	_add_animation_track(run, "LegRightPivot:rotation", [
+		[0.0, Vector3(0.0, 0.0, -0.58)],
+		[0.24, Vector3(0.0, 0.0, 0.58)],
+		[0.48, Vector3(0.0, 0.0, -0.58)]
+	])
 	library.add_animation("Run", run)
 
 	var jump := Animation.new()
-	jump.length = 0.55
+	jump.length = 0.62
 	jump.loop_mode = Animation.LOOP_NONE
-	var jump_track := jump.add_track(Animation.TYPE_VALUE)
-	jump.track_set_path(jump_track, NodePath(".:position"))
-	jump.track_insert_key(jump_track, 0.0, Vector3.ZERO)
-	jump.track_insert_key(jump_track, 0.25, Vector3(0.0, 0.09, 0.0))
-	jump.track_insert_key(jump_track, 0.55, Vector3.ZERO)
+	_add_animation_track(jump, ".:position", [
+		[0.0, Vector3.ZERO],
+		[0.24, Vector3(0.0, 0.10, 0.0)],
+		[0.62, Vector3.ZERO]
+	])
+	_add_animation_track(jump, "ArmLeftPivot:rotation", [
+		[0.0, Vector3.ZERO],
+		[0.24, Vector3(0.0, 0.0, -0.72)],
+		[0.62, Vector3.ZERO]
+	])
+	_add_animation_track(jump, "ArmRightPivot:rotation", [
+		[0.0, Vector3.ZERO],
+		[0.24, Vector3(0.0, 0.0, 0.72)],
+		[0.62, Vector3.ZERO]
+	])
 	library.add_animation("Jump", jump)
+
 	_animation_player.add_animation_library("", library)
 	_animation_player.play("Idle")
+
+func _add_animation_track(animation: Animation, property_path: String, keys: Array) -> void:
+	var track := animation.add_track(Animation.TYPE_VALUE)
+	animation.track_set_path(track, NodePath(property_path))
+	for key: Array in keys:
+		animation.track_insert_key(track, float(key[0]), key[1])
 
 func _build_synchronizer() -> void:
 	_synchronizer = MultiplayerSynchronizer.new()
