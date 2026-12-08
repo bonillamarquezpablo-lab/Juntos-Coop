@@ -2,7 +2,7 @@ name: Android debug APK
 
 on:
   push:
-    branches: [feat/android-foundation-v1]
+    branches: [feat/android-foundation-v1, feat/android-phase2-telemetry-tests]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build-android-debug:
-    name: Import, smoke-test and export APK
+    name: Import, test and export APK
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -62,6 +62,9 @@ jobs:
 
       - name: Smoke test main scene
         run: timeout 20s godot --headless --path . --quit-after 5
+
+      - name: Gameplay and performance regression tests
+        run: timeout 30s godot --headless --path . --script res://tests/smoke_test.gd
 
       - name: Export Android debug APK
         run: |
