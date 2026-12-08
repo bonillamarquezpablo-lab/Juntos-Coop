@@ -1,6 +1,7 @@
 extends Node3D
 
 const PLAYER_SCENE: PackedScene = preload("res://scenes/player/player_avatar.tscn")
+const PERFORMANCE_MONITOR_SCRIPT = preload("res://scripts/core/performance_monitor.gd")
 
 @onready var world: WorldBuilder = $World
 @onready var player_spawner: MultiplayerSpawner = $PlayerSpawner
@@ -10,6 +11,7 @@ var local_player: PlayerAvatar
 var main_camera: Camera3D
 var menu: MainMenu
 var hud: GameHUD
+var performance_monitor: PerformanceMonitor
 var is_solo_mode: bool = false
 var _game_started: bool = false
 var _gate_open: bool = false
@@ -18,12 +20,17 @@ var _victory_reached: bool = false
 var _metric_timer: float = 0.0
 
 func _ready() -> void:
+	performance_monitor = PERFORMANCE_MONITOR_SCRIPT.new()
+	performance_monitor.name = "PerformanceMonitor"
+	add_child(performance_monitor)
 	player_spawner.spawn_function = Callable(self, "_spawn_player")
 	_build_camera()
 	_build_menu()
 	_connect_network_signals()
 
 func _process(delta: float) -> void:
+	if is_instance_valid(performance_monitor):
+		performance_monitor.record_frame(delta)
 	if not _game_started:
 		return
 	if not is_instance_valid(local_player):
@@ -34,9 +41,10 @@ func _process(delta: float) -> void:
 		main_camera.look_at(local_player.global_position + Vector3(0.0, 0.85, -1.5), Vector3.UP)
 	if is_instance_valid(hud):
 		_metric_timer += delta
-		if _metric_timer >= 0.25:
+		if _metric_timer >= 0.5:
 			_metric_timer = 0.0
-			hud.update_metrics(Engine.get_frames_per_second(), delta * 1000.0, players.size(), _collected_hearts.size())
+			var snapshot: Dictionary = performance_monitor.get_snapshot()
+			hud.update_metrics(snapshot, players.size(), _collected_hearts.size())
 
 func _physics_process(_delta: float) -> void:
 	if not _game_started:
