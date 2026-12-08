@@ -34,7 +34,7 @@ func _process(delta: float) -> void:
 	if not _game_started:
 		return
 	if not is_instance_valid(local_player):
-		local_player = players.get(multiplayer.get_unique_id())
+		local_player = players.get(_get_local_peer_id())
 	if is_instance_valid(local_player) and is_instance_valid(main_camera):
 		var target := local_player.global_position + Vector3(0.0, 7.8, 10.5)
 		main_camera.global_position = main_camera.global_position.lerp(target, 1.0 - exp(-5.5 * delta))
@@ -89,6 +89,7 @@ func _start_solo() -> void:
 	world.set_gate_open(true)
 	var player := _spawn_player(1)
 	add_child(player)
+	local_player = player
 	_start_game_ui("Modo práctica · Puedes recorrer el nivel sin compañero.")
 
 func _start_host() -> void:
@@ -160,8 +161,11 @@ func _start_game_ui(status: String) -> void:
 	hud.set_network_status(status)
 	call_deferred("_find_local_player")
 
+func _get_local_peer_id() -> int:
+	return multiplayer.get_unique_id() if NetworkSession.is_active() else 1
+
 func _find_local_player() -> void:
-	var local_id := multiplayer.get_unique_id()
+	var local_id := _get_local_peer_id()
 	local_player = players.get(local_id)
 	if is_instance_valid(local_player) and is_instance_valid(main_camera):
 		main_camera.global_position = local_player.global_position + Vector3(0.0, 7.8, 10.5)
@@ -175,12 +179,14 @@ func _spawn_player(data: Variant) -> Node:
 	player.player_color = Color("#f08d78") if peer_id == 1 else Color("#62c8ca")
 	player.position = Vector3(-2.2 if peer_id == 1 else 2.2, 0.0, 2.0)
 	players[peer_id] = player
+	if peer_id == _get_local_peer_id():
+		local_player = player
 	player.tree_exited.connect(_on_player_tree_exited.bind(peer_id))
 	return player
 
 func _on_player_tree_exited(peer_id: int) -> void:
 	players.erase(peer_id)
-	if multiplayer.get_unique_id() == peer_id:
+	if _get_local_peer_id() == peer_id:
 		local_player = null
 
 func _update_objectives() -> void:
