@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build-android-debug:
-    name: Import, test and export APK
+    name: Import, test, verify and export APK
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -71,16 +71,28 @@ jobs:
           echo "$output"
           grep -q "JUNTOS_SMOKE_TEST: PASS" <<< "$output"
 
-      - name: Export Android debug APK
+      - name: Export Android preview APK
         run: |
           mkdir -p build
           godot --headless --path . --export-debug "Android" build/Juntos-debug.apk
           test -s build/Juntos-debug.apk
 
+      - name: Verify APK signature, alignment and package metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.1"
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs build/Juntos-debug.apk
+          "$BUILD_TOOLS/zipalign" -c -v 4 build/Juntos-debug.apk
+          "$BUILD_TOOLS/aapt" dump badging build/Juntos-debug.apk | tee build/apk-metadata.txt
+          grep -q "package: name='com.juntoscoop.game.preview'" build/apk-metadata.txt
+          grep -q "sdkVersion:'24'" build/apk-metadata.txt
+          grep -q "targetSdkVersion:" build/apk-metadata.txt
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: Juntos-Android-debug
+          name: Juntos-Android-preview
           path: build/Juntos-debug.apk
           if-no-files-found: error
           retention-days: 14
