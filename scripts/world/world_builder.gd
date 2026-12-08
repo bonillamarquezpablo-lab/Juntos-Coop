@@ -1,0 +1,215 @@
+extends Node3D
+class_name WorldBuilder
+
+const PAD_POSITIONS: Array[Vector3] = [Vector3(-3.1, 0.0, -11.2), Vector3(3.1, 0.0, -11.2)]
+const HEART_POSITIONS: Array[Vector3] = [Vector3(4.0, 0.85, -4.5), Vector3(-4.0, 0.85, -28.0), Vector3(4.2, 0.85, -42.0)]
+
+var gate_body: StaticBody3D
+var gate_visual: MeshInstance3D
+var gate_collision: CollisionShape3D
+var moving_bar: AnimatableBody3D
+var heart_nodes: Array[MeshInstance3D] = []
+var gate_open: bool = false
+var _obstacle_phase: float = 0.0
+var _materials: Dictionary = {}
+
+func _ready() -> void:
+	_build_level()
+
+func _process(delta: float) -> void:
+	_obstacle_phase += delta * 1.55
+	if is_instance_valid(moving_bar):
+		moving_bar.rotation.y = sin(_obstacle_phase) * 0.88
+	for heart in heart_nodes:
+		if is_instance_valid(heart) and heart.visible:
+			heart.rotate_y(delta * 1.8)
+
+func _build_level() -> void:
+	var ground_material := _material(Color("#477c6a"), 0.92)
+	var path_material := _material(Color("#7f9d83"), 0.9)
+	var stone_material := _material(Color("#64747b"), 0.84)
+	var gold_material := _material(Color("#edbd55"), 0.48, 0.08)
+	var gate_material := _material(Color("#79523b"), 0.82)
+	var trim_material := _material(Color("#e9d8ad"), 0.68)
+	var obstacle_material := _material(Color("#d87553"), 0.62)
+	var heart_material := _material(Color("#ef6d91"), 0.34)
+
+	_add_box(Vector3(0.0, -0.55, -22.0), Vector3(15.0, 1.0, 58.0), ground_material, true, "MainPath")
+	_add_box(Vector3(0.0, -0.18, 3.8), Vector3(17.0, 0.28, 8.0), path_material, true, "StartPlaza")
+	_add_box(Vector3(0.0, -0.18, -50.5), Vector3(17.0, 0.28, 8.0), path_material, true, "FinishPlaza")
+
+	for side: float in [-1.0, 1.0]:
+		_add_box(Vector3(side * 7.3, 0.55, -22.0), Vector3(0.32, 1.1, 56.0), trim_material, true, "SideRail")
+		for z_position: float in [-4.0, -20.0, -36.0, -49.0]:
+			_add_box(Vector3(side * 7.05, 2.3, z_position), Vector3(0.55, 0.55, 0.55), gold_material, false, "LanternCap")
+
+	_add_label("JUNTOS", Vector3(0.0, 2.5, 5.2), 1.25, Color("#fff0c8"))
+	_add_label("PISAD LOS DOS PULSADORES", Vector3(0.0, 3.2, -8.0), 0.48, Color("#f5e5bb"))
+	_add_label("META", Vector3(0.0, 2.6, -53.0), 0.9, Color("#fff0c8"))
+
+	for index: int in range(PAD_POSITIONS.size()):
+		var pad_color := gold_material if index == 0 else _material(Color("#62c8ca"), 0.42, 0.04)
+		_add_box(PAD_POSITIONS[index] + Vector3(0.0, 0.13, 0.0), Vector3(2.35, 0.24, 2.35), pad_color, false, "CoopPad%d" % index)
+		_add_box(PAD_POSITIONS[index] + Vector3(0.0, 0.03, 0.0), Vector3(2.65, 0.08, 2.65), trim_material, false, "PadTrim%d" % index)
+
+	gate_body = StaticBody3D.new()
+	gate_body.name = "CoopGate"
+	gate_body.position = Vector3(0.0, 2.65, -16.5)
+	add_child(gate_body)
+	var gate_mesh := BoxMesh.new()
+	gate_mesh.size = Vector3(14.0, 5.3, 0.72)
+	gate_mesh.material = gate_material
+	gate_visual = MeshInstance3D.new()
+	gate_visual.name = "GateVisual"
+	gate_visual.mesh = gate_mesh
+	gate_body.add_child(gate_visual)
+	gate_collision = CollisionShape3D.new()
+	var gate_shape := BoxShape3D.new()
+	gate_shape.size = gate_mesh.size
+	gate_collision.shape = gate_shape
+	gate_body.add_child(gate_collision)
+	_add_box(Vector3(0.0, 5.55, -16.5), Vector3(14.6, 0.28, 1.0), gold_material, false, "GateHeader")
+
+	_add_box(Vector3(0.0, 0.22, -24.0), Vector3(3.2, 0.44, 2.2), stone_material, true, "LowStepA")
+	_add_box(Vector3(3.7, 0.48, -34.0), Vector3(2.4, 0.96, 2.6), stone_material, true, "JumpBlockA")
+	_add_box(Vector3(-3.4, 0.78, -38.0), Vector3(2.5, 1.56, 2.6), stone_material, true, "JumpBlockB")
+	_add_box(Vector3(0.0, 0.28, -45.0), Vector3(4.2, 0.56, 2.6), stone_material, true, "FinalStep")
+
+	moving_bar = AnimatableBody3D.new()
+	moving_bar.name = "SwingObstacle"
+	moving_bar.position = Vector3(0.0, 1.1, -28.0)
+	add_child(moving_bar)
+	var bar_mesh := BoxMesh.new()
+	bar_mesh.size = Vector3(10.2, 0.32, 0.42)
+	bar_mesh.material = obstacle_material
+	var bar_visual := MeshInstance3D.new()
+	bar_visual.mesh = bar_mesh
+	moving_bar.add_child(bar_visual)
+	var bar_collision := CollisionShape3D.new()
+	var bar_shape := BoxShape3D.new()
+	bar_shape.size = bar_mesh.size
+	bar_collision.shape = bar_shape
+	moving_bar.add_child(bar_collision)
+
+	for index: int in range(HEART_POSITIONS.size()):
+		var heart_mesh := SphereMesh.new()
+		heart_mesh.radius = 0.28
+		heart_mesh.height = 0.56
+		heart_mesh.material = heart_material
+		var heart := MeshInstance3D.new()
+		heart.name = "Collectible%d" % index
+		heart.mesh = heart_mesh
+		heart.position = HEART_POSITIONS[index]
+		add_child(heart)
+		heart_nodes.append(heart)
+
+	_add_box(Vector3(0.0, 0.18, -54.0), Vector3(14.0, 0.36, 1.2), gold_material, false, "FinishLine")
+	_build_environment()
+
+func _build_environment() -> void:
+	var light := DirectionalLight3D.new()
+	light.name = "Sun"
+	light.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
+	light.light_energy = 1.15
+	light.shadow_enabled = true
+	add_child(light)
+
+	var world_environment := WorldEnvironment.new()
+	world_environment.name = "WorldEnvironment"
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_SKY
+	var sky := Sky.new()
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color("#1e3656")
+	sky_material.sky_horizon_color = Color("#94b9c3")
+	sky_material.ground_bottom_color = Color("#293c3d")
+	sky_material.ground_horizon_color = Color("#7f9d83")
+	sky.sky_material = sky_material
+	environment.sky = sky
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color("#a8b7b0")
+	environment.ambient_light_energy = 0.55
+	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	world_environment.environment = environment
+	add_child(world_environment)
+
+func set_gate_open(open: bool) -> void:
+	if gate_open == open:
+		return
+	gate_open = open
+	if not is_instance_valid(gate_body):
+		return
+	gate_collision.set_deferred("disabled", open)
+	var tween := create_tween()
+	tween.set_trans(Tween.TRANS_CUBIC)
+	tween.set_ease(Tween.EASE_OUT if open else Tween.EASE_IN_OUT)
+	tween.tween_property(gate_visual, "position:y", 5.8 if open else 0.0, 0.55)
+
+func is_player_on_pad(player: Node3D, pad_index: int) -> bool:
+	if pad_index < 0 or pad_index >= PAD_POSITIONS.size() or not is_instance_valid(player):
+		return false
+	var point := PAD_POSITIONS[pad_index]
+	var flat_distance := Vector2(player.global_position.x - point.x, player.global_position.z - point.z).length()
+	return flat_distance < 1.12 and player.global_position.y < 1.5
+
+func is_player_touching_heart(player: Node3D, heart_index: int) -> bool:
+	if heart_index < 0 or heart_index >= HEART_POSITIONS.size() or not is_instance_valid(player):
+		return false
+	if not heart_nodes[heart_index].visible:
+		return false
+	return player.global_position.distance_to(HEART_POSITIONS[heart_index]) < 1.05
+
+func set_heart_collected(heart_index: int) -> void:
+	if heart_index >= 0 and heart_index < heart_nodes.size():
+		heart_nodes[heart_index].visible = false
+
+func get_visible_hearts() -> int:
+	var count := 0
+	for heart in heart_nodes:
+		if is_instance_valid(heart) and heart.visible:
+			count += 1
+	return count
+
+func _add_box(position_value: Vector3, size: Vector3, material: Material, solid: bool, node_name: String) -> Node3D:
+	var root: Node3D
+	if solid:
+		root = StaticBody3D.new()
+		var collision := CollisionShape3D.new()
+		var box_shape := BoxShape3D.new()
+		box_shape.size = size
+		collision.shape = box_shape
+		root.add_child(collision)
+	else:
+		root = Node3D.new()
+	root.name = node_name
+	root.position = position_value
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	mesh.material = material
+	var mesh_instance := MeshInstance3D.new()
+	mesh_instance.mesh = mesh
+	root.add_child(mesh_instance)
+	add_child(root)
+	return root
+
+func _add_label(text_value: String, position_value: Vector3, font_size: float, color: Color) -> void:
+	var label := Label3D.new()
+	label.text = text_value
+	label.position = position_value
+	label.font_size = int(36.0 * font_size)
+	label.pixel_size = 0.006
+	label.modulate = color
+	label.outline_size = 8
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	add_child(label)
+
+func _material(color: Color, roughness: float, metallic: float = 0.0) -> StandardMaterial3D:
+	var key := "%s|%.2f|%.2f" % [color.to_html(), roughness, metallic]
+	if _materials.has(key):
+		return _materials[key]
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = roughness
+	material.metallic = metallic
+	_materials[key] = material
+	return material
