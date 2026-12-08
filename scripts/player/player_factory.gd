@@ -57,6 +57,15 @@ static func _add_placeholder_animations(player: CharacterBody3D) -> void:
 	walk.track_insert_key(walk_rotation_track, 0.48, Vector3(0, 0, -0.07))
 	library.add_animation("Walk", walk)
 
+	var jump := Animation.new()
+	jump.length = 0.18
+	var jump_scale_track := jump.add_track(Animation.TYPE_VALUE)
+	jump.track_set_path(jump_scale_track, NodePath("Visual:scale"))
+	jump.track_insert_key(jump_scale_track, 0.0, Vector3.ONE)
+	jump.track_insert_key(jump_scale_track, 0.09, Vector3(1.06, 0.92, 1.06))
+	jump.track_insert_key(jump_scale_track, 0.18, Vector3.ONE)
+	library.add_animation("Jump", jump)
+
 	var animator := AnimationPlayer.new()
 	animator.name = "AnimationPlayer"
 	animator.add_animation_library("", library)
