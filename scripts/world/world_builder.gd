@@ -132,6 +132,7 @@ func _build_environment() -> void:
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	world_environment.environment = environment
 	add_child(world_environment)
+	_build_forest_edges()
 
 func set_gate_open(open: bool) -> void:
 	if gate_open == open:
@@ -213,3 +214,76 @@ func _material(color: Color, roughness: float, metallic: float = 0.0) -> Standar
 	material.metallic = metallic
 	_materials[key] = material
 	return material
+
+func _build_forest_edges() -> void:
+	# La vegetación usa MultiMesh para mantener pocos draw calls en Android.
+	var trunk_mesh := CylinderMesh.new()
+	trunk_mesh.top_radius = 0.16
+	trunk_mesh.bottom_radius = 0.25
+	trunk_mesh.height = 2.6
+	trunk_mesh.radial_segments = 7
+	trunk_mesh.material = _material(Color("#76563f"), 0.94)
+
+	var canopy_mesh := SphereMesh.new()
+	canopy_mesh.radius = 1.0
+	canopy_mesh.height = 1.9
+	canopy_mesh.radial_segments = 8
+	canopy_mesh.rings = 5
+	canopy_mesh.material = _material(Color("#477b61"), 0.9)
+
+	var trunks := MultiMesh.new()
+	trunks.transform_format = MultiMesh.TRANSFORM_3D
+	trunks.mesh = trunk_mesh
+	trunks.instance_count = 28
+
+	var canopies := MultiMesh.new()
+	canopies.transform_format = MultiMesh.TRANSFORM_3D
+	canopies.mesh = canopy_mesh
+	canopies.instance_count = 28
+
+	for row: int in range(14):
+		var z_position := 8.0 - float(row) * 4.55
+		for side_index: int in range(2):
+			var side := -1.0 if side_index == 0 else 1.0
+			var index := row * 2 + side_index
+			var scale_value := 0.92 + float((row * 3 + side_index) % 4) * 0.11
+			var x_position := side * (9.0 + float(row % 3) * 0.42)
+			var trunk_basis := Basis().scaled(Vector3(scale_value, scale_value, scale_value))
+			var canopy_basis := Basis().scaled(Vector3(scale_value * 1.12, scale_value * 1.18, scale_value * 1.12))
+			trunks.set_instance_transform(index, Transform3D(trunk_basis, Vector3(x_position, 1.3 * scale_value, z_position)))
+			canopies.set_instance_transform(index, Transform3D(canopy_basis, Vector3(x_position, 3.05 * scale_value, z_position)))
+
+	var trunk_instance := MultiMeshInstance3D.new()
+	trunk_instance.name = "ForestTrunks"
+	trunk_instance.multimesh = trunks
+	add_child(trunk_instance)
+
+	var canopy_instance := MultiMeshInstance3D.new()
+	canopy_instance.name = "ForestCanopies"
+	canopy_instance.multimesh = canopies
+	add_child(canopy_instance)
+
+	var rock_mesh := SphereMesh.new()
+	rock_mesh.radius = 0.7
+	rock_mesh.height = 0.65
+	rock_mesh.radial_segments = 7
+	rock_mesh.rings = 4
+	rock_mesh.material = _material(Color("#68736f"), 0.98)
+
+	var rocks := MultiMesh.new()
+	rocks.transform_format = MultiMesh.TRANSFORM_3D
+	rocks.mesh = rock_mesh
+	rocks.instance_count = 18
+	for index: int in range(18):
+		var side := -1.0 if index % 2 == 0 else 1.0
+		var row := int(index / 2)
+		var x_position := side * (8.0 + float((row * 5) % 3) * 0.35)
+		var z_position := 6.0 - float(row) * 6.7
+		var scale_value := 0.45 + float((row * 7) % 5) * 0.12
+		var basis := Basis().scaled(Vector3(scale_value * 1.35, scale_value, scale_value))
+		rocks.set_instance_transform(index, Transform3D(basis, Vector3(x_position, 0.12 * scale_value, z_position)))
+
+	var rock_instance := MultiMeshInstance3D.new()
+	rock_instance.name = "PathsideRocks"
+	rock_instance.multimesh = rocks
+	add_child(rock_instance)
