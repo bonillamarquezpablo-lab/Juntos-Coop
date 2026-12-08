@@ -1,16 +1,16 @@
-extends SceneTree
+extends Node
 
 const MAIN_SCENE: PackedScene = preload("res://scenes/main.tscn")
 const PERFORMANCE_MONITOR_SCRIPT = preload("res://scripts/core/performance_monitor.gd")
 
 var _failed: bool = false
 
-func _initialize() -> void:
-	_run_tests()
+func _ready() -> void:
+	call_deferred("_run_tests")
 
 func _run_tests() -> void:
 	var main := MAIN_SCENE.instantiate()
-	root.add_child(main)
+	get_tree().root.add_child(main)
 
 	_expect(main.get_node_or_null("World") != null, "La escena principal debe crear el mundo.")
 	_expect(main.get_node_or_null("PlayerSpawner") != null, "La escena principal debe crear el spawner.")
@@ -21,11 +21,19 @@ func _run_tests() -> void:
 	_expect(hearts.size() == 3, "El recorrido debe crear los tres coleccionables.")
 	_expect(is_instance_valid(world.get("moving_bar")), "El obstáculo móvil debe existir.")
 	_expect(is_instance_valid(world.get("gate_body")), "La puerta cooperativa debe existir.")
+	_expect(main.get_node_or_null("World/ForestTrunks") != null, "El escenario debe crear troncos instanciados.")
+	_expect(main.get_node_or_null("World/ForestCanopies") != null, "El escenario debe crear copas de árboles instanciadas.")
+	_expect(main.get_node_or_null("World/PathsideRocks") != null, "El escenario debe crear rocas decorativas.")
 
 	main.call("_start_solo")
 	_expect(bool(main.get("_game_started")), "El modo práctica debe iniciar la partida.")
 	_expect(is_instance_valid(main.get("local_player")), "El modo práctica debe crear el jugador local.")
 	_expect(is_instance_valid(main.get("hud")), "El modo práctica debe crear el HUD.")
+
+	var player: Node = main.get("local_player")
+	_expect(player.get_node_or_null("VisualRoot/ArmLeftPivot") != null, "El avatar temporal debe tener brazo articulado.")
+	_expect(player.get_node_or_null("VisualRoot/LegLeftPivot") != null, "El avatar temporal debe tener pierna articulada.")
+	_expect(player.get_node_or_null("AnimationPlayer") != null, "El avatar temporal debe tener reproductor de animaciones.")
 
 	var monitor = PERFORMANCE_MONITOR_SCRIPT.new()
 	monitor.record_frame(0.010)
@@ -39,10 +47,11 @@ func _run_tests() -> void:
 
 	main.free()
 	if _failed:
-		quit(1)
+		push_error("JUNTOS_SMOKE_TEST: FAIL")
+		get_tree().quit(1)
 	else:
 		print("JUNTOS_SMOKE_TEST: PASS")
-		quit(0)
+		get_tree().quit(0)
 
 func _expect(condition: bool, message: String) -> void:
 	if condition:
