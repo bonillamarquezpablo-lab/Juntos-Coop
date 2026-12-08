@@ -1,60 +1,35 @@
-# Hoja de ruta
+# Hoja de ruta de Juntos
 
-## Fase 0 — Base reproducible
+## Fase A — Base Android reproducible
+- Separar menú, sesión, controlador del jugador, mundo y HUD.
+- Añadir modo práctica y recorrido cooperativo corto.
+- Añadir controles táctiles y métricas ligeras.
+- Añadir importación, smoke test y exportación de APK de depuración en GitHub Actions.
 
-- Importar el proyecto original y verificar que abre y se ejecuta.
-- Conservar una etiqueta de referencia de la demo recibida.
-- Configurar GitHub Actions para compilar un APK de prueba, sin publicar automáticamente una versión final.
+**Salida:** APK de depuración descargable desde Actions cuando CI pase.
 
-**Salida:** compilación reproducible y referencia recuperable.
+## Fase B — Multijugador LAN estable
+- Probar anfitrión y cliente en dos Android.
+- Comprobar creación/destrucción del jugador, posiciones, animaciones, puerta, objetos y victoria.
+- Medir latencia e interpolación.
+- Resolver pérdida de conexión y reentrada sin estados contradictorios.
 
-## Fase 1 — Cooperativo estable en dos móviles
+**Salida:** demo corta terminable por dos personas en dos móviles.
 
-- Ordenar creación y eliminación de jugadores.
-- Definir autoridad de la partida y sincronización de estado.
-- Sincronizar posiciones, animaciones, interruptores, objetos, puertas, puntos de control y victoria.
-- Resolver desconexión y reconexión sin estados contradictorios.
-- Probar físicamente dos Android conectados a la misma Wi-Fi.
+## Fase C — Rendimiento y mundo
+- Perfilar en gama media y baja: CPU, GPU, tiempo de frame, memoria y temperatura.
+- Corregir cuellos de botella medidos antes de cambiar calidad visual.
+- Añadir checkpoints, tutorial, sonido y variedad de obstáculos.
+- Preparar escenarios modulares y carga por zonas cuando el mundo crezca.
 
-**Salida:** una partida corta completa en dos teléfonos.
+**Salida:** recorrido estable con objetivo 60 FPS en dispositivos compatibles, con medidas reales.
 
-## Fase 2 — Identidad de los jugadores
+## Fase D — Personajes y animaciones de producción
+- Integrar personajes GLB definitivos con esqueleto y clips coherentes.
+- Añadir selección y guardado de avatar.
+- Validar skinning, materiales, escala y LOD en Android.
 
-- Pantalla de perfil y selección de avatar.
-- Personalización modular de color, cara, pelo, ropa y accesorios.
-- Guardado local de los dos perfiles en dispositivos distintos.
-- Replicación del aspecto del avatar en la sesión.
-
-**Salida:** cada persona entra en la partida con su propio personaje.
-
-## Fase 3 — Primer nivel cooperativo
-
-- Una zona de inicio, tutorial y controles táctiles configurables.
-- Un puzle que requiere a los dos jugadores.
-- Obstáculos con reinicio y puntos de control.
-- Objetivo compartido, victoria y repetición.
-
-**Salida:** primera experiencia que ya se puede jugar y disfrutar en pareja.
-
-## Fase 4 — Minijuegos
-
-- Dos o tres pruebas cortas inspiradas en party games de obstáculos, con reglas y escenarios originales.
-- Marcador, tiempo, reinicio rápido y rotación de pruebas.
-
-**Salida:** modo de minijuegos repetible.
-
-## Fase 5 — Sesiones por Internet
-
-- Crear/unirse mediante código privado.
-- Servicio de salas y transporte adecuado para móviles detrás de routers/NAT.
-- Gestionar pérdida de conexión, latencia, reentrada y cierre de sala.
-- Mantener la opción LAN para pruebas locales cuando sea útil.
-
-**Salida:** jugar desde dos redes diferentes, probado con dos dispositivos reales.
-
-## Fase 6 — Contenido y publicación
-
-- Más niveles, habilidades complementarias y progresión.
-- Flujo validado para importar personajes GLB propios.
-- Opciones, accesibilidad, audio y pruebas de rendimiento prolongadas.
-- Compilaciones Android firmadas de forma segura y exportación para PC si procede.
+## Fase E — Más contenido y juego remoto
+- Minijuegos, campaña, progreso y menús de opciones.
+- Servicio de salas por código y transporte compatible con NAT.
+- Prueba entre redes distintas y posterior expansión a PC.
