@@ -1,41 +1,60 @@
 # Juntos
 
-Videojuego cooperativo 3D para dos jugadores. La idea es combinar niveles de cooperación y puzles —con habilidades y objetivos complementarios— con pruebas cortas de obstáculos y minijuegos. El proyecto parte de un prototipo en Godot 4 para Android.
+Juntos es una aventura cooperativa 3D para dos personas, con Android como primera plataforma. Esta rama construye una base jugable de prueba: menú, práctica individual, partida local por Wi-Fi, escenario corto, puzle de dos pulsadores, obstáculos, coleccionables y HUD táctil.
 
-> Estado actual: prototipo técnico temprano. Este repositorio todavía no representa un juego terminado ni una versión lista para publicar.
+## Estado real de esta rama
 
-## Objetivo del proyecto
+Se ha dividido el prototipo en módulos de juego, red, mundo, jugador e interfaz. El avatar es provisional y se ha creado para probar controles y sincronización; los personajes finales se incorporarán más adelante.
 
-- Dos personas juegan desde sus propios dispositivos.
-- Cada persona elige y personaliza su propio personaje.
-- Los niveles premian la coordinación: activar mecanismos, ayudarse, sincronizar saltos y resolver puzles.
-- Hay pruebas cortas de plataformas y obstáculos, además de una campaña cooperativa.
-- Android es la primera plataforma objetivo; se estudiará exportar también a PC cuando la base sea estable.
-
-La inspiración es el juego cooperativo de aventuras y los party games de obstáculos. Juntos tendrá escenarios, personajes, reglas y presentación originales; no se copiarán personajes, mapas, música, marcas ni recursos protegidos de otros juegos.
+**Importante:** el APK se considera disponible solo cuando el workflow de GitHub Actions termine correctamente y publique el artefacto `Juntos-Android-debug`. No se afirma todavía que la compilación haya pasado ni que el juego esté probado en dos móviles.
 
 ## Abrir el proyecto
 
-1. Instala una versión Godot 4.7.x compatible con la versión indicada en `docs/TECHNICAL_AUDIT.md`.
-2. Descomprime o clona el repositorio.
-3. En Godot, importa la carpeta que contiene `project.godot`.
-4. Ejecuta el proyecto con F6/F5 o desde el editor.
-
-La primera exportación prevista es Android. El preset está en `export_presets.cfg`; habrá que configurar las plantillas de exportación y el SDK/JDK de Android en el equipo que genere el APK.
+1. Instala Godot 4.7.2 Standard.
+2. Descarga o clona esta rama y abre `project.godot`.
+3. Ejecuta `scenes/main.tscn`.
 
 ## Estructura
 
-- `main.gd` y `main.tscn`: prototipo original recibido, preservado como punto de partida.
-- `project.godot`: configuración del proyecto.
-- `export_presets.cfg`: preset Android inicial.
-- `AGENTS.md`: reglas compartidas para agentes de programación.
-- `CLAUDE.md`: instrucciones de entrada para Claude Code.
-- `docs/`: diseño, auditoría, hoja de ruta, pruebas y flujo de trabajo de IA.
+- `scenes/main.tscn`: escena de entrada.
+- `scenes/player/player_avatar.tscn`: avatar temporal.
+- `scripts/game/game_manager.gd`: ciclo de partida, cámara, spawner y objetivos.
+- `scripts/core/network_session.gd`: anfitrión/unirse por ENet en LAN (UDP 7777).
+- `scripts/player/player_avatar.gd`: movimiento, salto, autoridad local y animaciones temporales.
+- `scripts/world/world_builder.gd`: escenario y lógica de puerta/pulsadores/coleccionables.
+- `scripts/ui`: menú, HUD táctil y joystick virtual.
+- `main.gd`: prototipo monolítico anterior, conservado como referencia; no es la escena de arranque.
+- `.github/workflows/android-debug.yml`: importación, smoke test headless y exportación/subida del APK de depuración.
 
-## Seguridad del repositorio
+## Controles
 
-No se incluyen claves de firma ni `debug.keystore`. No subas keystores, contraseñas, tokens, archivos `.env` ni credenciales al repositorio. Se recomienda mantener el repositorio privado durante el desarrollo inicial. Este repositorio está configurado actualmente como público; por tanto, no subas credenciales, claves de firma, datos personales ni archivos `.env`.
+- Android: joystick virtual a la izquierda y botón SALTAR a la derecha.
+- PC: flechas o WASD; espacio para saltar.
+- Botón II: pausa y vuelta al menú.
 
-## Estado de compilación
+## Modo de prueba
 
-No se afirma que exista actualmente una compilación APK validada ni un flujo de GitHub Actions. La automatización de compilación se añadirá y probará como una tarea separada.
+- Práctica: permite recorrer el nivel sin el requisito de abrir la puerta con otra persona.
+- Crear partida local: muestra las direcciones IPv4 del teléfono anfitrión.
+- Unirse: introduce la IP del anfitrión. Ambos teléfonos deben estar inicialmente en la misma Wi-Fi y permitir tráfico local.
+- Cooperativo: dos jugadores distintos deben permanecer a la vez en los dos pulsadores; el anfitrión procesa puerta, recuerdos y victoria.
+
+La sesión LAN inicial es experimental. No incluye salas por código, relay, matchmaking ni Internet/NAT traversal. Desconexión/reconexión necesita validación en teléfonos.
+
+## Compilación Android
+
+El workflow se ejecuta en Pull Requests hacia `main` y manualmente desde Actions. Si termina correctamente, descarga el artefacto `Juntos-Android-debug`. Es un APK de depuración, no una versión de publicación para Google Play.
+
+No se incluyen keystores, contraseñas ni tokens. No subas esos archivos al repositorio.
+
+## Rendimiento
+
+Objetivo de diseño: 60 FPS en móviles compatibles. No se declaran FPS reales hasta medir tiempo de frame, memoria y temperatura en móviles. La compilación correcta no demuestra el rendimiento.
+
+## Próximos hitos
+
+1. Conseguir que CI importe, pruebe y exporte el APK.
+2. Probar LAN entre dos Android reales y corregir los fallos detectados.
+3. Medir en gama media y baja y optimizar a partir de perfiles.
+4. Añadir checkpoints, tutorial, audio, opciones y niveles.
+5. Sustituir avatar temporal por personajes definitivos al estabilizar la base.
