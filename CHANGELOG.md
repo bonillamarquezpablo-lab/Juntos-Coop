@@ -1,5 +1,17 @@
 # Cambios
 
+## 0.8.0 — Rendimiento, animación, física e iluminación
+- Corrige un fallo de presentación cooperativa: los avatares remotos ahora actualizan su locomoción procedural a partir de la posición, velocidad y estado replicados; antes el controlador de animación solo avanzaba en el jugador propietario.
+- Aumenta la frecuencia de sincronización de transformaciones de 20 a 30 Hz para reducir el salto visible entre actualizaciones de red.
+- Añade salto de altura variable: una pulsación corta corta la subida y mantener el botón modula la gravedad durante una ventana limitada.
+- Ajusta aceleración, frenada y control en el aire para dar más inercia al movimiento; estabiliza el apoyo en pendientes con velocidad constante, ajuste de suelo y un límite de inclinación más estricto.
+- Reduce la reconstrucción repetida de excepciones del raycast de cámara y mantiene un objetivo de cámara continuo entre consultas de oclusión.
+- Recalibra la iluminación móvil: luz direccional cálida, sombras en dos cascadas, relleno ambiental menos plano, tonemapping filmic y niebla de profundidad más sutil.
+- Añade P99 al monitor de frame time y muestra media/P95/P99/pico en las métricas.
+- Amplía las pruebas para salto variable, animación remota, apoyo en pendientes, sombras, tonemapping y percentiles.
+- No añade contenido decorativo ni elimina mecánicas; mantiene el renderizador Mobile y la densidad visual.
+- Actualiza Android/iOS a 0.8.0 (build 19).
+
 ## 0.7.0 — Más vida en los cuatro biomas
 - El bosque sube de 320 a 480 árboles regionales agrupados; cada árbol usa copas compuestas para romper la repetición visual.
 - Añade 720 arbustos de sotobosque y 32 troncos caídos, todos agrupados en MultiMesh y sin colisiones decorativas.
