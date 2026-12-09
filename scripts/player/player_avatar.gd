@@ -15,7 +15,10 @@ const DECELERATION: float = 30.0
 const GRAVITY: float = 20.0
 
 var _move_input: Vector2 = Vector2.ZERO
-var _jump_requested: bool = false
+var _jump_buffer_remaining: float = 0.0
+var _coyote_remaining: float = 0.0
+const JUMP_BUFFER_SECONDS: float = 0.22
+const COYOTE_SECONDS: float = 0.10
 var _visual_root: Node3D
 var _animation_player: AnimationPlayer
 var _synchronizer: MultiplayerSynchronizer
@@ -36,7 +39,7 @@ func set_move_input(value: Vector2) -> void:
 	_move_input = value.limit_length(1.0)
 
 func request_jump() -> void:
-	_jump_requested = true
+	_jump_buffer_remaining = JUMP_BUFFER_SECONDS
 
 func _physics_process(delta: float) -> void:
 	if not is_multiplayer_authority():
@@ -63,11 +66,20 @@ func _physics_process(delta: float) -> void:
 	velocity.x = move_toward(velocity.x, target_x, accel * delta)
 	velocity.z = move_toward(velocity.z, target_z, accel * delta)
 
-	if not is_on_floor():
+	var grounded := is_on_floor()
+	if grounded:
+		_coyote_remaining = COYOTE_SECONDS
+	else:
+		_coyote_remaining = maxf(_coyote_remaining - delta, 0.0)
 		velocity.y -= GRAVITY * delta
-	elif _jump_requested or Input.is_action_just_pressed("ui_accept"):
+
+	if Input.is_action_just_pressed("ui_accept"):
+		_jump_buffer_remaining = JUMP_BUFFER_SECONDS
+	if _jump_buffer_remaining > 0.0 and (grounded or _coyote_remaining > 0.0):
 		velocity.y = JUMP_SPEED
-	_jump_requested = false
+		_jump_buffer_remaining = 0.0
+	else:
+		_jump_buffer_remaining = maxf(_jump_buffer_remaining - delta, 0.0)
 
 	if direction.length_squared() > 0.01:
 		_visual_root.rotation.y = lerp_angle(_visual_root.rotation.y, atan2(-direction.x, -direction.z), 12.0 * delta)
