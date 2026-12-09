@@ -249,9 +249,11 @@ func _run_tests() -> void:
 	_expect(float(joystick.get("deadzone")) >= 0.10, "El joystick debe filtrar pequeñas vibraciones del dedo alrededor del centro.")
 	_expect(float(joystick.get("response_curve")) > 1.0, "El joystick debe priorizar precisión cerca del centro en lugar de amplificar pequeños movimientos.")
 	joystick.call("_update_from_local_position", joystick_center + Vector2(joystick_radius * 0.15, 0.0))
-	_expect((joystick.get("value") as Vector2).length() < 0.04, "Una inclinación mínima debe generar una respuesta muy pequeña y controlable.")
+	var precision_value: Vector2 = joystick.get("value")
+	_expect(precision_value.length() < 0.04, "Una inclinación mínima debe generar una respuesta muy pequeña y controlable.")
 	joystick.call("_update_from_local_position", joystick_center)
-	_expect((joystick.get("value") as Vector2).is_zero_approx(), "El centro del joystick debe producir una entrada neutral.")
+	precision_value = joystick.get("value")
+	_expect(precision_value.is_zero_approx(), "El centro del joystick debe producir una entrada neutral.")
 	var start_position := player.global_position
 	var move_touch := InputEventScreenTouch.new()
 	move_touch.index = 21
