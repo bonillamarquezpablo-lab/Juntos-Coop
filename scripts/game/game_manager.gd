@@ -99,6 +99,8 @@ func _process(delta: float) -> void:
 			_metric_timer = 0.0
 			var snapshot: Dictionary = performance_monitor.get_snapshot()
 			hud.update_metrics(snapshot, players.size(), _collected_hearts.size())
+			var progress: Dictionary = GameProfile.get_level_progress(LEVEL_ID)
+			hud.update_run_status(_run_elapsed_seconds, _current_checkpoint_id, _collected_hearts.size(), float(progress.get("best_time_seconds", 0.0)))
 
 func _physics_process(_delta: float) -> void:
 	if not _game_started:
@@ -172,7 +174,7 @@ func _start_solo_from_profile(resume_saved_run: bool) -> void:
 	world.set_active_checkpoint(_current_checkpoint_id)
 	world.set_gate_open(true)
 	var player := _spawn_player(1) as PlayerAvatar
-	player.global_position = _current_checkpoint_position + Vector3(-2.2, 0.0, 0.0)
+	player.position = _current_checkpoint_position + Vector3(-2.2, 0.0, 0.0)
 	player.set_checkpoint(_current_checkpoint_position)
 	add_child(player)
 	local_player = player
@@ -469,6 +471,8 @@ func apply_victory(elapsed_seconds: float = -1.0, collected_count: int = -1) -> 
 		hud.show_victory(final_time, final_collectibles, world.HEART_POSITIONS.size(), best_time, rank)
 
 func _restore_menu(message: String) -> void:
+	if _game_started and not _victory_reached:
+		GameProfile.save_elapsed_seconds(_run_elapsed_seconds, LEVEL_ID)
 	get_tree().paused = false
 	NetworkSession.shutdown(false)
 	for player_value in players.values():
