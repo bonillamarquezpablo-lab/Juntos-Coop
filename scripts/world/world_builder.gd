@@ -196,7 +196,6 @@ func _build_environment() -> void:
 	light.shadow_enabled = true
 	light.shadow_blur = 1.25
 	light.shadow_bias = 0.045
-	light.light_angular_distance = 0.55
 	# Keep the mobile-friendly two-cascade shadow setup, concentrating the
 	# useful range around the playable route and softening its far transition.
 	light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
@@ -222,6 +221,8 @@ func _build_environment() -> void:
 	# Sky illumination lifts shadows without flattening the direction of the sun.
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	environment.ambient_light_energy = 0.82
+	environment.ambient_light_color = Color("#c5d0bc")
+	environment.ambient_light_sky_contribution = 0.88
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	environment.tonemap_exposure = 1.0
 	environment.tonemap_white = 1.12
