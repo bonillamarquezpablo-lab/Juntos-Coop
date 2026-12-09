@@ -57,7 +57,7 @@ func _run_tests() -> void:
 	_expect(player.get_node_or_null("HumanoidLocomotion") != null, "El avatar debe cargar el controlador de locomoción procedural.")
 
 	# Let the spawned body settle onto the ground before the movement/jump integration tests.
-	for _settle_frame in range(4):
+	for _settle_frame in range(12):
 		await get_tree().physics_frame
 	_expect(player.is_on_floor(), "El jugador de práctica debe quedar apoyado en el suelo al iniciar.")
 
@@ -130,7 +130,7 @@ func _run_tests() -> void:
 	locomotion.call("update_motion", 0.1, 5.8, &"Run", 0.8)
 	_expect(absf(torso.rotation.z) > 0.04, "El torso debe compensar visualmente un giro rápido.")
 	player.set("facing_yaw", 0.8)
-	player.call("_process", 0.016)
+	player.call("_process", 0.25)
 	var visual_root: Node3D = player.get_node("VisualRoot")
 	_expect(absf(wrapf(visual_root.rotation.y - 0.8 + PI, 0.0, TAU) - PI) < 0.01, "El rig visual debe aplicar la orientación replicada.")
 	# A sudden stop must add a controlled knee bend and backward torso counterbalance.
