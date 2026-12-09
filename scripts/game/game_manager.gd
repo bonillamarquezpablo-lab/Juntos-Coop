@@ -2,6 +2,7 @@ extends Node3D
 
 const PLAYER_SCENE: PackedScene = preload("res://scenes/player/player_avatar.tscn")
 const PERFORMANCE_MONITOR_SCRIPT = preload("res://scripts/core/performance_monitor.gd")
+const MAX_PLAYERS: int = 2
 
 @onready var world: WorldBuilder = $World
 @onready var player_spawner: MultiplayerSpawner = $PlayerSpawner
@@ -14,6 +15,7 @@ var hud: GameHUD
 var performance_monitor: PerformanceMonitor
 var is_solo_mode: bool = false
 var _game_started: bool = false
+var _dedicated_server: bool = false
 var _gate_open: bool = false
 var _collected_hearts: Dictionary = {}
 var _victory_reached: bool = false
@@ -24,18 +26,32 @@ func _ready() -> void:
 	performance_monitor.name = "PerformanceMonitor"
 	add_child(performance_monitor)
 	player_spawner.spawn_function = Callable(self, "_spawn_player")
+	_connect_network_signals()
+
+	if NetworkSession.is_dedicated_server_requested():
+		_dedicated_server = true
+		var result := NetworkSession.start_online_server(
+			NetworkSession.get_server_port_from_environment(),
+			NetworkSession.get_server_bind_address_from_environment()
+		)
+		if result != OK:
+			push_error("JUNTOS_SERVER: arranque cancelado por un error de configuración.")
+			get_tree().quit(1)
+			return
+		_game_started = true
+		return
+
 	_build_camera()
 	_build_menu()
-	_connect_network_signals()
 
 func _process(delta: float) -> void:
 	if is_instance_valid(performance_monitor):
 		performance_monitor.record_frame(delta)
 	if not _game_started:
 		return
-	if not is_instance_valid(local_player):
+	if not _dedicated_server and not is_instance_valid(local_player):
 		local_player = players.get(_get_local_peer_id())
-	if is_instance_valid(local_player) and is_instance_valid(main_camera):
+	if not _dedicated_server and is_instance_valid(local_player) and is_instance_valid(main_camera):
 		var target := local_player.global_position + Vector3(0.0, 7.8, 10.5)
 		main_camera.global_position = main_camera.global_position.lerp(target, 1.0 - exp(-5.5 * delta))
 		main_camera.look_at(local_player.global_position + Vector3(0.0, 0.85, -1.5), Vector3.UP)
@@ -49,7 +65,7 @@ func _process(delta: float) -> void:
 func _physics_process(_delta: float) -> void:
 	if not _game_started:
 		return
-	if is_instance_valid(local_player) and is_instance_valid(hud):
+	if not _dedicated_server and is_instance_valid(local_player) and is_instance_valid(hud):
 		local_player.set_move_input(hud.move_vector)
 		if hud.consume_jump_request():
 			local_player.request_jump()
@@ -70,6 +86,7 @@ func _build_menu() -> void:
 	menu.play_solo_requested.connect(_start_solo)
 	menu.host_requested.connect(_start_host)
 	menu.join_requested.connect(_join_host)
+	menu.online_join_requested.connect(_join_online)
 
 func _connect_network_signals() -> void:
 	NetworkSession.peer_connected.connect(_on_peer_connected)
@@ -107,7 +124,7 @@ func _start_host() -> void:
 	var addresses := NetworkSession.get_local_ipv4_addresses()
 	var status := "Esperando a tu compañero…"
 	if not addresses.is_empty():
-		status += "\nIP: " + " / ".join(addresses) + " · Puerto %d" % NetworkSession.PORT
+		status += "\nIP: " + " / ".join(addresses) + " · Puerto %d" % NetworkSession.LAN_PORT
 	_start_game_ui(status)
 
 func _join_host(ip_address: String) -> void:
@@ -115,19 +132,28 @@ func _join_host(ip_address: String) -> void:
 	if result != OK:
 		menu.show_status("Escribe una IP válida y comprueba la misma Wi-Fi.")
 	else:
-		menu.show_status("Conectando… Mantén el juego abierto.")
+		menu.show_status("Conectando por Wi-Fi local…")
+
+func _join_online(server_url: String, room_code: String) -> void:
+	var result: Error = NetworkSession.join_online(server_url, room_code)
+	if result != OK:
+		menu.show_status("Revisa la dirección segura y el código privado.")
+	else:
+		menu.show_status("Conectando al servidor online y validando el código…")
 
 func _on_connected_to_server() -> void:
 	is_solo_mode = false
-	_start_game_ui("Conectado. Esperando sincronización de jugadores…")
+	_start_game_ui("Conectado. Esperando a que aparezca el otro jugador…")
 	call_deferred("_find_local_player")
 
 func _on_peer_connected(peer_id: int) -> void:
-	if not multiplayer.is_server() or players.size() >= 2:
+	if not multiplayer.is_server() or players.size() >= MAX_PLAYERS:
 		return
 	player_spawner.spawn(peer_id)
 	if is_instance_valid(hud):
 		hud.set_network_status("Compañero conectado · Activad los dos pulsadores.")
+	elif _dedicated_server:
+		print("JUNTOS_SERVER: personaje creado para el jugador %d (%d/%d)." % [peer_id, players.size(), MAX_PLAYERS])
 
 func _on_peer_disconnected(peer_id: int) -> void:
 	var disconnected_player: Node = players.get(peer_id)
@@ -135,16 +161,18 @@ func _on_peer_disconnected(peer_id: int) -> void:
 		player_spawner.despawn(disconnected_player)
 	players.erase(peer_id)
 	if is_instance_valid(hud):
-		hud.set_network_status("Tu compañero se ha desconectado. La sesión LAN sigue abierta.")
+		hud.set_network_status("Tu compañero se ha desconectado. La sesión sigue abierta.")
 	if local_player == disconnected_player:
 		local_player = null
+	if _dedicated_server:
+		print("JUNTOS_SERVER: jugador %d desconectado." % peer_id)
 
 func _on_connection_failed() -> void:
 	NetworkSession.shutdown(false)
-	_return_to_menu("No se pudo conectar. Revisa la IP y la red Wi-Fi.")
+	_restore_menu("No se pudo conectar. Comprueba la dirección, el código y la conexión.")
 
 func _on_server_disconnected() -> void:
-	_return_to_menu("Se perdió la conexión con el anfitrión.")
+	_restore_menu("Se perdió la conexión con el servidor. Puedes volver a intentarlo.")
 
 func _on_network_status_changed(message: String) -> void:
 	if is_instance_valid(menu) and not _game_started:
@@ -165,6 +193,8 @@ func _get_local_peer_id() -> int:
 	return multiplayer.get_unique_id() if NetworkSession.is_active() else 1
 
 func _find_local_player() -> void:
+	if _dedicated_server:
+		return
 	var local_id := _get_local_peer_id()
 	local_player = players.get(local_id)
 	if is_instance_valid(local_player) and is_instance_valid(main_camera):
@@ -173,11 +203,12 @@ func _find_local_player() -> void:
 
 func _spawn_player(data: Variant) -> Node:
 	var peer_id := int(data)
+	var first_player := players.is_empty()
 	var player := PLAYER_SCENE.instantiate() as PlayerAvatar
 	player.name = "Player_%d" % peer_id
 	player.set_multiplayer_authority(peer_id)
-	player.player_color = Color("#f08d78") if peer_id == 1 else Color("#62c8ca")
-	player.position = Vector3(-2.2 if peer_id == 1 else 2.2, 0.0, 2.0)
+	player.player_color = Color("#f08d78") if first_player else Color("#62c8ca")
+	player.position = Vector3(-2.2 if first_player else 2.2, 0.0, 2.0)
 	players[peer_id] = player
 	if peer_id == _get_local_peer_id():
 		local_player = player
@@ -219,7 +250,7 @@ func _update_objectives() -> void:
 					apply_heart_collected(heart_index)
 				break
 
-	var required_players: int = 1 if is_solo_mode else 2
+	var required_players: int = 1 if is_solo_mode else MAX_PLAYERS
 	if not _victory_reached and players.size() >= required_players:
 		var arrived := 0
 		for player_value in players.values():
@@ -256,12 +287,32 @@ func apply_victory() -> void:
 	if is_instance_valid(hud):
 		hud.show_victory()
 
-func _return_to_menu(_message: String = "") -> void:
+func _restore_menu(message: String) -> void:
 	get_tree().paused = false
 	NetworkSession.shutdown(false)
-	get_tree().reload_current_scene()
+	for player_value in players.values():
+		if is_instance_valid(player_value):
+			player_value.queue_free()
+	players.clear()
+	local_player = null
+	if is_instance_valid(hud):
+		hud.queue_free()
+	hud = null
+	_game_started = false
+	is_solo_mode = false
+	_gate_open = false
+	_collected_hearts.clear()
+	_victory_reached = false
+	world.set_gate_open(false)
+	world.reset_collectibles()
+	if not is_instance_valid(menu):
+		_build_menu()
+	menu.show_status(message)
+
+func _return_to_menu(_message: String = "") -> void:
+	_restore_menu("Elige cómo quieres jugar.")
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE and _game_started:
+	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE and _game_started and not _dedicated_server:
 		if is_instance_valid(hud):
 			hud.call("_toggle_pause")
