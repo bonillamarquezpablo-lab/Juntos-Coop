@@ -1,13 +1,14 @@
 # Changelog
 
 ## 0.3.0-natural-movement-preview — física y movimiento más naturales
-- Cambia la marcha y la carrera a una cadencia gobernada por la distancia recorrida, no por una oscilación de tiempo fija.
+- Cambia la marcha y la carrera a una cadencia que responde a la velocidad real y acorta el apoyo del pie al correr.
 - Mantiene cada pie apoyado en su posición mundial durante la fase de contacto y lo libera al comenzar el siguiente paso.
 - Mejora la compensación de pelvis, pecho, cabeza y brazos durante aceleración, frenada, giro, salto y aterrizaje.
 - Añade compresión amortiguada al aterrizar y una inclinación visual suave para superficies inclinadas.
 - Sustituye el movimiento instantáneo por aceleración, frenada, control aéreo y velocidad analógica según cuánto se incline el joystick.
 - Ajusta la cámara de tercera persona para encuadrar mejor el personaje en pantallas móviles.
 - Añade textura de variación del terreno y copas agrupadas para dar más volumen al bosque manteniendo MultiMesh.
+- Mantiene las sombras cercanas y reduce las cascadas y la distancia de sombra para aliviar el renderizado móvil.
 - Extiende las pruebas para comprobar caminar, correr, frenar y encuadre de cámara.
 - El modelo sigue siendo un rig procedural provisional; para animación humana de alta fidelidad habrá que integrar un personaje GLB riggeado y sus animaciones.
 
