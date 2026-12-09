@@ -14,6 +14,7 @@ var _jump_touch_index: int = -1
 var _move_touch_index: int = -1
 var _jump_mouse_active: bool = false
 var _status_label: Label
+var _run_label: Label
 var _metrics_label: Label
 var _objective_label: Label
 var _pause_panel: PanelContainer
@@ -30,7 +31,7 @@ func _ready() -> void:
 
 	var header := PanelContainer.new()
 	header.position = Vector2(24.0, 20.0)
-	header.custom_minimum_size = Vector2(360.0, 86.0)
+	header.custom_minimum_size = Vector2(390.0, 104.0)
 	header.add_theme_stylebox_override("panel", _hud_panel_style())
 	_root.add_child(header)
 	var header_column := VBoxContainer.new()
@@ -41,6 +42,12 @@ func _ready() -> void:
 	_status_label.add_theme_font_size_override("font_size", 17)
 	_status_label.add_theme_color_override("font_color", Color("#fff1d2"))
 	header_column.add_child(_status_label)
+	_run_label = Label.new()
+	_run_label.name = "RunStatus"
+	_run_label.text = "Tiempo 00:00 · Punto 0 · Recuerdos 0/3"
+	_run_label.add_theme_font_size_override("font_size", 11)
+	_run_label.add_theme_color_override("font_color", Color("#8ed7ca"))
+	header_column.add_child(_run_label)
 	_objective_label = Label.new()
 	_objective_label.text = "Encuentra a tu compañero y activa los dos pulsadores."
 	_objective_label.add_theme_font_size_override("font_size", 13)
@@ -50,7 +57,7 @@ func _ready() -> void:
 	_metrics_label = Label.new()
 	_metrics_label.custom_minimum_size = Vector2(680.0, 24.0)
 	_metrics_label.offset_left = 26.0
-	_metrics_label.offset_top = 114.0
+	_metrics_label.offset_top = 132.0
 	_metrics_label.add_theme_font_size_override("font_size", 12)
 	_metrics_label.add_theme_color_override("font_color", Color("#d4e4e0"))
 	_metrics_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -208,9 +215,32 @@ func set_network_status(message: String) -> void:
 func set_objective(message: String) -> void:
 	set_network_status(message)
 
-func show_victory() -> void:
-	_status_label.text = "¡LO HABÉIS CONSEGUIDO JUNTOS!"
-	_objective_label.text = "La aventura acaba de empezar. Podéis repetir el recorrido."
+func update_run_status(elapsed_seconds: float, checkpoint_id: int, collectibles_found: int, best_time_seconds: float) -> void:
+	if not is_instance_valid(_run_label):
+		return
+	var current_text := _format_run_time(elapsed_seconds)
+	var best_text := _format_run_time(best_time_seconds) if best_time_seconds > 0.0 else "--:--"
+	_run_label.text = "Tiempo %s · Récord %s · Punto %d · Recuerdos %d/3" % [
+		current_text,
+		best_text,
+		checkpoint_id,
+		collectibles_found
+	]
+
+func show_victory(
+	elapsed_seconds: float = 0.0,
+	collectibles_found: int = 0,
+	total_collectibles: int = 3,
+	best_time_seconds: float = 0.0,
+	rank: String = "BRONCE"
+) -> void:
+	_status_label.text = "NIVEL COMPLETADO · RANGO %s" % rank
+	_objective_label.text = "¡Lo habéis conseguido! Recuerdos: %d/%d." % [collectibles_found, total_collectibles]
+	update_run_status(elapsed_seconds, 2, collectibles_found, best_time_seconds)
+
+func _format_run_time(seconds: float) -> String:
+	var total_seconds := maxi(int(floor(maxf(seconds, 0.0))), 0)
+	return "%02d:%02d" % [int(total_seconds / 60), total_seconds % 60]
 
 func _on_joystick_value_changed(value: Vector2) -> void:
 	move_vector = value
