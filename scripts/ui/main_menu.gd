@@ -2,6 +2,7 @@ extends CanvasLayer
 class_name MainMenu
 
 signal play_solo_requested
+signal continue_solo_requested
 signal host_requested
 signal join_requested(ip_address: String)
 signal online_join_requested(server_url: String, room_code: String)
@@ -77,7 +78,9 @@ func _ready() -> void:
 	column.add_child(subtitle)
 
 	_add_section_label(column, "EMPEZAR")
-	_add_button(column, "PRÁCTICA INDIVIDUAL", Callable(self, "_emit_play_solo"), true)
+	if GameProfile.has_saved_run():
+		_add_button(column, "CONTINUAR PARTIDA", Callable(self, "_emit_continue_solo"), true)
+	_add_button(column, "NUEVA PARTIDA · PRÁCTICA", Callable(self, "_emit_play_solo"), true)
 	_add_button(column, "CREAR PARTIDA · MISMA WI-FI", Callable(self, "_emit_host"), false)
 
 	_add_section_label(column, "UNIRSE POR WI-FI LOCAL")
@@ -112,6 +115,9 @@ func _ready() -> void:
 
 func _emit_play_solo() -> void:
 	play_solo_requested.emit()
+
+func _emit_continue_solo() -> void:
+	continue_solo_requested.emit()
 
 func _emit_host() -> void:
 	host_requested.emit()
