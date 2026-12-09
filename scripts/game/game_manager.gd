@@ -170,6 +170,7 @@ func _send_game_snapshot(peer_id: int) -> void:
 func apply_game_snapshot(gate_is_open: bool, collected_hearts: PackedInt32Array, victory_reached: bool) -> void:
 	_gate_open = gate_is_open
 	world.set_gate_open(gate_is_open)
+	world.reset_collectibles()
 	_collected_hearts.clear()
 	for heart_id: int in collected_hearts:
 		_collected_hearts[heart_id] = true
