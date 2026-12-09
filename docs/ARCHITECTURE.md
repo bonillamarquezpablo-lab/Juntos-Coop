@@ -6,7 +6,7 @@
 
 - `GameManager`: ciclo de partida, spawner, objetivos, HUD y modo servidor dedicado.
 - `NetworkSession`: transportes LAN y online, timeouts, autenticación de sala y ciclo de conexión.
-- `PlayerAvatar`: movimiento y autoridad del jugador propietario.
+- `PlayerAvatar`: movimiento, autoridad del jugador propietario y sincronización de estado/velocidad horizontal.\n- `HumanoidLocomotion`: locomoción procedural desacoplada de la malla, enlazada al rig de prueba y preparada para adaptarse a un esqueleto GLB.
 - `WorldBuilder`: mundo de prueba, obstáculos, pulsadores, puerta y coleccionables.
 - `MainMenu` / `GameHUD`: interfaz, controles táctiles, pausa y telemetría.
 
@@ -49,3 +49,4 @@ El cliente exige TLS para URL online públicas y no desactiva la validación del
 ## Límites de validación
 
 Las pruebas headless y la CI demuestran que el código arranca y que los clientes pueden intercambiar datos dentro del entorno de pruebas. No prueban por sí solas redes de trabajo, NAT, restricciones de proxy, latencia real, temperatura ni estabilidad en teléfonos.
+\n## Animación de personajes\n\nEl avatar temporal usa un rig jerárquico articulado y `HumanoidLocomotion` para reposo, marcha, carrera, salto, caída y aterrizaje. La velocidad horizontal y el estado de animación se replican; cada cliente calcula las poses localmente, evitando transmitir las rotaciones individuales de cada articulación. La integración de los personajes definitivos requiere un adaptador de huesos y retargeting específico del esqueleto importado. Véase `docs/CHARACTER_ANIMATION.md`.\n
