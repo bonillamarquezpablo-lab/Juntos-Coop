@@ -1,0 +1,89 @@
+name: iOS Xcode project validation
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: juntos-ios-compile-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  validate-ios:
+    name: Export and compile native iOS project
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Godot 4.7.2 and export templates
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: true
+
+      - name: Verify Xcode installation
+        run: |
+          xcodebuild -version
+          xcode-select -p
+
+      - name: Import project and run gameplay tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --editor --path . --quit
+          godot --headless --path . --quit-after 5
+          output="$(godot --headless --path . res://tests/smoke_test.tscn 2>&1)" || { echo "$output"; exit 1; }
+          echo "$output"
+          grep -q "JUNTOS_SMOKE_TEST: PASS" <<< "$output"
+
+      - name: Prepare unsigned Xcode project export
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("export_presets.cfg")
+          content = path.read_text(encoding="utf-8")
+          replacements = {
+              'application/app_store_team_id="__IOS_APP_STORE_TEAM_ID__"':
+                  'application/app_store_team_id="ABCDE12345"',
+              'application/provisioning_profile_uuid_release="__IOS_APP_STORE_PROFILE_UUID__"':
+                  'application/provisioning_profile_uuid_release=""',
+              'application/export_project_only=false':
+                  'application/export_project_only=true',
+          }
+          for placeholder, replacement in replacements.items():
+              if content.count(placeholder) != 1:
+                  raise SystemExit(f"Unexpected iOS preset value: {placeholder}")
+              content = content.replace(placeholder, replacement)
+          path.write_text(content, encoding="utf-8")
+          PY
+
+      - name: Export Xcode project
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          godot --headless --path . --export-release "iOS" build/Juntos.xcodeproj
+          test -d build/Juntos.xcodeproj
+          test -f build/Juntos.xcodeproj/project.pbxproj
+
+      - name: Compile for physical iPhone architecture without signing
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project build/Juntos.xcodeproj \
+            -scheme Juntos \
+            -sdk iphoneos \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
