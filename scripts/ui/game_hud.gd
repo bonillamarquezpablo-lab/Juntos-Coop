@@ -5,15 +5,22 @@ signal jump_requested
 signal pause_toggled(is_paused: bool)
 signal return_to_menu_requested
 signal use_healing_item_requested
+signal camera_look_changed(delta: Vector2)
 
 const JOYSTICK_SCRIPT = preload("res://scripts/ui/virtual_joystick.gd")
 
 var move_vector: Vector2 = Vector2.ZERO
+var sprint_active: bool = false
 var is_paused: bool = false
 var _jump_pending: bool = false
 var _jump_touch_index: int = -1
 var _move_touch_index: int = -1
+var _sprint_touch_index: int = -1
+var _camera_touch_index: int = -1
+var _camera_last_position: Vector2 = Vector2.ZERO
 var _jump_mouse_active: bool = false
+var _sprint_mouse_active: bool = false
+var _camera_mouse_active: bool = false
 var _status_label: Label
 var _run_label: Label
 var _metrics_label: Label
@@ -26,6 +33,7 @@ var _pause_panel: PanelContainer
 var _root: Control
 var _joystick: Control
 var _jump_button: Button
+var _sprint_button: Button
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -164,6 +172,26 @@ func _ready() -> void:
 	_jump_button.focus_mode = Control.FOCUS_NONE
 	_root.add_child(_jump_button)
 
+	_sprint_button = Button.new()
+	_sprint_button.name = "SprintButton"
+	_sprint_button.text = "⚡\nCORRER"
+	_sprint_button.anchor_left = 1.0
+	_sprint_button.anchor_right = 1.0
+	_sprint_button.anchor_top = 1.0
+	_sprint_button.anchor_bottom = 1.0
+	_sprint_button.offset_left = -304.0
+	_sprint_button.offset_right = -218.0
+	_sprint_button.offset_top = -116.0
+	_sprint_button.offset_bottom = -30.0
+	_sprint_button.custom_minimum_size = Vector2(86.0, 86.0)
+	_sprint_button.add_theme_font_size_override("font_size", 13)
+	_sprint_button.add_theme_color_override("font_color", Color("#fff1d2"))
+	_sprint_button.add_theme_stylebox_override("normal", _sprint_style(false))
+	_sprint_button.add_theme_stylebox_override("hover", _sprint_style(true))
+	_sprint_button.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sprint_button.focus_mode = Control.FOCUS_NONE
+	_root.add_child(_sprint_button)
+
 	_build_pause_panel()
 
 func _notification(what: int) -> void:
@@ -181,47 +209,125 @@ func _input(event: InputEvent) -> void:
 		if touch.index == _move_touch_index:
 			if not touch.pressed or touch.canceled:
 				_move_touch_index = -1
-				_joystick.call("_release_all_inputs")
+				_joystick.call("release_external_touch")
 			else:
-				_joystick.call("_update_from_viewport_position", touch.position)
+				_joystick.call("update_from_viewport_position", touch.position)
 			get_viewport().set_input_as_handled()
 		elif touch.index == _jump_touch_index:
 			if not touch.pressed or touch.canceled:
 				_release_jump_touch(touch.index)
+			get_viewport().set_input_as_handled()
+		elif touch.index == _sprint_touch_index:
+			if not touch.pressed or touch.canceled:
+				_release_sprint_touch(touch.index)
+			get_viewport().set_input_as_handled()
+		elif touch.index == _camera_touch_index:
+			if not touch.pressed or touch.canceled:
+				_camera_touch_index = -1
 			get_viewport().set_input_as_handled()
 		elif touch.pressed and not touch.canceled:
 			if _move_touch_index == -1 and is_instance_valid(_joystick):
 				var stick_position := _joystick.make_canvas_position_local(touch.position)
 				if Rect2(Vector2.ZERO, _joystick.size).has_point(stick_position):
 					_move_touch_index = touch.index
-					_joystick.call("_update_from_viewport_position", touch.position)
+					_joystick.call("set_external_touch_active", true)
+					_joystick.call("update_from_viewport_position", touch.position)
 					get_viewport().set_input_as_handled()
 					return
 			if _jump_touch_index == -1:
-				var local_position := _jump_button.make_canvas_position_local(touch.position)
-				if Rect2(Vector2.ZERO, _jump_button.size).has_point(local_position):
+				var jump_position := _jump_button.make_canvas_position_local(touch.position)
+				if Rect2(Vector2.ZERO, _jump_button.size).has_point(jump_position):
 					_jump_touch_index = touch.index
 					_press_jump()
 					get_viewport().set_input_as_handled()
+					return
+			if _sprint_touch_index == -1 and is_instance_valid(_sprint_button):
+				var sprint_position := _sprint_button.make_canvas_position_local(touch.position)
+				if Rect2(Vector2.ZERO, _sprint_button.size).has_point(sprint_position):
+					_sprint_touch_index = touch.index
+					_set_sprint_active(true)
+					get_viewport().set_input_as_handled()
+					return
+			if _camera_touch_index == -1 and _is_camera_touch_position(touch.position):
+				_camera_touch_index = touch.index
+				_camera_last_position = touch.position
+				get_viewport().set_input_as_handled()
 
 	elif event is InputEventScreenDrag:
 		var drag := event as InputEventScreenDrag
 		if drag.index == _move_touch_index and _move_touch_index != -1:
-			_joystick.call("_update_from_viewport_position", drag.position)
+			_joystick.call("update_from_viewport_position", drag.position)
+			get_viewport().set_input_as_handled()
+		elif drag.index == _camera_touch_index and _camera_touch_index != -1:
+			var look_delta := drag.position - _camera_last_position
+			_camera_last_position = drag.position
+			if look_delta.length_squared() > 0.0:
+				camera_look_changed.emit(look_delta)
 			get_viewport().set_input_as_handled()
 
 	elif event is InputEventMouseButton and OS.get_name() != "Android" and OS.get_name() != "iOS":
 		var mouse_button := event as InputEventMouseButton
 		if mouse_button.button_index == MOUSE_BUTTON_LEFT:
-			if mouse_button.pressed and not _jump_mouse_active and _jump_touch_index == -1:
-				var local_position := _jump_button.make_canvas_position_local(mouse_button.position)
-				if Rect2(Vector2.ZERO, _jump_button.size).has_point(local_position):
+			if mouse_button.pressed and not _jump_mouse_active:
+				var jump_position := _jump_button.make_canvas_position_local(mouse_button.position)
+				if Rect2(Vector2.ZERO, _jump_button.size).has_point(jump_position):
 					_jump_mouse_active = true
 					_press_jump()
 					get_viewport().set_input_as_handled()
-			elif not mouse_button.pressed and _jump_mouse_active:
-				_release_jump_mouse()
+					return
+				var sprint_position := _sprint_button.make_canvas_position_local(mouse_button.position)
+				if Rect2(Vector2.ZERO, _sprint_button.size).has_point(sprint_position):
+					_sprint_mouse_active = true
+					_set_sprint_active(true)
+					get_viewport().set_input_as_handled()
+			elif not mouse_button.pressed:
+				if _jump_mouse_active:
+					_release_jump_mouse()
+				if _sprint_mouse_active:
+					_release_sprint_mouse()
 				get_viewport().set_input_as_handled()
+		elif mouse_button.button_index == MOUSE_BUTTON_RIGHT:
+			if mouse_button.pressed and not _camera_mouse_active and _is_camera_touch_position(mouse_button.position):
+				_camera_mouse_active = true
+				_camera_last_position = mouse_button.position
+				get_viewport().set_input_as_handled()
+			elif not mouse_button.pressed and _camera_mouse_active:
+				_camera_mouse_active = false
+				get_viewport().set_input_as_handled()
+
+	elif event is InputEventMouseMotion and _camera_mouse_active and OS.get_name() != "Android" and OS.get_name() != "iOS":
+		var mouse_motion := event as InputEventMouseMotion
+		var look_delta := mouse_motion.position - _camera_last_position
+		_camera_last_position = mouse_motion.position
+		if look_delta.length_squared() > 0.0:
+			camera_look_changed.emit(look_delta)
+		get_viewport().set_input_as_handled()
+
+func _is_camera_touch_position(viewport_position: Vector2) -> bool:
+	var viewport_size := get_viewport().get_visible_rect().size
+	var camera_region := Rect2(
+		Vector2(viewport_size.x * 0.48, viewport_size.y * 0.30),
+		Vector2(viewport_size.x * 0.50, viewport_size.y * 0.48)
+	)
+	return camera_region.has_point(viewport_position)
+
+func _set_sprint_active(active: bool) -> void:
+	sprint_active = active
+	if not is_instance_valid(_sprint_button):
+		return
+	_sprint_button.text = "⚡\nCORRIENDO" if active else "⚡\nCORRER"
+	_sprint_button.add_theme_stylebox_override("normal", _sprint_style(active))
+	_sprint_button.add_theme_stylebox_override("hover", _sprint_style(active))
+
+func _release_sprint_touch(index: int) -> void:
+	if index != _sprint_touch_index:
+		return
+	_sprint_touch_index = -1
+	_set_sprint_active(false)
+
+func _release_sprint_mouse() -> void:
+	_sprint_mouse_active = false
+	_set_sprint_active(false)
 
 func _press_jump() -> void:
 	if is_paused:
@@ -407,11 +513,16 @@ func _clear_control_state() -> void:
 	_jump_pending = false
 	_jump_touch_index = -1
 	_move_touch_index = -1
+	_sprint_touch_index = -1
+	_camera_touch_index = -1
 	_jump_mouse_active = false
+	_sprint_mouse_active = false
+	_camera_mouse_active = false
+	_set_sprint_active(false)
 	if is_instance_valid(_jump_button):
 		_jump_button.modulate = Color.WHITE
 	if is_instance_valid(_joystick):
-		_joystick.call("_release_all_inputs")
+		_joystick.call("release_external_touch")
 
 func _hud_panel_style() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -439,4 +550,12 @@ func _jump_style(hovered: bool = false) -> StyleBoxFlat:
 	style.border_color = Color("#e0fff1")
 	style.set_border_width_all(2)
 	style.set_corner_radius_all(24)
+	return style
+
+func _sprint_style(active: bool = false) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#d28a3b") if active else Color("#5d4a36")
+	style.border_color = Color("#f4c77c")
+	style.set_border_width_all(2 if active else 1)
+	style.set_corner_radius_all(20)
 	return style
