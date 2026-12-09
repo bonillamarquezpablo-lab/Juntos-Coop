@@ -66,7 +66,7 @@ En la variable `ANDROID_SIGNING_CERT_SHA256`, pega solo los 64 dígitos hexadeci
 
 Codifica el almacén para el secreto Base64:
 
-- Linux/macOS: `base64 < juntos-android-signing.p12 | tr -d '\\n'`
+- Linux/macOS: `base64 < juntos-android-signing.p12 | tr -d '\n'`
 - PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("juntos-android-signing.p12"))`
 
 Pega el resultado completo en `ANDROID_SIGNING_KEYSTORE_BASE64`. No lo pegues en el código, en un issue ni en un mensaje público. Añade la contraseña y el alias a sus secretos respectivos.
