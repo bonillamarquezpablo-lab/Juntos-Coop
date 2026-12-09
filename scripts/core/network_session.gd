@@ -7,14 +7,21 @@ signal connection_failed
 signal server_disconnected
 signal status_changed(message: String)
 
-const PORT: int = 7777
-const MAX_REMOTE_PLAYERS: int = 1
-const CONNECTION_TIMEOUT_SECONDS: float = 12.0
+const LAN_PORT: int = 7777
+const ONLINE_PORT: int = 7778
+const MAX_PLAYERS: int = 2
+const CONNECTION_TIMEOUT_SECONDS: float = 15.0
+const MIN_ROOM_CODE_LENGTH: int = 6
+const MAX_ROOM_CODE_LENGTH: int = 32
 
-var _peer: ENetMultiplayerPeer
+var _peer: MultiplayerPeer
+var _mode: StringName = &""
 var _active: bool = false
 var _connection_pending: bool = false
 var _connection_attempt: int = 0
+var _pending_room_code: String = ""
+var _server_room_code: String = ""
+var _authenticated_peers: Dictionary = {}
 
 func _ready() -> void:
 	multiplayer.peer_connected.connect(_on_peer_connected)
@@ -25,15 +32,16 @@ func _ready() -> void:
 
 func start_host() -> Error:
 	shutdown(false)
-	_peer = ENetMultiplayerPeer.new()
-	var result: Error = _peer.create_server(PORT, MAX_REMOTE_PLAYERS)
+	var peer := ENetMultiplayerPeer.new()
+	var result: Error = peer.create_server(LAN_PORT, 1)
 	if result != OK:
-		_peer = null
-		status_changed.emit("No se pudo abrir la partida (error %d)." % result)
+		status_changed.emit("No se pudo abrir la partida local (error %d)." % result)
 		return result
+	_peer = peer
 	multiplayer.multiplayer_peer = _peer
+	_mode = &"lan_host"
 	_active = true
-	status_changed.emit("Partida local creada. Comparte la IP Wi-Fi y el puerto %d." % PORT)
+	status_changed.emit("Partida local creada. Comparte la IP Wi-Fi y el puerto %d." % LAN_PORT)
 	return OK
 
 func join_host(ip_address: String) -> Error:
@@ -42,46 +50,103 @@ func join_host(ip_address: String) -> Error:
 		status_changed.emit("Introduce una dirección IP válida del anfitrión.")
 		return ERR_INVALID_PARAMETER
 	shutdown(false)
-	_peer = ENetMultiplayerPeer.new()
-	var result: Error = _peer.create_client(clean_ip, PORT)
+	var peer := ENetMultiplayerPeer.new()
+	var result: Error = peer.create_client(clean_ip, LAN_PORT)
 	if result != OK:
-		_peer = null
-		status_changed.emit("No se pudo iniciar la conexión (error %d)." % result)
+		status_changed.emit("No se pudo iniciar la conexión local (error %d)." % result)
 		return result
+	_peer = peer
 	multiplayer.multiplayer_peer = _peer
+	_mode = &"lan_client"
 	_active = true
 	_connection_pending = true
 	_connection_attempt += 1
-	status_changed.emit("Conectando con %s:%d… Comprueba que ambos móviles usan la misma Wi-Fi." % [clean_ip, PORT])
+	status_changed.emit("Conectando con %s:%d… Comprueba que ambos móviles usan la misma Wi-Fi." % [clean_ip, LAN_PORT])
 	_watch_connection_timeout(_connection_attempt)
 	return OK
 
-func _watch_connection_timeout(attempt: int) -> void:
-	await get_tree().create_timer(CONNECTION_TIMEOUT_SECONDS).timeout
-	if attempt != _connection_attempt or not _connection_pending:
-		return
-	_connection_pending = false
-	shutdown(false)
-	status_changed.emit("Tiempo de espera agotado. Comprueba la IP, la misma Wi-Fi y que el anfitrión siga dentro.")
-	connection_failed.emit()
+func join_online(server_url: String, room_code: String) -> Error:
+	var clean_url := server_url.strip_edges()
+	var clean_code := room_code.strip_edges()
+	if not (clean_url.begins_with("wss://") or clean_url.begins_with("ws://")):
+		status_changed.emit("La dirección online debe empezar por wss://.")
+		return ERR_INVALID_PARAMETER
+	if clean_url.begins_with("ws://") and not (clean_url.contains("localhost") or clean_url.contains("127.0.0.1")):
+		status_changed.emit("Para jugar por Internet se exige una conexión segura wss://.")
+		return ERR_INVALID_PARAMETER
+	if clean_code.length() < MIN_ROOM_CODE_LENGTH or clean_code.length() > MAX_ROOM_CODE_LENGTH:
+		status_changed.emit("El código privado debe tener entre 6 y 32 caracteres.")
+		return ERR_INVALID_PARAMETER
 
-func shutdown(show_status: bool = true) -> void:
+	shutdown(false)
+	var peer := WebSocketMultiplayerPeer.new()
+	peer.handshake_timeout = 8.0
+	peer.inbound_buffer_size = 131072
+	peer.outbound_buffer_size = 131072
+	peer.max_queued_packets = 256
+	var result: Error = peer.create_client(clean_url)
+	if result != OK:
+		status_changed.emit("No se pudo iniciar la conexión online (error %d)." % result)
+		return result
+
+	_peer = peer
+	multiplayer.multiplayer_peer = _peer
+	_mode = &"online_client"
+	_active = true
+	_connection_pending = true
+	_pending_room_code = clean_code
 	_connection_attempt += 1
-	_connection_pending = false
-	if _peer != null:
-		_peer.close()
-		_peer = null
-	if multiplayer.multiplayer_peer != null:
-		multiplayer.multiplayer_peer = null
-	_active = false
-	if show_status:
-		status_changed.emit("Desconectado.")
+	status_changed.emit("Conectando con el servidor seguro…")
+	_watch_connection_timeout(_connection_attempt)
+	return OK
+
+func start_online_server(port: int = ONLINE_PORT, bind_address: String = "0.0.0.0") -> Error:
+	shutdown(false)
+	var secret := OS.get_environment("JUNTOS_ROOM_CODE").strip_edges()
+	if secret.length() < MIN_ROOM_CODE_LENGTH or secret.length() > MAX_ROOM_CODE_LENGTH:
+		push_error("JUNTOS_SERVER: define JUNTOS_ROOM_CODE con entre 6 y 32 caracteres.")
+		return ERR_INVALID_PARAMETER
+	var peer := WebSocketMultiplayerPeer.new()
+	peer.inbound_buffer_size = 131072
+	peer.outbound_buffer_size = 131072
+	peer.max_queued_packets = 256
+	var result: Error = peer.create_server(port, bind_address)
+	if result != OK:
+		push_error("JUNTOS_SERVER: no se pudo abrir WebSocket en %s:%d (error %d)." % [bind_address, port, result])
+		return result
+	_peer = peer
+	multiplayer.multiplayer_peer = _peer
+	_mode = &"online_server"
+	_server_room_code = secret
+	_authenticated_peers.clear()
+	_active = true
+	print("JUNTOS_SERVER: WebSocket escuchando en %s:%d; máximo 2 jugadores." % [bind_address, port])
+	return OK
+
+func is_dedicated_server_requested() -> bool:
+	return OS.get_cmdline_user_args().has("--juntos-server")
+
+func get_server_port_from_environment() -> int:
+	var value := OS.get_environment("JUNTOS_PORT")
+	if value.is_valid_int():
+		return clampi(int(value), 1024, 65535)
+	return ONLINE_PORT
+
+func get_server_bind_address_from_environment() -> String:
+	var value := OS.get_environment("JUNTOS_BIND_ADDRESS").strip_edges()
+	return value if not value.is_empty() else "0.0.0.0"
+
+func is_online_server() -> bool:
+	return _mode == &"online_server" and is_active()
+
+func is_online_client() -> bool:
+	return _mode == &"online_client"
 
 func is_active() -> bool:
 	return _active and multiplayer.multiplayer_peer != null
 
 func is_host() -> bool:
-	return is_active() and multiplayer.is_server()
+	return _mode == &"lan_host" and is_active() and multiplayer.is_server()
 
 func get_local_ipv4_addresses() -> PackedStringArray:
 	var addresses := PackedStringArray()
@@ -93,26 +158,103 @@ func get_local_ipv4_addresses() -> PackedStringArray:
 		addresses.append(address)
 	return addresses
 
+func shutdown(show_status: bool = true) -> void:
+	_connection_attempt += 1
+	_connection_pending = false
+	_pending_room_code = ""
+	_authenticated_peers.clear()
+	_server_room_code = ""
+	if _peer != null:
+		_peer.close()
+		_peer = null
+	if multiplayer.multiplayer_peer != null:
+		multiplayer.multiplayer_peer = null
+	_mode = &""
+	_active = false
+	if show_status:
+		status_changed.emit("Desconectado.")
+
+func _watch_connection_timeout(attempt: int) -> void:
+	await get_tree().create_timer(CONNECTION_TIMEOUT_SECONDS).timeout
+	if attempt != _connection_attempt or not _connection_pending:
+		return
+	_connection_pending = false
+	shutdown(false)
+	status_changed.emit("Tiempo de espera agotado. Comprueba el servidor, la dirección y tu conexión.")
+	connection_failed.emit()
+
 func _on_peer_connected(peer_id: int) -> void:
+	if _mode == &"online_server":
+		if multiplayer.get_peers().size() > MAX_PLAYERS:
+			if _peer != null:
+				_peer.disconnect_peer(peer_id, true)
+			return
+		print("JUNTOS_SERVER: conexión entrante %d; esperando código privado." % peer_id)
+		return
 	peer_connected.emit(peer_id)
 
 func _on_peer_disconnected(peer_id: int) -> void:
+	if _mode == &"online_server":
+		if not _authenticated_peers.has(peer_id):
+			return
+		_authenticated_peers.erase(peer_id)
 	peer_disconnected.emit(peer_id)
 
 func _on_connected_to_server() -> void:
-	_connection_pending = false
 	_connection_attempt += 1
-	status_changed.emit("Conectado a la partida.")
+	if _mode == &"online_client":
+		status_changed.emit("Conexión segura establecida. Validando el código privado…")
+		rpc_id(1, "request_room_auth", _pending_room_code)
+		return
+	_connection_pending = false
+	status_changed.emit("Conectado a la partida local.")
 	connected_to_server.emit()
 
 func _on_connection_failed() -> void:
 	_connection_pending = false
 	_active = false
-	status_changed.emit("No se pudo conectar. Comprueba la IP y la misma Wi-Fi.")
+	status_changed.emit("No se pudo conectar. Revisa la dirección, la red y que el anfitrión esté disponible.")
 	connection_failed.emit()
 
 func _on_server_disconnected() -> void:
 	_connection_pending = false
 	_active = false
-	status_changed.emit("Se ha perdido la conexión con el anfitrión.")
+	status_changed.emit("Se ha perdido la conexión con el servidor.")
 	server_disconnected.emit()
+
+@rpc("any_peer", "call_remote", "reliable")
+func request_room_auth(room_code: String) -> void:
+	if _mode != &"online_server" or not multiplayer.is_server():
+		return
+	var peer_id := multiplayer.get_remote_sender_id()
+	if peer_id <= 1 or _authenticated_peers.has(peer_id):
+		return
+	var accepted := room_code == _server_room_code and _authenticated_peers.size() < MAX_PLAYERS
+	var message := "Código correcto. Entrando en la partida…" if accepted else "Código incorrecto o la partida ya está llena."
+	if accepted:
+		_authenticated_peers[peer_id] = true
+		rpc_id(peer_id, "receive_room_auth_result", true, message)
+		peer_connected.emit(peer_id)
+		print("JUNTOS_SERVER: jugador %d autenticado (%d/%d)." % [peer_id, _authenticated_peers.size(), MAX_PLAYERS])
+	else:
+		rpc_id(peer_id, "receive_room_auth_result", false, message)
+		_disconnect_rejected_peer_later(peer_id)
+
+func _disconnect_rejected_peer_later(peer_id: int) -> void:
+	await get_tree().create_timer(0.8).timeout
+	if _peer != null and multiplayer.get_peers().has(peer_id):
+		_peer.disconnect_peer(peer_id, true)
+
+@rpc("authority", "call_remote", "reliable")
+func receive_room_auth_result(accepted: bool, message: String) -> void:
+	if _mode != &"online_client":
+		return
+	status_changed.emit(message)
+	_connection_pending = false
+	_connection_attempt += 1
+	if accepted:
+		_pending_room_code = ""
+		connected_to_server.emit()
+	else:
+		_active = false
+		connection_failed.emit()
