@@ -1,6 +1,8 @@
 extends CharacterBody3D
 class_name PlayerAvatar
 
+signal health_changed(current_health: int, maximum_health: int)
+
 @export var player_color: Color = Color("#55c9d8")
 @export_range(0.0, 10.0, 0.01) var locomotion_speed: float = 0.0
 @export var animation_state: StringName = &"Idle"
@@ -14,11 +16,14 @@ const GROUND_DECELERATION: float = 17.5
 const AIR_ACCELERATION: float = 4.8
 const GRAVITY: float = 21.5
 const MAX_FALL_SPEED: float = 25.0
+const MAX_HEALTH: int = 100
 const HUMANOID_LOCOMOTION_SCRIPT = preload("res://scripts/player/humanoid_locomotion.gd")
 
 const JUMP_BUFFER_SECONDS: float = 0.24
 const COYOTE_SECONDS: float = 0.12
 
+var health: int = MAX_HEALTH
+var _damage_cooldown: float = 0.0
 var _move_input: Vector2 = Vector2.ZERO
 var checkpoint_position: Vector3 = Vector3(0.0, 0.0, 2.0)
 var _jump_buffer_remaining: float = 0.0
@@ -39,6 +44,7 @@ func _enter_tree() -> void:
 		_synchronizer.set_multiplayer_authority(get_multiplayer_authority())
 
 func _ready() -> void:
+	health = MAX_HEALTH
 	floor_snap_length = 0.28
 	floor_max_angle = deg_to_rad(48.0)
 	_build_character()
@@ -64,6 +70,7 @@ func request_jump() -> void:
 	_jump_buffer_remaining = JUMP_BUFFER_SECONDS
 
 func _physics_process(delta: float) -> void:
+	_damage_cooldown = maxf(_damage_cooldown - delta, 0.0)
 	# In solo mode the offline peer still simulates the local body. In a network
 	# session only the owning peer applies movement and sends the replicated state.
 	var active_peer: MultiplayerPeer = get_multiplayer().multiplayer_peer
@@ -159,11 +166,33 @@ func _physics_process(delta: float) -> void:
 	if global_position.y < -8.0:
 		respawn(checkpoint_position)
 
+func take_damage(amount: int = 25) -> bool:
+	if amount <= 0 or _damage_cooldown > 0.0 or health <= 0:
+		return false
+	health = maxi(health - amount, 0)
+	_damage_cooldown = 1.0
+	health_changed.emit(health, MAX_HEALTH)
+	if health <= 0:
+		health = MAX_HEALTH
+		health_changed.emit(health, MAX_HEALTH)
+		call_deferred("respawn", checkpoint_position)
+	return true
+
+func heal(amount: int = 40) -> bool:
+	if amount <= 0 or health >= MAX_HEALTH:
+		return false
+	health = mini(health + amount, MAX_HEALTH)
+	health_changed.emit(health, MAX_HEALTH)
+	return true
+
 func respawn(at_position: Vector3) -> void:
 	var active_peer: MultiplayerPeer = get_multiplayer().multiplayer_peer
 	if NetworkSession.is_active() and active_peer != null and not is_multiplayer_authority():
 		return
 	global_position = at_position
+	health = MAX_HEALTH
+	_damage_cooldown = 0.0
+	health_changed.emit(health, MAX_HEALTH)
 	velocity = Vector3.ZERO
 	locomotion_speed = 0.0
 	_was_airborne = false
@@ -355,6 +384,7 @@ func _create_synchronizer_before_tree_entry() -> void:
 	replication.add_property(NodePath(".:animation_state"))
 	replication.add_property(NodePath(".:locomotion_speed"))
 	replication.add_property(NodePath(".:facing_yaw"))
+	replication.add_property(NodePath(".:health"))
 	_synchronizer.replication_config = replication
 	# Authority is assigned in _enter_tree, before this child enters the scene tree.
 	add_child(_synchronizer)
