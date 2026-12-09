@@ -177,6 +177,10 @@ func _start_host() -> void:
 		menu.show_status("No se pudo crear la partida. Prueba de nuevo.")
 		return
 	is_solo_mode = false
+	_run_elapsed_seconds = 0.0
+	_checkpoint_position = GameProfile.DEFAULT_CHECKPOINT_POSITION
+	world.set_active_checkpoint(0)
+	world.reset_collectibles()
 	players.clear()
 	_collected_hearts.clear()
 	_gate_open = false
@@ -287,6 +291,7 @@ func _start_game_ui(status: String) -> void:
 	hud = GameHUD.new()
 	add_child(hud)
 	hud.return_to_menu_requested.connect(_return_to_menu)
+	hud.pause_toggled.connect(_on_pause_toggled)
 	hud.set_network_status(status)
 	call_deferred("_find_local_player")
 
@@ -386,6 +391,7 @@ func apply_checkpoint(checkpoint_id: int, respawn_position: Vector3) -> void:
 			player_value.checkpoint_position = respawn_position
 	if not _dedicated_server:
 		GameProfile.record_checkpoint(checkpoint_id, respawn_position)
+		GameProfile.save_elapsed_seconds(_run_elapsed_seconds)
 	if is_instance_valid(hud):
 		hud.set_objective("Punto de control guardado · Reaparecerás aquí si caes.")
 
@@ -424,6 +430,7 @@ func apply_heart_collected(heart_index: int) -> void:
 	world.set_heart_collected(heart_index)
 	if not _dedicated_server:
 		GameProfile.record_collectible(heart_index)
+		GameProfile.save_elapsed_seconds(_run_elapsed_seconds)
 	if is_instance_valid(hud):
 		hud.set_objective("Recuerdos encontrados: %d/3" % _collected_hearts.size())
 
@@ -436,6 +443,10 @@ func apply_victory() -> void:
 		GameProfile.complete_level(_run_elapsed_seconds, _collected_hearts.size())
 	if is_instance_valid(hud):
 		hud.show_victory()
+
+func _on_pause_toggled(paused: bool) -> void:
+	if paused and is_solo_mode and not _victory_reached:
+		GameProfile.save_elapsed_seconds(_run_elapsed_seconds)
 
 func _restore_menu(message: String) -> void:
 	get_tree().paused = false
