@@ -1,16 +1,18 @@
 extends Node
 
-const MAIN_SCENE: PackedScene = preload("res://scenes/main.tscn")
-
 var _connected: bool = false
 var _failed: bool = false
+var _main: Node
 
 func _ready() -> void:
+	_main = get_parent()
+	if not is_instance_valid(_main) or _main.name != "Main":
+		push_error("JUNTOS_ONLINE_TEST: la escena de prueba debe conservar Main como raíz.")
+		get_tree().quit(1)
+		return
 	_run_online_test()
 
 func _run_online_test() -> void:
-	var main := MAIN_SCENE.instantiate()
-	add_child(main)
 	NetworkSession.connected_to_server.connect(_on_connected, CONNECT_ONE_SHOT)
 	NetworkSession.connection_failed.connect(_on_failed, CONNECT_ONE_SHOT)
 
@@ -30,13 +32,13 @@ func _run_online_test() -> void:
 		return
 
 	await get_tree().create_timer(5.0).timeout
-	var players: Dictionary = main.get("players")
+	var players: Dictionary = _main.get("players")
 	if players.size() != 2:
 		push_error("JUNTOS_ONLINE_TEST: se esperaban dos avatares replicados y llegaron %d." % players.size())
 		NetworkSession.shutdown(false)
 		get_tree().quit(1)
 		return
-	if not is_instance_valid(main.get("hud")):
+	if not is_instance_valid(_main.get("hud")):
 		push_error("JUNTOS_ONLINE_TEST: el HUD de partida no se creó tras autenticar.")
 		NetworkSession.shutdown(false)
 		get_tree().quit(1)
