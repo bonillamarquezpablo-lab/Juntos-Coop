@@ -1,35 +1,43 @@
 # Hoja de ruta de Juntos
 
-## Fase A — Base Android reproducible
-- Separar menú, sesión, controlador del jugador, mundo y HUD.
-- Añadir modo práctica y recorrido cooperativo corto.
-- Añadir controles táctiles y métricas ligeras.
-- Añadir importación, smoke test y exportación de APK de depuración en GitHub Actions.
+## Hito 0.4 — Primera base de juego persistente
+Implementado en esta rama:
+- Perfil local y configuración persistente.
+- Nueva partida y continuar partida.
+- Checkpoints físicos, guardado de posición y reaparición tras caída.
+- Recuerdos persistentes, cronómetro, mejor tiempo y rango de finalización.
+- Ajustes persistentes de movimiento y cámara.
+- Puerta/pulsadores cooperativos, obstáculo físico y zona real de meta.
+- Pruebas automáticas de los nuevos ciclos de progreso.
 
-**Salida:** APK de depuración descargable desde Actions cuando CI pase.
+## Hito 0.5 — Vertical slice de producción
+- Diseñar y terminar un nivel completo con tutorial contextual, curva de dificultad, checkpoints y resultado.
+- Añadir audio de interfaz, movimiento, ambiente, interacción y resultado; incluir controles de volumen.
+- Añadir sistema de interacción reutilizable (mirar/acercarse/interactuar) y objetivos de nivel data-driven.
+- Añadir catálogo de niveles y guardado por ID antes de crear una campaña.
+- Validar todo el recorrido en dos móviles reales y en práctica individual.
 
-## Fase B — Multijugador LAN estable
-- Probar anfitrión y cliente en dos Android.
-- Comprobar creación/destrucción del jugador, posiciones, animaciones, puerta, objetos y victoria.
-- Medir latencia e interpolación.
-- Resolver pérdida de conexión y reentrada sin estados contradictorios.
+## Hito 0.6 — Personajes y mundo de producción
+- Integrar personajes GLB humanoides con Skeleton3D, skinning correcto y clips reales.
+- Retargeting de Idle, Walk, Run, Start, Stop, Turn, Jump, Fall, Land, Interact y celebración.
+- Integrar entorno modular y materiales PBR (base color, normal, roughness, AO y metallic cuando proceda).
+- Añadir vegetación con LOD, colisiones simplificadas, sombras y niebla ajustadas al renderizador Mobile.
+- Crear pipeline de importación y validación de recursos. No sustituir recursos de producción con más geometría procedural.
 
-**Salida:** demo corta terminable por dos personas en dos móviles.
+## Hito 0.7 — Multijugador real y robustez
+- Desplegar servidor online público con dominio y TLS.
+- Probar LAN y online con dos Android físicos, redes distintas y reconexión.
+- Persistir progreso de sesión de forma coherente entre autoridad y cliente.
+- Añadir lobby/múltiples salas solo cuando el servidor de una sala sea estable.
 
-## Fase C — Rendimiento y mundo
-- Perfilar en gama media y baja: CPU, GPU, tiempo de frame, memoria y temperatura.
-- Corregir cuellos de botella medidos antes de cambiar calidad visual.
-- Añadir checkpoints, tutorial, sonido y variedad de obstáculos.
-- Preparar escenarios modulares y carga por zonas cuando el mundo crezca.
+## Hito 0.8 — Ampliación del juego
+- Catálogo de niveles y progresión de campaña.
+- Sistema de logros y recompensas.
+- Personalización de avatar sobre un rig común.
+- Minijuegos cooperativos y retos temporizados.
 
-**Salida:** recorrido estable con objetivo 60 FPS en dispositivos compatibles, con medidas reales.
-
-## Fase D — Personajes y animaciones de producción
-- Integrar personajes GLB definitivos con esqueleto y clips coherentes.
-- Añadir selección y guardado de avatar.
-- Validar skinning, materiales, escala y LOD en Android.
-
-## Fase E — Más contenido y juego remoto
-- Minijuegos, campaña, progreso y menús de opciones.
-- Servicio de salas por código y transporte compatible con NAT.
-- Prueba entre redes distintas y posterior expansión a PC.
+## Criterios de calidad y publicación
+- No declarar realismo visual sin modelos, materiales y animaciones de producción.
+- Medir CPU/GPU, P50/P95 de frame time, memoria, temperatura y consumo en 15 minutos.
+- Objetivo de 60 FPS en dispositivos compatibles y modo estable de 30 FPS en hardware limitado, sin reducir automáticamente la calidad antes de perfilar.
+- No fusionar a `main` ni publicar una versión como estable hasta que CI y pruebas físicas cubran el flujo completo.
