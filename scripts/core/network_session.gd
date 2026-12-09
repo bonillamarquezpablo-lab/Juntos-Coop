@@ -201,12 +201,12 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	peer_disconnected.emit(peer_id)
 
 func _on_connected_to_server() -> void:
-	_connection_attempt += 1
 	if _mode == &"online_client":
 		status_changed.emit("Conexión segura establecida. Validando el código privado…")
 		rpc_id(1, "request_room_auth", _pending_room_code)
 		return
 	_connection_pending = false
+	_connection_attempt += 1
 	status_changed.emit("Conectado a la partida local.")
 	connected_to_server.emit()
 
