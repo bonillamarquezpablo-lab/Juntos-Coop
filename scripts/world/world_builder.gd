@@ -63,7 +63,7 @@ func _build_level() -> void:
 
 	for index: int in range(PAD_POSITIONS.size()):
 		var base_color := Color("#edbd55") if index == 0 else Color("#62c8ca")
-		var pad_root := _add_box(PAD_POSITIONS[index] + Vector3(0.0, 0.13, 0.0), Vector3(2.35, 0.24, 2.35), pad_color if index == 0 else _material(Color("#62c8ca"), 0.42, 0.04), false, "CoopPad%d" % index)
+		var pad_root := _add_box(PAD_POSITIONS[index] + Vector3(0.0, 0.13, 0.0), Vector3(2.35, 0.24, 2.35), _material(base_color, 0.42, 0.04), false, "CoopPad%d" % index)
 		var pad_visual := pad_root.get_child(0) as MeshInstance3D
 		var pad_material := StandardMaterial3D.new()
 		pad_material.albedo_color = base_color
