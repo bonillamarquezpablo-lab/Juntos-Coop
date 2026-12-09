@@ -183,7 +183,20 @@ func _run_tests() -> void:
 	_expect(world.get_node_or_null("Campfire/CampfireLight") is OmniLight3D, "El campamento debe tener un fuego central iluminado.")
 	_expect(world.get_node_or_null("CampTentNorth") is Node3D and world.get_node_or_null("CampTentEast") is Node3D, "El campamento debe incluir refugios visibles.")
 	var regional_forest := world.get_node_or_null("ForestRegionCanopies") as MultiMeshInstance3D
-	_expect(is_instance_valid(regional_forest) and regional_forest.multimesh.instance_count >= 310, "La región del bosque debe tener vegetación agrupada y abundante.")
+	_expect(is_instance_valid(regional_forest) and regional_forest.multimesh.instance_count >= 470, "La región del bosque debe tener al menos 480 copas principales agrupadas.")
+	var canopy_clusters := world.get_node_or_null("ForestCanopyClusters") as MultiMeshInstance3D
+	_expect(is_instance_valid(canopy_clusters) and canopy_clusters.multimesh.instance_count >= 900, "Los árboles deben usar copas compuestas para evitar siluetas uniformes.")
+	var forest_understory := world.get_node_or_null("ForestUnderstory") as MultiMeshInstance3D
+	_expect(is_instance_valid(forest_understory) and forest_understory.multimesh.instance_count >= 700, "El bosque debe incluir sotobosque instanciado sin crear cuerpos físicos por planta.")
+	_expect(world.get_node_or_null("ForestFallenLogs") is MultiMeshInstance3D, "El bosque debe incluir troncos caídos agrupados como detalle natural.")
+	var foothill_boulders := world.get_node_or_null("MountainFoothillBoulders") as MultiMeshInstance3D
+	_expect(is_instance_valid(foothill_boulders) and foothill_boulders.multimesh.instance_count >= 150, "La transición de montaña debe incluir bloques de roca instanciados.")
+	var coast_foam := world.get_node_or_null("CoastFoamLine") as MultiMeshInstance3D
+	_expect(is_instance_valid(coast_foam) and coast_foam.multimesh.instance_count >= 100, "La costa debe marcar visualmente la transición entre arena y mar.")
+	var cave_floor := world.get_node_or_null("DepthsFloorDetails") as MultiMeshInstance3D
+	var cave_ceiling := world.get_node_or_null("DepthsCeilingDetails") as MultiMeshInstance3D
+	_expect(is_instance_valid(cave_floor) and cave_floor.multimesh.instance_count >= 30, "La cueva debe incorporar formaciones agrupadas en el suelo.")
+	_expect(is_instance_valid(cave_ceiling) and cave_ceiling.multimesh.instance_count >= 30, "La cueva debe incorporar formaciones agrupadas en el techo.")
 	var mountain_peaks := world.get_node_or_null("MountainPeaks") as MultiMeshInstance3D
 	_expect(is_instance_valid(mountain_peaks) and mountain_peaks.multimesh.instance_count >= 36, "La región de montaña debe crear un perfil reconocible de cumbres.")
 	_expect(world.get_node_or_null("OceanSurface") is MeshInstance3D, "La costa debe incluir una superficie de agua animada.")
