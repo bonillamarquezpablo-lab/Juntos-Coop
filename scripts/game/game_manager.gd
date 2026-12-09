@@ -21,6 +21,7 @@ var _game_started: bool = false
 var _dedicated_server: bool = false
 var _gate_open: bool = false
 var _collected_hearts: Dictionary = {}
+var _collected_pickups: Dictionary = {}
 var _victory_reached: bool = false
 var _metric_timer: float = 0.0
 var _pad_visual_state: Array[bool] = [false, false]
@@ -42,6 +43,7 @@ func _ready() -> void:
 	player_spawner.spawn_function = Callable(self, "_spawn_player")
 	_connect_network_signals()
 	world.checkpoint_activated.connect(_on_checkpoint_activated)
+	world.item_collected.connect(_on_world_item_collected)
 
 	if _dedicated_server:
 		var result := NetworkSession.start_online_server(
@@ -164,6 +166,7 @@ func _start_solo_from_profile(resume_saved_run: bool) -> void:
 	is_solo_mode = true
 	players.clear()
 	_collected_hearts.clear()
+	_collected_pickups.clear()
 	_gate_open = true
 	_victory_reached = false
 	_current_checkpoint_id = GameProfile.get_checkpoint_id(LEVEL_ID)
@@ -175,12 +178,17 @@ func _start_solo_from_profile(resume_saved_run: bool) -> void:
 		for collectible_id: int in GameProfile.get_collected_ids(LEVEL_ID):
 			_collected_hearts[collectible_id] = true
 	InventoryService.clear()
+	if resume_saved_run:
+		InventoryService.restore(GameProfile.get_inventory_snapshot(LEVEL_ID))
 	InventoryService.set_count(&"memory_fragment", _collected_hearts.size())
 	ObjectiveTracker.begin_level(false, world.HEART_POSITIONS.size())
 	ObjectiveTracker.restore_progress(_collected_hearts.size(), true, false)
 	world.reset_collectibles()
+	world.reset_item_pickups()
 	for collectible_id: Variant in _collected_hearts.keys():
-		world.set_heart_collected(int(collectible_id))
+			world.set_heart_collected(int(collectible_id))
+	for pickup_id: Variant in _collected_pickups.keys():
+		world.set_item_collected(int(pickup_id))
 	world.set_active_checkpoint(_current_checkpoint_id)
 	world.set_gate_open(true)
 	var player := _spawn_player(1) as PlayerAvatar
@@ -267,7 +275,10 @@ func _send_game_snapshot(peer_id: int) -> void:
 	var collected := PackedInt32Array()
 	for heart_id: Variant in _collected_hearts.keys():
 		collected.append(int(heart_id))
-	rpc_id(peer_id, "apply_game_snapshot", _gate_open, collected, _victory_reached, _current_checkpoint_id, _current_checkpoint_position, _run_elapsed_seconds)
+	var collected_pickups := PackedInt32Array()
+	for pickup_id: Variant in _collected_pickups.keys():
+		collected_pickups.append(int(pickup_id))
+	rpc_id(peer_id, "apply_game_snapshot", _gate_open, collected, _victory_reached, _current_checkpoint_id, _current_checkpoint_position, _run_elapsed_seconds, collected_pickups, InventoryService.get_inventory())
 
 @rpc("authority", "call_remote", "reliable")
 func apply_game_snapshot(
@@ -276,7 +287,9 @@ func apply_game_snapshot(
 	victory_reached: bool,
 	checkpoint_id: int = 0,
 	checkpoint_position: Vector3 = DEFAULT_CHECKPOINT_POSITION,
-	elapsed_seconds: float = 0.0
+	elapsed_seconds: float = 0.0,
+	collected_pickups: PackedInt32Array = PackedInt32Array(),
+	inventory_snapshot: Dictionary = {}
 ) -> void:
 	_gate_open = gate_is_open
 	if ObjectiveTracker.get_objectives().is_empty():
@@ -291,14 +304,22 @@ func apply_game_snapshot(
 		GameProfile.record_checkpoint(checkpoint_id, checkpoint_position, LEVEL_ID)
 	world.set_gate_open(gate_is_open)
 	world.reset_collectibles()
+	world.reset_item_pickups()
 	_collected_hearts.clear()
+	_collected_pickups.clear()
 	for heart_id: int in collected_hearts:
 		_collected_hearts[heart_id] = true
 		world.set_heart_collected(heart_id)
 		if not _dedicated_server:
 			GameProfile.record_collectible(heart_id, LEVEL_ID)
-	InventoryService.clear()
+	for pickup_id: int in collected_pickups:
+		_collected_pickups[pickup_id] = true
+		world.set_item_collected(pickup_id)
+	InventoryService.restore(inventory_snapshot)
 	InventoryService.set_count(&"memory_fragment", _collected_hearts.size())
+	if not _dedicated_server:
+		for item_key: Variant in InventoryService.get_inventory().keys():
+			GameProfile.set_inventory_item_count(StringName(String(item_key)), InventoryService.get_count(StringName(String(item_key))), LEVEL_ID)
 	ObjectiveTracker.restore_progress(_collected_hearts.size(), gate_is_open, victory_reached)
 	for player_value in players.values():
 		if is_instance_valid(player_value):
@@ -417,6 +438,29 @@ func apply_checkpoint(checkpoint_id: int, respawn_position: Vector3) -> void:
 	if is_instance_valid(hud):
 		hud.set_objective("Punto de control %d guardado. Ya puedes volver aquí si caes." % checkpoint_id)
 
+func _on_world_item_collected(body: Node3D, item_id: StringName, pickup_id: int) -> void:
+	if not is_instance_valid(body) or _collected_pickups.has(pickup_id):
+		return
+	if NetworkSession.is_active():
+		if not multiplayer.is_server():
+			return
+		rpc("apply_item_collected", item_id, pickup_id)
+	else:
+		apply_item_collected(item_id, pickup_id)
+
+@rpc("authority", "call_local", "reliable")
+func apply_item_collected(item_id: StringName, pickup_id: int) -> void:
+	if _collected_pickups.has(pickup_id):
+		return
+	_collected_pickups[pickup_id] = true
+	world.set_item_collected(pickup_id)
+	InventoryService.add_item(item_id, 1)
+	AudioManager.play_pickup()
+	if not _dedicated_server:
+		GameProfile.set_inventory_item_count(item_id, InventoryService.get_count(item_id), LEVEL_ID)
+	if is_instance_valid(hud):
+		hud.update_inventory(InventoryService.get_inventory())
+
 func _update_objectives() -> void:
 	if not _gate_open and not is_solo_mode:
 		var first_owner := -1
@@ -489,6 +533,7 @@ func apply_gate_open(open: bool) -> void:
 		world.set_pad_active(1, true)
 	if is_instance_valid(hud):
 		hud.set_objective(ObjectiveTracker.get_active_summary())
+		hud.update_inventory(InventoryService.get_inventory())
 
 @rpc("authority", "call_local", "reliable")
 func apply_heart_collected(heart_index: int) -> void:
@@ -501,6 +546,7 @@ func apply_heart_collected(heart_index: int) -> void:
 	ObjectiveTracker.set_progress(&"collect_memories", _collected_hearts.size())
 	if not _dedicated_server:
 		GameProfile.record_collectible(heart_index, LEVEL_ID)
+		GameProfile.set_inventory_item_count(&"memory_fragment", InventoryService.get_count(&"memory_fragment"), LEVEL_ID)
 	if is_instance_valid(hud):
 		hud.set_objective(ObjectiveTracker.get_active_summary())
 
