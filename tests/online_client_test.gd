@@ -63,16 +63,29 @@ func _run_online_test() -> void:
 	var local_start_z := local_player.position.z
 	var remote_start_z := remote_player.position.z
 	await get_tree().create_timer(0.15).timeout
-	hud.move_vector = Vector2(0.0, -1.0)
+	hud.move_vector = Vector2(0.65, -0.75)
 	var remote_locomotion_seen := false
+	var remote_facing_seen := false
+	var expected_facing_yaw := atan2(-0.65, 0.75)
+	var remote_visual := remote_player.get_node("VisualRoot") as Node3D
 	var movement_window := get_tree().create_timer(1.0)
 	while movement_window.time_left > 0.0:
 		if remote_player.locomotion_speed > 0.5 and (remote_player.animation_state == &"Walk" or remote_player.animation_state == &"Run"):
 			remote_locomotion_seen = true
+		var replicated_yaw_error := absf(wrapf(remote_player.facing_yaw - expected_facing_yaw + PI, 0.0, TAU) - PI)
+		var visual_yaw_error := absf(wrapf(remote_visual.rotation.y - remote_player.facing_yaw + PI, 0.0, TAU) - PI)
+		if replicated_yaw_error < 0.35 and visual_yaw_error < 0.08:
+			remote_facing_seen = true
 		await get_tree().process_frame
 	hud.move_vector = Vector2.ZERO
 	if not remote_locomotion_seen:
 		push_error("JUNTOS_ONLINE_TEST: la velocidad y el estado de locomoción no se replicaron al otro cliente.")
+		NetworkSession.shutdown(false)
+		await get_tree().create_timer(1.1).timeout
+		get_tree().quit(1)
+		return
+	if not remote_facing_seen:
+		push_error("JUNTOS_ONLINE_TEST: la orientación del avatar remoto no siguió la dirección de movimiento.")
 		NetworkSession.shutdown(false)
 		await get_tree().create_timer(1.1).timeout
 		get_tree().quit(1)
