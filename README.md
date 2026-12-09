@@ -9,16 +9,26 @@ Juntos es una aventura cooperativa 3D para dos personas. Android es la plataform
 - Cliente online por WebSocket seguro `wss://`, con código privado.
 - Servidor dedicado Godot para una sala privada de hasta dos jugadores.
 - Menú principal simplificado con una acción clara para jugar; práctica/continuar, LAN, online y ajustes aparecen en pantallas secundarias.
-- Nivel de prueba con dos pulsadores, puerta cooperativa, obstáculo móvil y tres coleccionables.
+- Mundo continuo de 520 × 520 metros con campamento central y rutas hacia bosque, montañas, costa y profundidades.
+- Recorrido cooperativo con dos pulsadores, puerta, obstáculo móvil, coleccionables, checkpoints y meta integrado en el mundo abierto.
 - Perfil local y progresión de nivel: nueva partida/continuar, checkpoints, reaparición, recuerdos persistentes, cronómetro, récord y rango final.
 - Inventario de sesión extensible con definiciones de objetos, acumulación, consumo y reconstrucción desde el progreso guardado.
 - Gestor de objetivos con estados, progreso, restauración de sesión y orden distinto para práctica y cooperativo.
 - Métricas de FPS, percentiles de tiempo de fotograma, objetos, draw calls y memoria.
 - Preset de exportación iOS arm64, icono de aplicación y workflow macOS para producir una IPA firmada de TestFlight cuando se configuren los secretos de Apple. Todavía no hay una IPA firmada ni una build publicada en TestFlight.
-- Avatar provisional y escenario de maqueta con bancos de suelo, vegetación MultiMesh animada y atmósfera ligera; el arte PBR y los personajes de producción siguen pendientes.
+- Avatar provisional y entorno todavía procedural/low-poly: el mundo ya tiene regiones conectadas, pero los modelos PBR, fauna, edificios definitivos y misiones específicas de cada bioma siguen pendientes.
 
 **Importante:** el transporte online y el servidor ya están preparados en el código, pero no existe todavía una dirección pública desplegada. La partida remota no puede utilizarse hasta configurar el VPS/dominio, el código privado y TLS descritos en `server/README.md`. El flujo de CI prueba el protocolo en localhost; no sustituye la prueba con dos móviles en redes externas.
 
+
+
+## Mundo abierto — 0.5.0
+
+El mundo se construye como una única escena continua de 520 × 520 metros. El campamento central conecta cuatro regiones mediante caminos visibles: el bosque al noroeste, las montañas al noreste, la costa al sureste y las profundidades al suroeste. El jugador puede recorrer el terreno sin cargar una escena nueva al cruzar de una región a otra.
+
+El suelo principal usa un único cuerpo estático de colisión; las rutas, biomas y elementos decorativos se agrupan o se mantienen sin colisión cuando no necesitan interacción física. El bosque regional y las cumbres utilizan MultiMesh. La costa incorpora una superficie de agua animada y las profundidades una entrada de cueva con paredes y techo físicos.
+
+La ampliación mantiene el circuito cooperativo existente dentro del mismo territorio. Esta entrega es la primera distribución espacial del mundo: los biomas todavía necesitan contenido propio, misiones, fauna, vegetación interactiva, interiores completos y pruebas visuales en móviles reales.
 
 ## iPhone / iOS
 
@@ -43,7 +53,7 @@ La exportación nativa de iOS se prepara en `export_presets.cfg`. La firma y dis
 - `tests/`: pruebas de escena, mundo, telemetría y dos clientes online.
 - `main.gd`: prototipo monolítico anterior, conservado como referencia; no es la escena de arranque.
 
-## Controles — 0.4.6
+## Controles — 0.5.0
 
 - Joystick táctil con zona muerta más precisa y curva de respuesta para dosificar la marcha y alinear al personaje con precisión.
 - El movimiento se calcula en relación con la orientación de la cámara; el personaje no deriva en círculos cuando se mantiene una dirección lateral.
