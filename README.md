@@ -92,9 +92,9 @@ El primer servidor online es una sala privada única por instancia, no un sistem
 
 ## Compilación y pruebas
 
-El workflow de GitHub Actions importa el proyecto con Godot 4.7.2, ejecuta las pruebas de escena, levanta un servidor WebSocket local, conecta dos clientes de prueba, comprueba los dos avatares replicados y exporta un APK Android arm64 de depuración.
+El workflow de GitHub Actions importa el proyecto con Godot 4.7.2, ejecuta las pruebas de escena y de dos clientes WebSocket, y genera un APK Android arm64 firmado únicamente con la clave permanente configurada en GitHub Actions Secrets. La clave no se guarda en caché ni se regenera automáticamente. La huella del certificado se comprueba antes y después de exportar. Consulta [docs/ANDROID_SIGNING.md](docs/ANDROID_SIGNING.md) para la configuración y las copias de seguridad.
 
-El APK sigue siendo de desarrollo, no una publicación para Google Play. La CI no sustituye las pruebas físicas de Android, temperatura y rendimiento prolongado.
+En pull requests externos se ejecutan las pruebas, pero no se entrega un APK firmado porque no reciben acceso a los secretos. En las compilaciones de main y en las ejecuciones manuales, la falta de la clave o cualquier cambio de huella bloquea la publicación del APK. El APK sigue siendo de desarrollo, no una publicación para Google Play. La CI no sustituye las pruebas físicas de Android, temperatura y rendimiento prolongado.
 
 ## Rendimiento
 
