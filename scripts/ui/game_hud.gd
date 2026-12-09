@@ -16,6 +16,7 @@ var _jump_mouse_active: bool = false
 var _status_label: Label
 var _metrics_label: Label
 var _objective_label: Label
+var _run_label: Label
 var _pause_panel: PanelContainer
 var _root: Control
 var _joystick: Control
@@ -46,6 +47,11 @@ func _ready() -> void:
 	_objective_label.add_theme_font_size_override("font_size", 13)
 	_objective_label.add_theme_color_override("font_color", Color("#b8d5d3"))
 	header_column.add_child(_objective_label)
+	_run_label = Label.new()
+	_run_label.text = "TIEMPO 00:00 · PUNTO 0/2 · RECUERDOS 0/3"
+	_run_label.add_theme_font_size_override("font_size", 11)
+	_run_label.add_theme_color_override("font_color", Color("#e0c995"))
+	header_column.add_child(_run_label)
 
 	_metrics_label = Label.new()
 	_metrics_label.custom_minimum_size = Vector2(680.0, 24.0)
@@ -208,9 +214,21 @@ func set_network_status(message: String) -> void:
 func set_objective(message: String) -> void:
 	set_network_status(message)
 
-func show_victory() -> void:
-	_status_label.text = "¡LO HABÉIS CONSEGUIDO JUNTOS!"
-	_objective_label.text = "La aventura acaba de empezar. Podéis repetir el recorrido."
+func update_run_status(elapsed_seconds: float, checkpoint_id: int, collectibles: int, best_time_seconds: float) -> void:
+	if not is_instance_valid(_run_label):
+		return
+	var elapsed := _format_time(elapsed_seconds)
+	var best := "--:--" if best_time_seconds <= 0.0 else _format_time(best_time_seconds)
+	_run_label.text = "TIEMPO %s · MEJOR %s · PUNTO %d/2 · RECUERDOS %d/3" % [elapsed, best, checkpoint_id, collectibles]
+
+func show_victory(elapsed_seconds: float = 0.0, collectibles: int = 0, total_collectibles: int = 3, best_time_seconds: float = 0.0, rank: String = "BRONCE") -> void:
+	_status_label.text = "¡AVENTURA COMPLETADA!"
+	_objective_label.text = "RANGO %s · %d/%d RECUERDOS · MEJOR TIEMPO %s" % [rank, collectibles, total_collectibles, _format_time(best_time_seconds)]
+	_run_label.text = "TIEMPO DE ESTA PARTIDA %s · PARTIDA GUARDADA" % _format_time(elapsed_seconds)
+
+func _format_time(seconds: float) -> String:
+	var total_seconds := maxi(int(floor(maxf(seconds, 0.0))), 0)
+	return "%02d:%02d" % [int(total_seconds / 60), total_seconds % 60]
 
 func _on_joystick_value_changed(value: Vector2) -> void:
 	move_vector = value
@@ -229,8 +247,8 @@ func _toggle_pause() -> void:
 func _build_pause_panel() -> void:
 	_pause_panel = PanelContainer.new()
 	_pause_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	_pause_panel.position = Vector2(-210.0, -145.0)
-	_pause_panel.custom_minimum_size = Vector2(420.0, 290.0)
+	_pause_panel.position = Vector2(-210.0, -220.0)
+	_pause_panel.custom_minimum_size = Vector2(420.0, 440.0)
 	_pause_panel.add_theme_stylebox_override("panel", _hud_panel_style())
 	_root.add_child(_pause_panel)
 	var column := VBoxContainer.new()
@@ -247,12 +265,52 @@ func _build_pause_panel() -> void:
 	resume.custom_minimum_size.y = 52.0
 	resume.pressed.connect(_toggle_pause)
 	column.add_child(resume)
+
+	var settings_title := Label.new()
+	settings_title.text = "AJUSTES DE JUEGO"
+	settings_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	settings_title.add_theme_font_size_override("font_size", 16)
+	settings_title.add_theme_color_override("font_color", Color("#8dd3ca"))
+	column.add_child(settings_title)
+
+	var movement_label := Label.new()
+	movement_label.text = "Sensibilidad del joystick"
+	movement_label.add_theme_color_override("font_color", Color("#dce8e4"))
+	column.add_child(movement_label)
+	var movement_slider := HSlider.new()
+	movement_slider.name = "MovementSensitivity"
+	movement_slider.min_value = 0.65
+	movement_slider.max_value = 1.25
+	movement_slider.step = 0.05
+	movement_slider.value = float(GameProfile.get_setting("movement_sensitivity", 1.0))
+	movement_slider.value_changed.connect(_on_movement_sensitivity_changed)
+	column.add_child(movement_slider)
+
+	var camera_label := Label.new()
+	camera_label.text = "Respuesta de la cámara"
+	camera_label.add_theme_color_override("font_color", Color("#dce8e4"))
+	column.add_child(camera_label)
+	var camera_slider := HSlider.new()
+	camera_slider.name = "CameraResponse"
+	camera_slider.min_value = 4.0
+	camera_slider.max_value = 14.0
+	camera_slider.step = 0.5
+	camera_slider.value = float(GameProfile.get_setting("camera_response", 9.0))
+	camera_slider.value_changed.connect(_on_camera_response_changed)
+	column.add_child(camera_slider)
+
 	var exit_button := Button.new()
 	exit_button.text = "VOLVER AL MENÚ"
 	exit_button.custom_minimum_size.y = 52.0
 	exit_button.pressed.connect(_return_to_menu)
 	column.add_child(exit_button)
 	_pause_panel.visible = false
+
+func _on_movement_sensitivity_changed(value: float) -> void:
+	GameProfile.set_setting("movement_sensitivity", value)
+
+func _on_camera_response_changed(value: float) -> void:
+	GameProfile.set_setting("camera_response", value)
 
 func _return_to_menu() -> void:
 	_clear_control_state()
