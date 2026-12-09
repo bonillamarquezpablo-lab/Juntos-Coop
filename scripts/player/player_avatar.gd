@@ -29,7 +29,6 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	_build_character()
-	_build_locomotion()
 	add_to_group("players")
 
 func _process(delta: float) -> void:
