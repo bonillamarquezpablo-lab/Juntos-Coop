@@ -1,33 +1,50 @@
-# Plan de pruebas de la base Android
+# Plan de pruebas de Juntos
 
 ## CI e importación
 - [ ] Godot 4.7.2 importa todos los recursos sin errores.
 - [ ] La escena principal arranca en modo headless.
-- [ ] Se genera un APK Android arm64 de depuración.
-- [ ] El APK se instala y abre en un Android real.
+- [ ] Las pruebas de modo práctica y telemetría pasan.
+- [ ] El servidor WebSocket dedicado inicia en localhost.
+- [ ] Dos clientes de prueba se autentican con el código correcto.
+- [ ] Ambos clientes reciben los dos avatares replicados.
+- [ ] Un código inválido o corto se rechaza antes de intentar conectar.
+- [ ] El APK Android arm64 se exporta, firma y alinea correctamente.
 
 ## Práctica individual
-- [ ] Menú visible en horizontal.
+- [ ] Menú visible en horizontal y adaptable.
 - [ ] Iniciar práctica y entrar en nivel.
-- [ ] Joystick funciona en todas las direcciones.
+- [ ] Joystick en todas las direcciones.
 - [ ] Saltar, colisionar y reaparecer tras caer.
-- [ ] Recoger los tres recuerdos y llegar a meta.
+- [ ] Recoger tres recuerdos y llegar a meta.
 - [ ] Pausar, continuar y volver al menú.
+- [ ] Reabrir una práctica limpia tras salir de una sesión anterior.
 
 ## Dos dispositivos en la misma Wi-Fi
 - [ ] El anfitrión crea sesión y muestra IP.
 - [ ] El segundo teléfono se une.
-- [ ] Ambos ven dos avatares.
+- [ ] Ambos ven dos avatares y controlan solo el suyo.
 - [ ] Movimiento, salto y animación se reflejan.
 - [ ] Los dos pulsadores abren la puerta solo con dos jugadores.
 - [ ] Coleccionables y victoria coinciden en ambos dispositivos.
 - [ ] Desconectar un teléfono no congela el otro.
-- [ ] Cierre y nuevo intento de sesión no dejan nodos duplicados.
+- [ ] Volver a crear una sesión no deja nodos duplicados.
+
+## Dos redes diferentes (online)
+- [ ] Desplegar servidor dedicado y proxy TLS en un VPS.
+- [ ] Conectar un Android desde Wi-Fi doméstica.
+- [ ] Conectar el segundo desde una red móvil o Wi-Fi externa.
+- [ ] Código incorrecto rechazado.
+- [ ] Tercer cliente rechazado cuando la sala está llena.
+- [ ] Posición y animación remotas estables.
+- [ ] Pulsadores, puerta, coleccionables y victoria sincronizados.
+- [ ] Desconexión y cierre del servidor tratados sin bloquear el cliente.
+- [ ] Repetir desde una red corporativa real para detectar restricciones de proxy.
 
 ## Rendimiento
-- [ ] FPS medio y percentiles de frame time.
-- [ ] Memoria, temperatura y consumo en sesión de 15 minutos.
-- [ ] Móvil objetivo, Android, GPU y renderer registrados.
-- [ ] Prueba en un dispositivo medio y otro de gama baja.
+- [ ] Medir FPS medio, P50, P95 y máximo de frame time.
+- [ ] Registrar CPU, GPU, memoria, temperatura y consumo en 15 minutos.
+- [ ] Repetir en móvil objetivo, un gama media y un gama baja.
+- [ ] Medir en práctica y con dos jugadores online.
+- [ ] Comprobar estabilidad sin reducir densidad o calidad visual.
 
-La lista no se considera superada hasta que las pruebas se realizan en los dispositivos físicos. El workflow headless es solo una comprobación temprana.
+La CI headless es una comprobación temprana. La lista no se considera superada hasta realizar las pruebas físicas con los dispositivos y redes indicados.
