@@ -179,7 +179,7 @@ func shutdown(show_status: bool = true) -> void:
 	if _closing_peer != null:
 		_closing_peer.close()
 		if multiplayer.multiplayer_peer == _closing_peer:
-			multiplayer.multiplayer_peer = null
+			multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 		_closing_peer = null
 		_intentional_shutdown = false
 
@@ -211,9 +211,9 @@ func shutdown(show_status: bool = true) -> void:
 	elif previous_peer != null:
 		previous_peer.close()
 		if multiplayer.multiplayer_peer == previous_peer:
-			multiplayer.multiplayer_peer = null
-	elif multiplayer.multiplayer_peer != null:
-		multiplayer.multiplayer_peer = null
+			multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	elif not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer):
+		multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 
 	if show_status:
 		status_changed.emit("Desconectado.")
@@ -225,7 +225,7 @@ func _finish_client_websocket_shutdown(peer: WebSocketMultiplayerPeer, remote_pe
 			break
 		await get_tree().process_frame
 	if multiplayer.multiplayer_peer == peer:
-		multiplayer.multiplayer_peer = null
+		multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	peer.close()
 	if _closing_peer == peer:
 		_closing_peer = null
