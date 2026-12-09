@@ -22,14 +22,15 @@ var _victory_reached: bool = false
 var _metric_timer: float = 0.0
 
 func _ready() -> void:
-	performance_monitor = PERFORMANCE_MONITOR_SCRIPT.new()
-	performance_monitor.name = "PerformanceMonitor"
-	add_child(performance_monitor)
+	_dedicated_server = NetworkSession.is_dedicated_server_requested()
+	if not _dedicated_server:
+		performance_monitor = PERFORMANCE_MONITOR_SCRIPT.new()
+		performance_monitor.name = "PerformanceMonitor"
+		add_child(performance_monitor)
 	player_spawner.spawn_function = Callable(self, "_spawn_player")
 	_connect_network_signals()
 
-	if NetworkSession.is_dedicated_server_requested():
-		_dedicated_server = true
+	if _dedicated_server:
 		var result := NetworkSession.start_online_server(
 			NetworkSession.get_server_port_from_environment(),
 			NetworkSession.get_server_bind_address_from_environment()
