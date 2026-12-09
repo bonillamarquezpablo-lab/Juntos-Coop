@@ -1,3 +1,7 @@
+- The motion preview uses package `com.juntoscoop.game.preview.motion`, version code 2, to avoid a signature conflict with the earlier online preview installation.
+- GitHub Actions preserves the Android debug keystore between builds, so subsequent previews of this package can be installed as updates.
+- Online two-client CI now checks that remote `locomotion_speed` and `animation_state` replicate while the partner is moving.
+
 ## Character locomotion prototype
 - Replaces the placeholder AnimationPlayer swing with a reusable procedural humanoid locomotion controller.
 - Adds articulated pelvis, torso, neck/head, shoulders, elbows, hips, knees, ankles and feet to the temporary avatar.
