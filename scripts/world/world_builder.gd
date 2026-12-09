@@ -164,6 +164,11 @@ func set_heart_collected(heart_index: int) -> void:
 	if heart_index >= 0 and heart_index < heart_nodes.size():
 		heart_nodes[heart_index].visible = false
 
+func reset_collectibles() -> void:
+	for heart in heart_nodes:
+		if is_instance_valid(heart):
+			heart.visible = true
+
 func get_visible_hearts() -> int:
 	var count := 0
 	for heart in heart_nodes:
