@@ -4,13 +4,13 @@
 
 `scenes/main.tscn` contiene el GameManager, el WorldBuilder y el MultiplayerSpawner. El prototipo monolítico original se conserva como referencia y no es la escena de arranque.
 
-- `GameManager`: ciclo de partida, spawner, objetivos, checkpoints, tiempo, HUD, cámara y resultados.
+- `GameManager`: ciclo de partida, spawner, objetivos, checkpoints, tiempo, HUD, cámara y resultados. El servidor dedicado mantiene el cronómetro autoritativo y lo envía en el snapshot de incorporación.
 - `GameProfile`: autoload para ajustes y progreso local persistente.
 - `NetworkSession`: transportes LAN y online, timeouts, autenticación de sala y ciclo de conexión.
 - `PlayerAvatar`: movimiento, autoridad del jugador propietario, salto y checkpoint individual.
 - `HumanoidLocomotion`: locomoción procedural temporal, enlazada al rig de prueba.
 - `WorldBuilder`: nivel de prueba, pulsadores, puerta, barra móvil, checkpoints, recuerdos y trigger de meta.
-- `MainMenu` / `GameHUD`: flujo de partida, continuar, controles, pausa, ajustes y telemetría.
+- `MainMenu` / `GameHUD`: flujo de partida, continuar, controles, pausa, ajustes, telemetría y panel de resultados con tiempo/rango.
 
 ## Perfil y progresión local
 
