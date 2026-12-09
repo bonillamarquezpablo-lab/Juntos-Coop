@@ -10,6 +10,10 @@ func _ready() -> void:
 
 func _run_tests() -> void:
 	_expect(NetworkSession.join_host("esto-no-es-una-ip") == ERR_INVALID_PARAMETER, "La sesión debe rechazar IP inválidas antes de intentar conectar.")
+	_expect(NetworkSession.join_online("https://servidor.example/game", "abcdef") == ERR_INVALID_PARAMETER, "La conexión online debe rechazar esquemas HTTP.")
+	_expect(NetworkSession.join_online("wss://servidor.example/game", "12345") == ERR_INVALID_PARAMETER, "La conexión online debe rechazar códigos privados demasiado cortos.")
+	_expect(NetworkSession.join_online("ws://servidor.example/game", "abcdef") == ERR_INVALID_PARAMETER, "La conexión online pública debe exigir TLS mediante wss://.")
+	_expect(NetworkSession.LAN_PORT == 7777, "El puerto de la sesión LAN debe mantenerse estable.")
 	_expect(NetworkSession.start_host() == OK, "La sesión LAN debe poder abrir un anfitrión ENet.")
 	_expect(NetworkSession.is_active() and NetworkSession.is_host(), "El anfitrión debe quedar marcado como sesión activa.")
 	NetworkSession.shutdown(false)
@@ -25,6 +29,9 @@ func _run_tests() -> void:
 	var world: Node = main.get_node("World")
 	var hearts: Array = world.get("heart_nodes")
 	_expect(hearts.size() == 3, "El recorrido debe crear los tres coleccionables.")
+	world.call("set_heart_collected", 0)
+	world.call("reset_collectibles")
+	_expect(int(world.call("get_visible_hearts")) == 3, "Restablecer una sesión debe recuperar todos los coleccionables.")
 	_expect(is_instance_valid(world.get("moving_bar")), "El obstáculo móvil debe existir.")
 	_expect(is_instance_valid(world.get("gate_body")), "La puerta cooperativa debe existir.")
 	_expect(main.get_node_or_null("World/ForestTrunks") != null, "El escenario debe crear troncos instanciados.")
