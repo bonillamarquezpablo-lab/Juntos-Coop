@@ -1,3 +1,12 @@
+# Cambios
+
+## 0.4.4 — Natural realism pass
+- Bosque con siluetas diferenciadas de árboles frondosos y coníferas, con variación determinista de escala y follaje mediante MultiMesh.
+- Suelo y camino con texturas procedurales sin costuras y varias escalas de detalle; se conservan materiales compartidos y renderizado móvil.
+- Luz exterior cálida, sombras algo más suaves y niebla de profundidad más sutil para mejorar la lectura de la distancia.
+- Cámara de tercera persona más baja y cercana, con encuadre detrás de la dirección del personaje y detección de obstáculos existente.
+- No se eliminan sistemas de juego, colisiones, objetos ni densidad de vegetación lateral.
+
 # Changelog
 
 ## 0.4.3-natural-forest-pass — menú, sistemas de juego y entorno
