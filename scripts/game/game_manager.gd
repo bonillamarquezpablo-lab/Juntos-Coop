@@ -152,7 +152,7 @@ func _build_camera() -> void:
 	main_camera.current = true
 	main_camera.fov = 58.0
 	main_camera.near = 0.06
-	main_camera.far = 140.0
+	main_camera.far = 560.0
 	add_child(main_camera)
 	_camera_raycast = RayCast3D.new()
 	_camera_raycast.name = "CameraObstructionRay"
