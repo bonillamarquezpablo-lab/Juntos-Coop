@@ -110,6 +110,7 @@ func _run_tests() -> void:
 	_expect(initial_menu.find_child("ConnectOnlineButton", true, false) is Button and initial_menu.find_child("OnlineRoomCode", true, false) is LineEdit, "El menú online debe exponer dirección segura y código de sala.")
 	initial_menu.call("_show_settings")
 	_expect(initial_menu.find_child("Setting_movement_sensitivity", true, false) is HSlider, "Los ajustes deben exponer la sensibilidad real del joystick.")
+	_expect(initial_menu.find_child("Setting_camera_response", true, false) is HSlider, "Los ajustes deben exponer la respuesta real de la cámara.")
 	initial_menu.call("_show_home")
 
 	main.call("_start_solo")
