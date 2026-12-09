@@ -8,12 +8,13 @@ signal health_changed(current_health: int, maximum_health: int)
 @export var animation_state: StringName = &"Idle"
 @export_range(-PI, PI, 0.001) var facing_yaw: float = 0.0
 
-const WALK_SPEED: float = 3.4
-const RUN_SPEED: float = 6.2
-const JUMP_SPEED: float = 8.4
-const GROUND_ACCELERATION: float = 13.0
-const GROUND_DECELERATION: float = 17.5
-const AIR_ACCELERATION: float = 4.8
+const WALK_SPEED: float = 3.8
+const RUN_SPEED: float = 6.7
+const JUMP_SPEED: float = 8.6
+const GROUND_ACCELERATION: float = 22.0
+const GROUND_DECELERATION: float = 26.0
+const GROUND_TURN_ACCELERATION: float = 28.0
+const AIR_ACCELERATION: float = 7.5
 const GRAVITY: float = 21.5
 const MAX_FALL_SPEED: float = 25.0
 const MAX_HEALTH: int = 100
@@ -25,6 +26,8 @@ const COYOTE_SECONDS: float = 0.12
 var health: int = MAX_HEALTH
 var _damage_cooldown: float = 0.0
 var _move_input: Vector2 = Vector2.ZERO
+var _move_camera_yaw: float = 0.0
+var _sprint_input: bool = false
 var checkpoint_position: Vector3 = Vector3(0.0, 0.0, 2.0)
 var _jump_buffer_remaining: float = 0.0
 var _coyote_remaining: float = 0.0
@@ -60,8 +63,12 @@ func _process(delta: float) -> void:
 		_rendered_facing_yaw = lerp_angle(_rendered_facing_yaw, facing_yaw, 1.0 - exp(-delta * 13.0))
 	_visual_root.rotation.y = _rendered_facing_yaw
 
-func set_move_input(value: Vector2) -> void:
+func set_move_input(value: Vector2, camera_yaw: float = 0.0) -> void:
 	_move_input = value.limit_length(1.0)
+	_move_camera_yaw = wrapf(camera_yaw, -PI, PI)
+
+func set_sprint_input(enabled: bool) -> void:
+	_sprint_input = enabled
 
 func set_checkpoint(position: Vector3) -> void:
 	checkpoint_position = position
@@ -78,28 +85,27 @@ func _physics_process(delta: float) -> void:
 		return
 
 	var direction_input := _move_input
-	var keyboard_input := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
-	var wasd_input := Vector2(
-		float(Input.is_key_pressed(KEY_D)) - float(Input.is_key_pressed(KEY_A)),
-		float(Input.is_key_pressed(KEY_S)) - float(Input.is_key_pressed(KEY_W))
-	)
-	if wasd_input.length_squared() > keyboard_input.length_squared():
-		keyboard_input = wasd_input.limit_length(1.0)
-	if keyboard_input.length_squared() > direction_input.length_squared():
-		direction_input = keyboard_input
+	var controller_input := Input.get_vector("move_left", "move_right", "move_up", "move_down", 0.18)
+	if controller_input.length_squared() > direction_input.length_squared():
+		direction_input = controller_input
 
 	var input_strength := clampf(direction_input.length(), 0.0, 1.0)
 	var move_direction := Vector3.ZERO
-	if input_strength > 0.015:
+	if input_strength > 0.035:
 		var input_direction := direction_input / input_strength
-		move_direction = Vector3(input_direction.x, 0.0, input_direction.y)
+		# The stick is camera-relative. The camera heading is kept independent
+		# from the avatar's facing direction, avoiding the turning feedback loop
+		# that made a sustained right/left input curve around the character.
+		var camera_basis := Basis(Vector3.UP, _move_camera_yaw)
+		var camera_right := camera_basis.x
+		var camera_forward := -camera_basis.z
+		move_direction = (camera_right * input_direction.x - camera_forward * input_direction.y).normalized()
 
-	# Half-pressed movement is a walk; a full stick naturally becomes a run.
-	var target_speed := 0.0
-	if input_strength <= 0.58:
-		target_speed = WALK_SPEED * (input_strength / 0.58)
-	else:
-		target_speed = lerpf(WALK_SPEED, RUN_SPEED, (input_strength - 0.58) / 0.42)
+	# The stick controls walking speed; the sprint action raises the top speed.
+	# Full-stick movement remains a run for compatibility with the earlier build.
+	var target_speed := WALK_SPEED * input_strength
+	if _sprint_input or input_strength >= 0.82:
+		target_speed = RUN_SPEED * input_strength
 	var grounded_before_move := is_on_floor()
 	var support_normal := get_floor_normal() if grounded_before_move else Vector3.UP
 	if grounded_before_move and move_direction.length_squared() > 0.001:
@@ -109,7 +115,12 @@ func _physics_process(delta: float) -> void:
 	var horizontal_velocity := Vector3(velocity.x, 0.0, velocity.z)
 	var acceleration := AIR_ACCELERATION
 	if grounded_before_move:
-		acceleration = GROUND_ACCELERATION if input_strength > 0.015 else GROUND_DECELERATION
+		if input_strength <= 0.035:
+			acceleration = GROUND_DECELERATION
+		elif horizontal_velocity.length_squared() > 0.16 and desired_horizontal.length_squared() > 0.16 and horizontal_velocity.dot(desired_horizontal) < 0.0:
+			acceleration = GROUND_TURN_ACCELERATION
+		else:
+			acceleration = GROUND_ACCELERATION
 	horizontal_velocity = horizontal_velocity.move_toward(desired_horizontal, acceleration * delta)
 	velocity.x = horizontal_velocity.x
 	velocity.z = horizontal_velocity.z
@@ -122,7 +133,7 @@ func _physics_process(delta: float) -> void:
 		_coyote_remaining = maxf(_coyote_remaining - delta, 0.0)
 		velocity.y = maxf(velocity.y - GRAVITY * delta, -MAX_FALL_SPEED)
 
-	if Input.is_action_just_pressed("ui_accept"):
+	if Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("ui_accept"):
 		_jump_buffer_remaining = JUMP_BUFFER_SECONDS
 	if _jump_buffer_remaining > 0.0 and (grounded_before_move or _coyote_remaining > 0.0):
 		velocity.y = JUMP_SPEED
@@ -133,7 +144,7 @@ func _physics_process(delta: float) -> void:
 
 	if move_direction.length_squared() > 0.01:
 		var target_yaw := atan2(-move_direction.x, -move_direction.z)
-		var turn_response := 9.0 if grounded_before_move else 5.0
+		var turn_response := 14.0 if grounded_before_move else 8.0
 		facing_yaw = lerp_angle(facing_yaw, target_yaw, 1.0 - exp(-turn_response * delta))
 
 	var impact_velocity := velocity.y
@@ -155,7 +166,7 @@ func _physics_process(delta: float) -> void:
 		if _landing_timer > 0.0:
 			_landing_timer = maxf(0.0, _landing_timer - delta)
 			_set_animation(&"Land")
-		elif locomotion_speed > 4.15:
+		elif locomotion_speed > 4.35:
 			_set_animation(&"Run")
 		elif locomotion_speed > 0.30:
 			_set_animation(&"Walk")
@@ -194,6 +205,7 @@ func respawn(at_position: Vector3) -> void:
 	_damage_cooldown = 0.0
 	health_changed.emit(health, MAX_HEALTH)
 	velocity = Vector3.ZERO
+	_sprint_input = false
 	locomotion_speed = 0.0
 	_was_airborne = false
 	_landing_timer = 0.0
