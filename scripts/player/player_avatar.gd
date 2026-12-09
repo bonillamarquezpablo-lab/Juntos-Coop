@@ -6,16 +6,20 @@ class_name PlayerAvatar
 @export var animation_state: StringName = &"Idle"
 @export_range(-PI, PI, 0.001) var facing_yaw: float = 0.0
 
-const MOVE_SPEED: float = 6.2
-const JUMP_SPEED: float = 8.2
-const ACCELERATION: float = 24.0
-const DECELERATION: float = 30.0
-const GRAVITY: float = 20.0
+const WALK_SPEED: float = 3.4
+const RUN_SPEED: float = 6.2
+const JUMP_SPEED: float = 8.4
+const GROUND_ACCELERATION: float = 13.0
+const GROUND_DECELERATION: float = 17.5
+const AIR_ACCELERATION: float = 4.8
+const GRAVITY: float = 21.5
+const MAX_FALL_SPEED: float = 25.0
 const HUMANOID_LOCOMOTION_SCRIPT = preload("res://scripts/player/humanoid_locomotion.gd")
 
-var _move_input: Vector2 = Vector2.ZERO
 const JUMP_BUFFER_SECONDS: float = 0.24
 const COYOTE_SECONDS: float = 0.12
+
+var _move_input: Vector2 = Vector2.ZERO
 var _jump_buffer_remaining: float = 0.0
 var _coyote_remaining: float = 0.0
 var _was_airborne: bool = false
@@ -34,21 +38,24 @@ func _enter_tree() -> void:
 		_synchronizer.set_multiplayer_authority(get_multiplayer_authority())
 
 func _ready() -> void:
+	floor_snap_length = 0.28
+	floor_max_angle = deg_to_rad(48.0)
 	_build_character()
 	add_to_group("players")
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(_visual_root):
 		return
-	# Smooth the 20 Hz replicated heading before it reaches the rendered rig.
 	if not _facing_initialized:
 		_rendered_facing_yaw = facing_yaw
 		_facing_initialized = true
 	else:
-		_rendered_facing_yaw = lerp_angle(_rendered_facing_yaw, facing_yaw, 1.0 - exp(-delta * 18.0))
+		_rendered_facing_yaw = lerp_angle(_rendered_facing_yaw, facing_yaw, 1.0 - exp(-delta * 13.0))
 	_visual_root.rotation.y = _rendered_facing_yaw
 	if is_instance_valid(_locomotion):
-		_locomotion.update_motion(delta, locomotion_speed, animation_state, _rendered_facing_yaw)
+		var visual_grounded := animation_state != &"Jump" and animation_state != &"Fall"
+		var support_normal := get_floor_normal() if is_on_floor() else Vector3.UP
+		_locomotion.update_motion(delta, locomotion_speed, animation_state, _rendered_facing_yaw, support_normal, visual_grounded)
 
 func set_move_input(value: Vector2) -> void:
 	_move_input = value.limit_length(1.0)
@@ -57,8 +64,8 @@ func request_jump() -> void:
 	_jump_buffer_remaining = JUMP_BUFFER_SECONDS
 
 func _physics_process(delta: float) -> void:
-	# A missing peer must never disable local/solo physics. In an active network
-	# session only the authority simulates this avatar.
+	# In solo mode the offline peer still simulates the local body. In a network
+	# session only the owning peer applies movement and sends the replicated state.
 	var active_peer: MultiplayerPeer = get_multiplayer().multiplayer_peer
 	if NetworkSession.is_active() and active_peer != null and not is_multiplayer_authority():
 		return
@@ -74,22 +81,39 @@ func _physics_process(delta: float) -> void:
 	if keyboard_input.length_squared() > direction_input.length_squared():
 		direction_input = keyboard_input
 
-	var direction := Vector3(direction_input.x, 0.0, direction_input.y)
-	if direction.length_squared() > 1.0:
-		direction = direction.normalized()
+	var input_strength := clampf(direction_input.length(), 0.0, 1.0)
+	var move_direction := Vector3.ZERO
+	if input_strength > 0.015:
+		var input_direction := direction_input / input_strength
+		move_direction = Vector3(input_direction.x, 0.0, input_direction.y)
 
-	var target_x := direction.x * MOVE_SPEED
-	var target_z := direction.z * MOVE_SPEED
-	var accel := ACCELERATION if direction.length_squared() > 0.01 else DECELERATION
-	velocity.x = move_toward(velocity.x, target_x, accel * delta)
-	velocity.z = move_toward(velocity.z, target_z, accel * delta)
-
+	# Half-pressed movement is a walk; a full stick naturally becomes a run.
+	var target_speed := 0.0
+	if input_strength <= 0.58:
+		target_speed = WALK_SPEED * (input_strength / 0.58)
+	else:
+		target_speed = lerpf(WALK_SPEED, RUN_SPEED, (input_strength - 0.58) / 0.42)
 	var grounded_before_move := is_on_floor()
+	var support_normal := get_floor_normal() if grounded_before_move else Vector3.UP
+	if grounded_before_move and move_direction.length_squared() > 0.001:
+		move_direction = move_direction.slide(support_normal).normalized()
+
+	var desired_horizontal := move_direction * target_speed
+	var horizontal_velocity := Vector3(velocity.x, 0.0, velocity.z)
+	var acceleration := AIR_ACCELERATION
+	if grounded_before_move:
+		acceleration = GROUND_ACCELERATION if input_strength > 0.015 else GROUND_DECELERATION
+	horizontal_velocity = horizontal_velocity.move_toward(desired_horizontal, acceleration * delta)
+	velocity.x = horizontal_velocity.x
+	velocity.z = horizontal_velocity.z
+
 	if grounded_before_move:
 		_coyote_remaining = COYOTE_SECONDS
+		if velocity.y < 0.0:
+			velocity.y = -1.0
 	else:
-		_coyote_remaining = maxf(0.0, _coyote_remaining - delta)
-		velocity.y -= GRAVITY * delta
+		_coyote_remaining = maxf(_coyote_remaining - delta, 0.0)
+		velocity.y = maxf(velocity.y - GRAVITY * delta, -MAX_FALL_SPEED)
 
 	if Input.is_action_just_pressed("ui_accept"):
 		_jump_buffer_remaining = JUMP_BUFFER_SECONDS
@@ -98,11 +122,14 @@ func _physics_process(delta: float) -> void:
 		_jump_buffer_remaining = 0.0
 		_coyote_remaining = 0.0
 	else:
-		_jump_buffer_remaining = maxf(0.0, _jump_buffer_remaining - delta)
+		_jump_buffer_remaining = maxf(_jump_buffer_remaining - delta, 0.0)
 
-	if direction.length_squared() > 0.01:
-		var target_yaw := atan2(-direction.x, -direction.z)
-		facing_yaw = lerp_angle(facing_yaw, target_yaw, 1.0 - exp(-12.0 * delta))
+	if move_direction.length_squared() > 0.01:
+		var target_yaw := atan2(-move_direction.x, -move_direction.z)
+		var turn_response := 9.0 if grounded_before_move else 5.0
+		facing_yaw = lerp_angle(facing_yaw, target_yaw, 1.0 - exp(-turn_response * delta))
+
+	var impact_velocity := velocity.y
 	move_and_slide()
 
 	locomotion_speed = Vector2(velocity.x, velocity.z).length()
@@ -111,14 +138,16 @@ func _physics_process(delta: float) -> void:
 		_set_animation(&"Jump" if velocity.y > 0.0 else &"Fall")
 	else:
 		if _was_airborne:
-			_landing_timer = 0.18
+			_landing_timer = clampf(absf(impact_velocity) / 45.0, 0.09, 0.24)
 			if is_instance_valid(_locomotion):
-				_locomotion.notify_landing()
+				_locomotion.notify_landing(absf(impact_velocity))
 		if _landing_timer > 0.0:
 			_landing_timer = maxf(0.0, _landing_timer - delta)
 			_set_animation(&"Land")
-		elif locomotion_speed > 0.35:
-			_set_animation(&"Walk" if locomotion_speed < 3.2 else &"Run")
+		elif locomotion_speed > 4.15:
+			_set_animation(&"Run")
+		elif locomotion_speed > 0.30:
+			_set_animation(&"Walk")
 		else:
 			_set_animation(&"Idle")
 	_was_airborne = not grounded
@@ -138,7 +167,11 @@ func respawn(at_position: Vector3) -> void:
 	_landing_timer = 0.0
 	_jump_buffer_remaining = 0.0
 	_coyote_remaining = 0.0
+	_leftover_reset()
+
+func _leftover_reset() -> void:
 	_set_animation(&"Idle")
+	_move_input = Vector2.ZERO
 
 func _set_animation(animation_name: StringName) -> void:
 	if animation_state != animation_name:
