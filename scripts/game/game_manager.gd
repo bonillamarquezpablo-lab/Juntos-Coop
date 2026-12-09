@@ -21,6 +21,7 @@ var _gate_open: bool = false
 var _collected_hearts: Dictionary = {}
 var _victory_reached: bool = false
 var _metric_timer: float = 0.0
+var _pad_visual_state: Array[bool] = [false, false]
 var _camera_look_target: Vector3 = Vector3.ZERO
 
 func _ready() -> void:
@@ -288,8 +289,8 @@ func _update_objectives() -> void:
 				first_owner = peer_id
 			if world.is_player_on_pad(player, 1):
 				second_owner = peer_id
-		world.set_pad_active(0, first_owner != -1)
-		world.set_pad_active(1, second_owner != -1)
+		_set_pad_feedback(0, first_owner != -1)
+		_set_pad_feedback(1, second_owner != -1)
 		if first_owner != -1 and second_owner != -1 and first_owner != second_owner:
 			if NetworkSession.is_active():
 				rpc("apply_gate_open", true)
@@ -321,10 +322,27 @@ func _update_objectives() -> void:
 			else:
 				apply_victory()
 
+func _set_pad_feedback(pad_index: int, active: bool) -> void:
+	if pad_index < 0 or pad_index >= _pad_visual_state.size():
+		return
+	if _pad_visual_state[pad_index] == active:
+		return
+	_pad_visual_state[pad_index] = active
+	if NetworkSession.is_active():
+		rpc("apply_pad_feedback", pad_index, active)
+	else:
+		apply_pad_feedback(pad_index, active)
+
+@rpc("authority", "call_local", "reliable")
+func apply_pad_feedback(pad_index: int, active: bool) -> void:
+	world.set_pad_active(pad_index, active)
+
 @rpc("authority", "call_local", "reliable")
 func apply_gate_open(open: bool) -> void:
 	_gate_open = open
 	world.set_gate_open(open)
+	_pad_visual_state[0] = open
+	_pad_visual_state[1] = open
 	if open:
 		world.set_pad_active(0, true)
 		world.set_pad_active(1, true)
@@ -364,6 +382,7 @@ func _restore_menu(message: String) -> void:
 	_gate_open = false
 	_collected_hearts.clear()
 	_victory_reached = false
+	_pad_visual_state = [false, false]
 	world.set_gate_open(false)
 	world.reset_collectibles()
 	if not is_instance_valid(menu):
