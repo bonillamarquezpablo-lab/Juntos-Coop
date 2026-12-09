@@ -28,6 +28,8 @@ var _pad_visual_state: Array[bool] = [false, false]
 var _camera_look_target: Vector3 = Vector3.ZERO
 var _camera_resolved_position: Vector3 = Vector3.ZERO
 var _camera_obstruction_timer: float = 0.0
+var _camera_yaw: float = 0.0
+var _camera_pitch: float = 0.0
 var _current_checkpoint_id: int = 0
 var _current_checkpoint_position: Vector3 = DEFAULT_CHECKPOINT_POSITION
 var _run_elapsed_seconds: float = 0.0
@@ -82,7 +84,7 @@ func _process(delta: float) -> void:
 		# Closer shoulder camera: the character remains readable on a phone and
 		# velocity look-ahead gives the player room to see where they are heading.
 		var horizontal_velocity := Vector3(local_player.velocity.x, 0.0, local_player.velocity.z)
-		var desired_camera_position := local_player.global_position + _camera_offset_for_yaw(local_player.facing_yaw)
+		var desired_camera_position := local_player.global_position + _camera_offset_for_yaw(_camera_yaw, _camera_pitch)
 		desired_camera_position += horizontal_velocity * 0.10
 		_camera_look_target = local_player.global_position + Vector3(0.0, 1.12, 0.0) + horizontal_velocity * 0.17
 		_camera_obstruction_timer -= delta
@@ -115,16 +117,33 @@ func _physics_process(_delta: float) -> void:
 	if not _game_started:
 		return
 	if not _dedicated_server and is_instance_valid(local_player) and is_instance_valid(hud):
-		local_player.set_move_input(hud.move_vector * float(GameProfile.get_setting("movement_sensitivity", 1.0)))
-		if hud.consume_jump_request():
+		var camera_input := Input.get_vector("camera_left", "camera_right", "camera_up", "camera_down", 0.18)
+		if camera_input.length_squared() > 0.025:
+			_camera_yaw = wrapf(_camera_yaw - camera_input.x * 2.4 * _delta, -PI, PI)
+			_camera_pitch = clampf(_camera_pitch - camera_input.y * 1.7 * _delta, -0.25, 0.36)
+		local_player.set_move_input(
+			hud.move_vector * float(GameProfile.get_setting("movement_sensitivity", 1.0)),
+			_camera_yaw
+		)
+		local_player.set_sprint_input(hud.sprint_active or Input.is_action_pressed("sprint"))
+		if hud.consume_jump_request() or Input.is_action_just_pressed("jump"):
 			local_player.request_jump()
 	if not NetworkSession.is_active() or multiplayer.is_server():
 		_update_objectives()
 
-func _camera_offset_for_yaw(facing_yaw: float) -> Vector3:
-	# Keep the camera behind the avatar's facing direction, not behind a fixed
-	# world axis. A small shoulder offset improves depth perception on phones.
-	return Vector3(0.38, 5.15, 7.45).rotated(Vector3.UP, facing_yaw)
+func _camera_offset_for_yaw(camera_yaw: float, camera_pitch: float = 0.0) -> Vector3:
+	# Camera yaw is deliberately independent of avatar facing. Movement is
+	# transformed through this stable heading, so holding right does not create
+	# a circular path while the shoulder camera follows the character.
+	var base_elevation := atan2(5.15, 7.45)
+	var elevation := clampf(base_elevation + camera_pitch, 0.35, 0.96)
+	var distance := sqrt(5.15 * 5.15 + 7.45 * 7.45)
+	var offset := Vector3(0.38, sin(elevation) * distance, cos(elevation) * distance)
+	return offset.rotated(Vector3.UP, camera_yaw)
+
+func _on_camera_look_changed(delta: Vector2) -> void:
+	_camera_yaw = wrapf(_camera_yaw - delta.x * 0.0065, -PI, PI)
+	_camera_pitch = clampf(_camera_pitch - delta.y * 0.0045, -0.25, 0.36)
 
 func _build_camera() -> void:
 	main_camera = Camera3D.new()
@@ -385,6 +404,7 @@ func _start_game_ui(status: String) -> void:
 	add_child(hud)
 	hud.return_to_menu_requested.connect(_return_to_menu)
 	hud.pause_toggled.connect(_on_pause_toggled)
+	hud.camera_look_changed.connect(_on_camera_look_changed)
 	hud.use_healing_item_requested.connect(_use_healing_item)
 	var objective_summary := ObjectiveTracker.get_active_summary()
 	hud.set_network_status(status + ("\n" + objective_summary if not objective_summary.is_empty() else ""))
@@ -405,7 +425,9 @@ func _find_local_player() -> void:
 	if is_instance_valid(local_player) and is_instance_valid(hud):
 		hud.bind_player(local_player)
 	if is_instance_valid(local_player) and is_instance_valid(main_camera):
-		main_camera.global_position = local_player.global_position + _camera_offset_for_yaw(local_player.facing_yaw)
+		_camera_yaw = local_player.facing_yaw
+		_camera_pitch = 0.0
+		main_camera.global_position = local_player.global_position + _camera_offset_for_yaw(_camera_yaw, _camera_pitch)
 		_camera_resolved_position = main_camera.global_position
 		_camera_look_target = local_player.global_position + Vector3(0.0, 1.12, 0.0)
 		_camera_obstruction_timer = 0.0
