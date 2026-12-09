@@ -203,16 +203,16 @@ func _build_environment() -> void:
 	light.name = "Sun"
 	light.rotation_degrees = Vector3(-42.0, -28.0, 0.0)
 	light.light_color = Color("#fff1d9")
-	light.light_energy = 1.08
+	light.light_energy = 1.18
 	light.shadow_enabled = true
-	light.shadow_blur = 1.25
-	light.shadow_bias = 0.045
+	light.shadow_blur = 1.45
+	light.shadow_bias = 0.040
 	# Keep the mobile-friendly two-cascade shadow setup, concentrating the
 	# useful range around the playable route and softening its far transition.
 	light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	light.directional_shadow_max_distance = 44.0
-	light.directional_shadow_split_1 = 0.24
-	light.directional_shadow_fade_start = 0.72
+	light.directional_shadow_split_1 = 0.28
+	light.directional_shadow_fade_start = 0.80
 	add_child(light)
 
 	var world_environment := WorldEnvironment.new()
@@ -231,9 +231,9 @@ func _build_environment() -> void:
 	environment.sky = sky
 	# Sky illumination lifts shadows without flattening the direction of the sun.
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_energy = 0.82
-	environment.ambient_light_color = Color("#c5d0bc")
-	environment.ambient_light_sky_contribution = 0.88
+	environment.ambient_light_energy = 0.72
+	environment.ambient_light_color = Color("#c2cbd4")
+	environment.ambient_light_sky_contribution = 0.66
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	environment.tonemap_exposure = 1.0
 	environment.tonemap_white = 1.12
@@ -242,9 +242,9 @@ func _build_environment() -> void:
 	environment.fog_enabled = true
 	environment.fog_mode = Environment.FOG_MODE_DEPTH
 	environment.fog_light_color = sky_material.sky_horizon_color
-	environment.fog_density = 0.0011
-	environment.fog_depth_begin = 130.0
-	environment.fog_depth_end = 1120.0
+	environment.fog_density = 0.0008
+	environment.fog_depth_begin = 155.0
+	environment.fog_depth_end = 1080.0
 	environment.fog_sky_affect = 0.06
 	world_environment.environment = environment
 	add_child(world_environment)
