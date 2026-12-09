@@ -79,7 +79,7 @@ func _run_tests() -> void:
 	_expect(torso.rotation.x > -0.08, "La frenada debe contrarrestar la inercia inclinando el torso hacia atrás.")
 
 	# When movement stops, both feet must settle back onto the support plane.
-	for frame_index in range(24):
+	for _frame_index in range(24):
 		locomotion.call("update_motion", 0.05, 0.0, &"Idle", 0.8)
 	var left_contact_height := left_ankle.global_position.y - player.global_position.y
 	var right_contact_height := right_ankle.global_position.y - player.global_position.y
