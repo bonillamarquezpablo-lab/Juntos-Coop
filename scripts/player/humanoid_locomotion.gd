@@ -26,7 +26,9 @@ var _idle_clock: float = 0.0
 var _gait_blend: float = 0.0
 var _landing_amount: float = 0.0
 var _previous_speed: float = 0.0
+var _smoothed_speed: float = 0.0
 var _previous_facing_yaw: float = 0.0
+var _turn_blend: float = 0.0
 
 func bind_rig(rig: Dictionary) -> bool:
 	_visual_root = rig.get("visual_root") as Node3D
@@ -68,20 +70,24 @@ func update_motion(delta: float, horizontal_speed: float, state: StringName, fac
 	var is_jumping: bool = state == &"Jump"
 	var is_falling: bool = state == &"Fall"
 	var is_airborne: bool = is_jumping or is_falling
+	var air_amount: float = 1.0 if is_airborne else 0.0
 	var target_gait: float = 1.0 if is_walking else 0.0
 	_gait_blend = lerpf(_gait_blend, target_gait, 1.0 - exp(-delta * 9.0))
 	_landing_amount = move_toward(_landing_amount, 0.0, delta * 4.8)
 
-	var speed_ratio := clampf(horizontal_speed / 6.2, 0.0, 1.0)
-	var run_weight := clampf((horizontal_speed - 2.8) / 3.4, 0.0, 1.0)
-	var acceleration := clampf((horizontal_speed - _previous_speed) / delta, -14.0, 14.0)
+	_smoothed_speed = lerpf(_smoothed_speed, horizontal_speed, 1.0 - exp(-delta * 12.0))
+	var speed_ratio := clampf(_smoothed_speed / 6.2, 0.0, 1.0)
+	var run_weight := clampf((_smoothed_speed - 2.8) / 3.4, 0.0, 1.0)
+	var acceleration := clampf((_smoothed_speed - _previous_speed) / delta, -14.0, 14.0)
 	var yaw_delta := wrapf(facing_yaw - _previous_facing_yaw + PI, 0.0, TAU_VALUE) - PI
 	var turn_rate := clampf(yaw_delta / delta, -5.5, 5.5)
-	var turn_weight := clampf(turn_rate / 5.5, -1.0, 1.0)
+	var target_turn_blend := clampf(turn_rate / 5.5, -1.0, 1.0)
+	_turn_blend = lerpf(_turn_blend, target_turn_blend, 1.0 - exp(-delta * 13.0))
+	var turn_weight := _turn_blend
 
 	# Cadence follows actual speed instead of switching between two fixed clips.
-	if is_walking and horizontal_speed > 0.05:
-		var cadence := clampf(horizontal_speed / 1.8, 0.75, 2.7)
+	if is_walking and _smoothed_speed > 0.05:
+		var cadence := clampf(_smoothed_speed / 1.8, 0.75, 2.7)
 		_phase = fposmod(_phase + delta * TAU_VALUE * cadence, TAU_VALUE)
 
 	var left_phase := _phase
@@ -124,22 +130,22 @@ func update_motion(delta: float, horizontal_speed: float, state: StringName, fac
 
 	# Alternating thigh swing plus knee flexion lifts the foot clear of the floor.
 	_left_hip.rotation = Vector3(
-		left_step * stride * gait + 0.15 * float(is_airborne),
+		left_step * stride * gait + 0.15 * air_amount,
 		0.0,
 		-0.018 * gait
 	)
 	_right_hip.rotation = Vector3(
-		right_step * stride * gait + 0.15 * float(is_airborne),
+		right_step * stride * gait + 0.15 * air_amount,
 		0.0,
 		0.018 * gait
 	)
 	_left_knee.rotation = Vector3(
-		-0.84 * left_lift * gait - 0.46 * float(is_airborne) - 0.24 * _landing_amount,
+		-0.84 * left_lift * gait - 0.46 * air_amount - 0.24 * _landing_amount,
 		0.0,
 		0.0
 	)
 	_right_knee.rotation = Vector3(
-		-0.84 * right_lift * gait - 0.46 * float(is_airborne) - 0.24 * _landing_amount,
+		-0.84 * right_lift * gait - 0.46 * air_amount - 0.24 * _landing_amount,
 		0.0,
 		0.0
 	)
@@ -148,15 +154,15 @@ func update_motion(delta: float, horizontal_speed: float, state: StringName, fac
 	# up; during stance its pitch follows a smooth heel-to-toe progression.
 	var left_foot_pitch := _foot_pitch_for_phase(left_phase)
 	var right_foot_pitch := _foot_pitch_for_phase(right_phase)
-	_left_ankle.position.y = -0.42 + left_lift * 0.105 * gait + 0.035 * float(is_airborne)
-	_right_ankle.position.y = -0.42 + right_lift * 0.105 * gait + 0.035 * float(is_airborne)
+	_left_ankle.position.y = -0.42 + left_lift * 0.105 * gait + 0.035 * air_amount
+	_right_ankle.position.y = -0.42 + right_lift * 0.105 * gait + 0.035 * air_amount
 	_left_ankle.rotation = Vector3(
-		-_left_hip.rotation.x * 0.38 - _left_knee.rotation.x * 0.20 + left_foot_pitch * gait - 0.18 * float(is_airborne),
+		-_left_hip.rotation.x * 0.38 - _left_knee.rotation.x * 0.20 + left_foot_pitch * gait - 0.18 * air_amount,
 		0.0,
 		-0.025 * gait
 	)
 	_right_ankle.rotation = Vector3(
-		-_right_hip.rotation.x * 0.38 - _right_knee.rotation.x * 0.20 + right_foot_pitch * gait - 0.18 * float(is_airborne),
+		-_right_hip.rotation.x * 0.38 - _right_knee.rotation.x * 0.20 + right_foot_pitch * gait - 0.18 * air_amount,
 		0.0,
 		0.025 * gait
 	)
@@ -165,19 +171,19 @@ func update_motion(delta: float, horizontal_speed: float, state: StringName, fac
 	# stay flexed instead of rotating as rigid straight rods.
 	var arm_swing := stride * 0.78
 	_left_shoulder.rotation = Vector3(
-		-right_step * arm_swing * gait - 0.16 * float(is_airborne),
+		-right_step * arm_swing * gait - 0.16 * air_amount,
 		0.0,
-		-0.045 - turn_weight * 0.035 - 0.22 * float(is_airborne)
+		-0.045 - turn_weight * 0.035 - 0.22 * air_amount
 	)
 	_right_shoulder.rotation = Vector3(
-		-left_step * arm_swing * gait - 0.16 * float(is_airborne),
+		-left_step * arm_swing * gait - 0.16 * air_amount,
 		0.0,
-		0.045 - turn_weight * 0.035 + 0.22 * float(is_airborne)
+		0.045 - turn_weight * 0.035 + 0.22 * air_amount
 	)
-	_left_elbow.rotation = Vector3(-0.12 - 0.22 * right_lift * gait - 0.12 * float(is_airborne), 0.0, 0.0)
-	_right_elbow.rotation = Vector3(-0.12 - 0.22 * left_lift * gait - 0.12 * float(is_airborne), 0.0, 0.0)
+	_left_elbow.rotation = Vector3(-0.12 - 0.22 * right_lift * gait - 0.12 * air_amount, 0.0, 0.0)
+	_right_elbow.rotation = Vector3(-0.12 - 0.22 * left_lift * gait - 0.12 * air_amount, 0.0, 0.0)
 
-	_previous_speed = horizontal_speed
+	_previous_speed = _smoothed_speed
 	_previous_facing_yaw = facing_yaw
 
 func _foot_pitch_for_phase(phase: float) -> float:
