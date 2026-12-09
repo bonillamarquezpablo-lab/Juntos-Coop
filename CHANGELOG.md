@@ -3,7 +3,7 @@
 ## 0.3.2-world-systems-and-posture — postura, pulsadores y meta funcionales
 - Eleva la pelvis y ajusta la cápsula de colisión y la posición del pie para alinear mejor la longitud de la pierna con el apoyo; reduce la flexión permanente de rodillas en reposo.
 - Reduce la elevación del pie y acorta el paso provisional para transiciones menos exageradas.
-- Los pulsadores ahora muestran claramente cuándo están pisados, con luz y movimiento propios.
+- Los pulsadores ahora muestran claramente cuándo están pisados, con luz y movimiento propios; el estado se replica a ambos jugadores sin enviar mensajes redundantes cada fotograma.
 - La meta dispone de un área física de llegada; la victoria deja de depender solo de cruzar una coordenada global.
 - El obstáculo móvil sincroniza su transform con la física para mantener la colisión junto a la barra visible.
 - Añade pruebas de regresión para postura, pulsadores, obstáculo y zona de meta.
