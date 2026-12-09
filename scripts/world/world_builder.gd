@@ -142,6 +142,12 @@ func _build_environment() -> void:
 	light.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
 	light.light_energy = 1.15
 	light.shadow_enabled = true
+	# Two cascades and a bounded range retain nearby shadows while reducing
+	# the cost of rendering distant foliage on mobile GPUs.
+	light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	light.directional_shadow_max_distance = 42.0
+	light.directional_shadow_split_1 = 0.22
+	light.directional_shadow_fade_start = 0.76
 	add_child(light)
 
 	var world_environment := WorldEnvironment.new()
