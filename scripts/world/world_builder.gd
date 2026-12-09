@@ -2,6 +2,7 @@ extends Node3D
 class_name WorldBuilder
 
 signal checkpoint_activated(checkpoint_id: int, respawn_position: Vector3)
+signal item_collected(body: Node3D, item_id: StringName, pickup_id: int)
 
 const PAD_POSITIONS: Array[Vector3] = [Vector3(-3.1, 0.0, -11.2), Vector3(3.1, 0.0, -11.2)]
 const HEART_POSITIONS: Array[Vector3] = [Vector3(4.0, 0.85, -4.5), Vector3(-4.0, 0.85, -28.0), Vector3(4.2, 0.85, -42.0)]
@@ -23,6 +24,7 @@ var gate_open: bool = false
 var _obstacle_phase: float = 0.0
 var _materials: Dictionary = {}
 var _ground_texture: Texture2D
+var item_pickups: Dictionary = {}
 
 func _ready() -> void:
 	_build_level()
@@ -142,6 +144,7 @@ func _build_level() -> void:
 	_add_box(Vector3(0.0, 0.18, -54.0), Vector3(14.0, 0.36, 1.2), gold_material, false, "FinishLine")
 	_build_finish_area()
 	_build_checkpoints()
+	_build_item_pickups()
 	_build_environment()
 
 func _build_lantern_caps(material: Material) -> void:
@@ -352,6 +355,72 @@ func set_active_checkpoint(checkpoint_id: int) -> void:
 
 func get_active_checkpoint_id() -> int:
 	return _active_checkpoint_id
+
+func _build_item_pickups() -> void:
+	_create_item_pickup(&"healing_herb", 0, Vector3(-2.2, 0.95, -20.0))
+	_create_item_pickup(&"ancient_key", 1, Vector3(2.4, 1.05, -39.0))
+
+func _create_item_pickup(item_id: StringName, pickup_id: int, pickup_position: Vector3) -> void:
+	var area := Area3D.new()
+	area.name = "Pickup_%s" % String(item_id)
+	area.position = pickup_position
+	area.collision_layer = 0
+	area.collision_mask = 1
+	area.monitoring = true
+	var collision := CollisionShape3D.new()
+	var shape := SphereShape3D.new()
+	shape.radius = 1.05
+	collision.shape = shape
+	area.add_child(collision)
+
+	var visual_root := Node3D.new()
+	visual_root.name = "Visual"
+	area.add_child(visual_root)
+	var material := StandardMaterial3D.new()
+	material.roughness = 0.38
+	material.metallic = 0.12
+	var mesh_instance := MeshInstance3D.new()
+	if item_id == &"healing_herb":
+		material.albedo_color = Color("#74d58c")
+		material.emission_enabled = true
+		material.emission = Color("#2c9c62") * 0.24
+		var leaf := SphereMesh.new()
+		leaf.radius = 0.34
+		leaf.height = 0.72
+		mesh_instance.mesh = leaf
+		mesh_instance.scale = Vector3(0.65, 1.35, 0.42)
+	else:
+		material.albedo_color = Color("#f3c65e")
+		material.metallic = 0.78
+		var ring := TorusMesh.new()
+		ring.inner_radius = 0.12
+		ring.outer_radius = 0.25
+		mesh_instance.mesh = ring
+		mesh_instance.scale = Vector3.ONE * 1.1
+	mesh_instance.material_override = material
+	visual_root.add_child(mesh_instance)
+	area.body_entered.connect(_on_item_pickup_body_entered.bind(item_id, pickup_id))
+	add_child(area)
+	item_pickups[pickup_id] = area
+
+func _on_item_pickup_body_entered(body: Node3D, item_id: StringName, pickup_id: int) -> void:
+	if is_instance_valid(body) and body.is_in_group("players"):
+		item_collected.emit(body, item_id, pickup_id)
+
+func set_item_collected(pickup_id: int) -> void:
+	if not item_pickups.has(pickup_id):
+		return
+	var area: Area3D = item_pickups[pickup_id]
+	if is_instance_valid(area):
+		area.monitoring = false
+		area.visible = false
+
+func reset_item_pickups() -> void:
+	for pickup_id: Variant in item_pickups.keys():
+		var area: Area3D = item_pickups[pickup_id]
+		if is_instance_valid(area):
+			area.monitoring = true
+			area.visible = true
 
 func _build_finish_area() -> void:
 	finish_area = Area3D.new()
