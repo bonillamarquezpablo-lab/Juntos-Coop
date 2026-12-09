@@ -49,7 +49,7 @@ La exportación nativa de iOS se prepara en `export_presets.cfg`. La firma y dis
 - El movimiento se calcula en relación con la orientación de la cámara; el personaje no deriva en círculos cuando se mantiene una dirección lateral.
 - Botón CORRER independiente, con soporte equivalente para Shift y pulsación del stick izquierdo de un mando.
 - Deslizar en la zona derecha de la pantalla gira la cámara; el stick derecho del mando controla la misma cámara.
-- El stick izquierdo, la cruceta y WASD comparten la misma ruta de movimiento; salto y sprint usan acciones comunes.
+- El stick izquierdo, la cruceta, WASD y las teclas de cursor comparten la misma ruta de movimiento; salto y sprint usan acciones comunes.
 - El dedo del joystick conserva su control al pulsar salto o correr con otro dedo. Soltar el stick frena con más firmeza y no deja la entrada bloqueada.
 - La pulsación de salto queda almacenada brevemente hasta que el personaje está apoyado, para no perderla durante el aterrizaje.
 - Pausar, salir o perder el foco limpia cualquier entrada retenida.
