@@ -51,6 +51,37 @@ func _run_tests() -> void:
 	_expect(bool(main.get("_game_started")), "El modo práctica debe iniciar la partida.")
 	_expect(is_instance_valid(main.get("local_player")), "El modo práctica debe crear el jugador local.")
 	_expect(is_instance_valid(main.get("hud")), "El modo práctica debe crear el HUD.")
+	var hud: GameHUD = main.get("hud")
+	var joystick: Control = hud.find_child("VirtualJoystick", true, false) as Control
+	_expect(is_instance_valid(joystick), "El HUD debe exponer el joystick táctil.")
+	if is_instance_valid(joystick):
+		var center: Vector2 = joystick.get_global_transform_with_canvas() * (joystick.size * 0.5)
+		var touch := InputEventScreenTouch.new()
+		touch.index = 41
+		touch.pressed = true
+		touch.position = center + Vector2(48.0, 0.0)
+		joystick.call("_input", touch)
+		_expect(float(joystick.get("value").x) > 0.1, "El joystick debe convertir un toque de pantalla en movimiento local.")
+		var second_finger := InputEventScreenTouch.new()
+		second_finger.index = 42
+		second_finger.pressed = true
+		second_finger.position = center + Vector2(220.0, 0.0)
+		joystick.call("_input", second_finger)
+		var drag := InputEventScreenDrag.new()
+		drag.index = 41
+		drag.position = center + Vector2(0.0, -48.0)
+		joystick.call("_input", drag)
+		_expect(float(joystick.get("value").y) < -0.1, "El joystick debe seguir el dedo fuera del punto inicial sin perder el control.")
+		var release := InputEventScreenTouch.new()
+		release.index = 41
+		release.pressed = false
+		release.position = center
+		joystick.call("_input", release)
+		_expect(joystick.get("value") == Vector2.ZERO, "El joystick debe volver al centro al soltar el dedo.")
+	player = main.get("local_player")
+	player.call("request_jump")
+	_expect(float(player.get("_jump_buffer_remaining")) > 0.0, "SALTAR debe guardar la pulsación para ejecutarla al tocar el suelo.")
+
 
 	var player: Node = main.get("local_player")
 	_expect(player.get_node_or_null("VisualRoot/ArmLeftPivot") != null, "El avatar temporal debe tener brazo articulado.")
