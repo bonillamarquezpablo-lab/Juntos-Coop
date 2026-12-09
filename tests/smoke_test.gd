@@ -173,7 +173,7 @@ func _run_tests() -> void:
 
 
 func _viewport_position_for(control: CanvasItem, local_position: Vector2) -> Vector2:
-	return control.get_viewport().get_screen_transform() * control.get_global_transform_with_canvas() * local_position
+	return control.get_global_transform_with_canvas() * local_position
 
 func _expect(condition: bool, message: String) -> void:
 	if condition:
