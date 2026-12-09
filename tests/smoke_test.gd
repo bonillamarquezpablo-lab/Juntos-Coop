@@ -158,9 +158,9 @@ func _run_tests() -> void:
 	_expect(is_instance_valid(natural_environment) and natural_environment.environment.fog_enabled, "El entorno debe añadir profundidad atmosférica ligera.")
 	_expect(natural_environment.environment.ambient_light_sky_contribution < 0.75, "La luz ambiental debe conservar contraste y no aplanar las sombras.")
 	_expect(natural_environment.environment.tonemap_mode == Environment.TONE_MAPPER_FILMIC, "La escena debe usar tonemapping filmic para comprimir altas luces.")
-	var sun := world.get_node_or_null("Sun") as DirectionalLight3D
-	_expect(is_instance_valid(sun) and sun.shadow_enabled, "La luz solar direccional debe proyectar sombras.")
-	_expect(sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS and sun.directional_shadow_max_distance >= 40.0, "Las sombras deben conservar dos cascadas móviles con alcance útil.")
+	var quality_sun := world.get_node_or_null("Sun") as DirectionalLight3D
+	_expect(is_instance_valid(quality_sun) and quality_sun.shadow_enabled, "La luz solar direccional debe proyectar sombras.")
+	_expect(quality_sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS and quality_sun.directional_shadow_max_distance >= 40.0, "Las sombras deben conservar dos cascadas móviles con alcance útil.")
 
 	# The expanded world must remain one continuous, walkable space.
 	var world_ground := world.get_node_or_null("WorldGround") as StaticBody3D
