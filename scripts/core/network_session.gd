@@ -218,6 +218,8 @@ func shutdown(show_status: bool = true) -> void:
 func _finish_client_websocket_shutdown(peer: WebSocketMultiplayerPeer) -> void:
 	var deadline := get_tree().create_timer(1.0)
 	while deadline.time_left > 0.0:
+		if not peer.get_connected_peers().has(1):
+			break
 		var remote_peer := peer.get_peer(1)
 		if remote_peer == null or remote_peer.get_ready_state() == WebSocketPeer.STATE_CLOSED:
 			break
