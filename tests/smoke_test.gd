@@ -73,6 +73,11 @@ func _run_tests() -> void:
 	player.call("_process", 0.016)
 	var visual_root: Node3D = player.get_node("VisualRoot")
 	_expect(absf(wrapf(visual_root.rotation.y - 0.8 + PI, 0.0, TAU) - PI) < 0.01, "El rig visual debe aplicar la orientación replicada.")
+	# A sudden stop must add a controlled knee bend and backward torso counterbalance.
+	locomotion.call("update_motion", 0.016, 0.0, &"Walk", 0.8)
+	locomotion.call("update_motion", 0.016, 0.0, &"Walk", 0.8)
+	_expect(torso.rotation.x > -0.08, "La frenada debe contrarrestar la inercia inclinando el torso hacia atrás.")
+
 	locomotion.call("notify_landing")
 	locomotion.call("update_motion", 0.1, 0.0, &"Land", 0.8)
 	var pelvis: Node3D = player.get_node("VisualRoot/Pelvis")
