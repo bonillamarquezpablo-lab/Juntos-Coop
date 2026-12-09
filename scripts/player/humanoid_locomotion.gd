@@ -86,7 +86,7 @@ func notify_landing(impact_speed: float = 0.0) -> void:
 
 func notify_takeoff() -> void:
 	_takeoff_amount = 0.72
-	_takeoff_spring_velocity = 1.8
+	_takeoff_spring_velocity = -2.2
 	_left_planted = false
 	_right_planted = false
 
@@ -204,11 +204,12 @@ func update_motion(
 	var turn_weight := _turn_blend
 	var turn_load := clampf(turn_weight * speed_ratio, -1.0, 1.0)
 	var jump_anticipation := _takeoff_amount
+	var contact_squat := maxf(_left_contact_amount, _right_contact_amount) * 0.025
 
 	# The pelvis carries the body's centre of mass. It shifts into a turn, drops
 	# before takeoff and absorbs ground contact. The chest counterbalances the
 	# pelvis so the body does not look like a single rigid capsule.
-	_pelvis.position.y = 1.10 + run_bob + idle_breath - pelvis_drop - 0.105 * _landing_amount + 0.055 * jump_anticipation
+	_pelvis.position.y = 1.10 + run_bob + idle_breath - pelvis_drop - 0.105 * _landing_amount - 0.052 * jump_anticipation - contact_squat
 	_pelvis.position.x = idle_weight_shift + side_sway * 0.18 + turn_load * 0.035
 	_pelvis.rotation = Vector3(
 		-acceleration_lean * 0.30 + 0.025 * jump_anticipation,
@@ -340,11 +341,10 @@ func _apply_leg_pose(
 	)
 	var ground_hip_angle := direction_angle + acos(hip_cosine)
 	var ground_knee_angle := -(PI - acos(knee_cosine))
-	ground_knee_angle -= 0.08 * stance_load
-	ground_knee_angle -= 0.13 * stance_load * braking_amount
-	ground_knee_angle -= 0.30 * landing_amount
-	ground_knee_angle -= 0.10 * takeoff_amount
-	ground_knee_angle -= 0.12 * contact_amount
+	# Keep the two-bone IK angles geometrically exact. Extra knee bending while
+	# a foot is planted moves the ankle away from its world-space anchor and
+	# recreates foot skating. Body compression above naturally bends the knee
+	# while the IK preserves the contact point.
 	var lateral_correction := clampf(atan2(target_x, maxf(-target_y, 0.16)), -0.20, 0.20)
 	var ground_ankle_angle := -ground_hip_angle - ground_knee_angle + foot_pitch
 
