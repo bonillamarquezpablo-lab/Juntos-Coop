@@ -44,6 +44,7 @@ func _ready() -> void:
 	_connect_network_signals()
 	world.checkpoint_activated.connect(_on_checkpoint_activated)
 	world.item_collected.connect(_on_world_item_collected)
+	world.hazard_contact.connect(_on_hazard_contact)
 
 	if _dedicated_server:
 		var result := NetworkSession.start_online_server(
@@ -376,6 +377,7 @@ func _start_game_ui(status: String) -> void:
 	add_child(hud)
 	hud.return_to_menu_requested.connect(_return_to_menu)
 	hud.pause_toggled.connect(_on_pause_toggled)
+	hud.use_healing_item_requested.connect(_use_healing_item)
 	var objective_summary := ObjectiveTracker.get_active_summary()
 	hud.set_network_status(status + ("\n" + objective_summary if not objective_summary.is_empty() else ""))
 	call_deferred("_find_local_player")
@@ -392,6 +394,8 @@ func _find_local_player() -> void:
 		return
 	var local_id := _get_local_peer_id()
 	local_player = players.get(local_id)
+	if is_instance_valid(local_player) and is_instance_valid(hud):
+		hud.bind_player(local_player)
 	if is_instance_valid(local_player) and is_instance_valid(main_camera):
 		main_camera.global_position = local_player.global_position + Vector3(0.0, 5.8, 8.4)
 		_camera_resolved_position = main_camera.global_position
@@ -444,6 +448,25 @@ func apply_checkpoint(checkpoint_id: int, respawn_position: Vector3) -> void:
 			(player_value as PlayerAvatar).set_checkpoint(respawn_position)
 	if is_instance_valid(hud):
 		hud.set_objective("Punto de control %d guardado. Ya puedes volver aquí si caes." % checkpoint_id)
+
+func _on_hazard_contact(body: Node3D, damage: int) -> void:
+	if not body is PlayerAvatar:
+		return
+	var player := body as PlayerAvatar
+	if NetworkSession.is_active() and not player.is_multiplayer_authority():
+		return
+	player.take_damage(damage)
+	if player == local_player and is_instance_valid(hud):
+		hud.update_health(player.health, PlayerAvatar.MAX_HEALTH)
+
+func _use_healing_item() -> void:
+	if not is_instance_valid(local_player) or local_player.health >= PlayerAvatar.MAX_HEALTH:
+		return
+	if InventoryService.remove_item(&"healing_herb", 1) <= 0:
+		return
+	local_player.heal(40)
+	if is_instance_valid(hud):
+		hud.update_inventory(InventoryService.get_inventory())
 
 func _on_world_item_collected(body: Node3D, item_id: StringName, pickup_id: int) -> void:
 	if not is_instance_valid(body) or _collected_pickups.has(pickup_id):
