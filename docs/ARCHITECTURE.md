@@ -11,7 +11,7 @@
 - `NetworkSession`: transportes LAN y online, timeouts, autenticación de sala y ciclo de conexión.
 - `PlayerAvatar`: movimiento, autoridad del jugador propietario, salto y checkpoint individual.
 - `HumanoidLocomotion`: locomoción procedural temporal, enlazada al rig de prueba.
-- `WorldBuilder`: mundo continuo de 520 × 520 metros, campamento central, rutas y biomas; conserva pulsadores, puerta, barra móvil, checkpoints, recuerdos y trigger de meta en la misma escena.
+- `WorldBuilder`: mundo continuo de 1.200 × 1.200 metros, campamento central y cuatro biomas; vegetación, rocas, espuma costera y formaciones de cueva se agrupan con MultiMesh. Conserva pulsadores, puerta, barra móvil, checkpoints, recuerdos y trigger de meta en la misma escena.
 - `MainMenu` / `GameHUD`: flujo de partida, continuar, controles, pausa, ajustes, telemetría y panel de resultados con tiempo/rango.
 
 ## Perfil y progresión local
@@ -62,9 +62,9 @@ El servidor/host tiene autoridad sobre la puerta, recuerdos, checkpoints y victo
 
 ## Mundo continuo
 
-El mapa utiliza un único suelo estático compartido para cubrir 520 × 520 metros. Los caminos y superficies de bioma son capas visuales sobre ese suelo, evitando fragmentar la navegación en múltiples escenas o añadir una colisión por cada tramo. La vegetación del bosque y el perfil de las cumbres se agrupan mediante MultiMesh. Las regiones se distribuyen alrededor del campamento y se conectan por cuatro rutas.
+El mapa utiliza un único suelo estático compartido de 1.200 × 1.200 metros. Los caminos y superficies de bioma son capas visuales sobre ese suelo, evitando fragmentar la navegación en múltiples escenas o añadir una colisión por cada tramo. El bosque agrupa troncos, copas compuestas, sotobosque y madera caída mediante MultiMesh; las estribaciones de montaña, la espuma de costa y las formaciones de la cueva también se instancian. Las regiones se distribuyen alrededor del campamento y se conectan por cuatro rutas.
 
-La ampliación espacial es una primera base de mundo: los modelos, la fauna, las misiones por región, los desniveles transitables y las pruebas de exploración prolongada siguen pendientes. Los elementos decorativos que no requieren interacción no generan cuerpos físicos individuales.
+La ampliación espacial incorpora hitos reconocibles, desniveles de ascenso y detalles específicos por bioma, pero el arte sigue siendo procedural/low-poly. Siguen pendientes los modelos GLB finales, fauna, misiones por región, edificios de producción, desniveles naturales extensos y pruebas de exploración prolongada. Los elementos decorativos que no requieren interacción no generan cuerpos físicos individuales.
 
 ## Rendimiento
 
