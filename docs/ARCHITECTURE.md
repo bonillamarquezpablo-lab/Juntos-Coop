@@ -77,3 +77,8 @@ El servidor/host tiene autoridad sobre la puerta, recuerdos, checkpoints y victo
 - La CI headless no valida temperatura, consumo, latencia real ni calidad visual en el teléfono.
 
 Las pruebas automatizadas demuestran comportamiento de código en el entorno CI, no que todos los sistemas estén terminados para publicación.
+
+
+## Marco de producción
+
+La arquitectura objetivo, los contratos de los sistemas pendientes y los criterios visuales/de rendimiento están documentados en docs/PRODUCTION_FOUNDATION.md.
