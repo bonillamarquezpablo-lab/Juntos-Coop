@@ -335,6 +335,7 @@ func _add_action_button(parent: Container, title_text: String, callback: Callabl
 	button.add_theme_stylebox_override("hover", _button_style(style_name, true))
 	button.add_theme_stylebox_override("pressed", _button_style(style_name, true))
 	button.add_theme_stylebox_override("focus", _button_style(style_name, true))
+	button.pressed.connect(AudioManager.play_ui)
 	button.pressed.connect(callback)
 	parent.add_child(button)
 	return button
