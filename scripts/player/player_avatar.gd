@@ -70,6 +70,13 @@ func set_move_input(value: Vector2, camera_yaw: float = 0.0) -> void:
 func set_sprint_input(enabled: bool) -> void:
 	_sprint_input = enabled
 
+func camera_relative_direction(input_value: Vector2, camera_yaw: float) -> Vector3:
+	var stick := input_value.limit_length(1.0)
+	var camera_basis := Basis(Vector3.UP, camera_yaw)
+	var camera_right := camera_basis.x
+	var camera_forward := -camera_basis.z
+	return (camera_right * stick.x - camera_forward * stick.y).normalized() if stick.length_squared() > 0.0001 else Vector3.ZERO
+
 func set_checkpoint(position: Vector3) -> void:
 	checkpoint_position = position
 
@@ -96,10 +103,7 @@ func _physics_process(delta: float) -> void:
 		# The stick is camera-relative. The camera heading is kept independent
 		# from the avatar's facing direction, avoiding the turning feedback loop
 		# that made a sustained right/left input curve around the character.
-		var camera_basis := Basis(Vector3.UP, _move_camera_yaw)
-		var camera_right := camera_basis.x
-		var camera_forward := -camera_basis.z
-		move_direction = (camera_right * input_direction.x - camera_forward * input_direction.y).normalized()
+		move_direction = camera_relative_direction(input_direction, _move_camera_yaw)
 
 	# The stick controls walking speed; the sprint action raises the top speed.
 	# Full-stick movement remains a run for compatibility with the earlier build.
