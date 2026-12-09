@@ -156,7 +156,11 @@ func _run_tests() -> void:
 	_expect(world.get_node_or_null("ForestBankLeft") != null and world.get_node_or_null("ForestBankRight") != null, "El camino debe integrarse visualmente con suelo de bosque a ambos lados.")
 	var natural_environment := world.get_node_or_null("WorldEnvironment") as WorldEnvironment
 	_expect(is_instance_valid(natural_environment) and natural_environment.environment.fog_enabled, "El entorno debe añadir profundidad atmosférica ligera.")
-	_expect(natural_environment.environment.ambient_light_sky_contribution < 1.0, "La luz ambiental debe mezclar cielo y relleno de color sin aplanar las sombras.")
+	_expect(natural_environment.environment.ambient_light_sky_contribution < 0.75, "La luz ambiental debe conservar contraste y no aplanar las sombras.")
+	_expect(natural_environment.environment.tonemap_mode == Environment.TONE_MAPPER_FILMIC, "La escena debe usar tonemapping filmic para comprimir altas luces.")
+	var sun := world.get_node_or_null("Sun") as DirectionalLight3D
+	_expect(is_instance_valid(sun) and sun.shadow_enabled, "La luz solar direccional debe proyectar sombras.")
+	_expect(sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS and sun.directional_shadow_max_distance >= 40.0, "Las sombras deben conservar dos cascadas móviles con alcance útil.")
 
 	# The expanded world must remain one continuous, walkable space.
 	var world_ground := world.get_node_or_null("WorldGround") as StaticBody3D
@@ -289,6 +293,20 @@ func _run_tests() -> void:
 	_expect(hud.find_child("MovementSensitivity", true, false) is HSlider, "La pausa debe exponer el ajuste real de sensibilidad del joystick.")
 	_expect(hud.find_child("CameraResponse", true, false) is HSlider, "La pausa debe exponer el ajuste real de respuesta de cámara.")
 	_expect(player.get_node_or_null("HumanoidLocomotion") != null, "El avatar debe cargar el controlador de locomoción procedural.")
+	_expect(player.floor_constant_speed and player.floor_stop_on_slope, "La locomoción debe conservar velocidad y apoyo estable en pendientes.")
+	_expect(absf(player.floor_max_angle - deg_to_rad(42.0)) < 0.01, "El límite de pendiente debe evitar que paredes pronunciadas cuenten como suelo.")
+	# A replicated remote player must still animate locally from synchronized movement.
+	var remote_previous_position := player.global_position
+	player.animation_state = &"Run"
+	player.locomotion_speed = 5.4
+	player.global_position += Vector3(0.0, 0.0, -0.12)
+	player.call("_update_remote_visuals", 1.0 / 30.0)
+	var remote_locomotion: Node = player.get_node("HumanoidLocomotion")
+	_expect(float(remote_locomotion.get("_gait_blend")) > 0.0, "Un avatar remoto debe reproducir locomoción al recibir movimiento sincronizado.")
+	_expect(float(remote_locomotion.get("_phase")) > 0.0, "La zancada remota debe avanzar con la distancia replicada.")
+	player.global_position = remote_previous_position
+	player.animation_state = &"Idle"
+	player.locomotion_speed = 0.0
 
 	# Let the spawned body settle onto the ground before the movement/jump integration tests.
 	for _settle_frame in range(12):
@@ -367,9 +385,24 @@ func _run_tests() -> void:
 	hud.call("_input", move_release)
 	_expect(hud.move_vector.is_zero_approx(), "Soltar el joystick real debe cortar la entrada de movimiento.")
 	# Let the jump finish, then verify analog walking, full-stick running and natural braking.
+	var tap_jump_apex := player.global_position.y
 	for _air_frame in range(65):
 		await get_tree().physics_frame
+		tap_jump_apex = maxf(tap_jump_apex, player.global_position.y)
 	_expect(player.is_on_floor(), "El jugador debe completar el salto y volver al suelo.")
+	# Holding jump for a short, bounded window must produce a higher arc than tapping.
+	hud.jump_held = true
+	player.request_jump()
+	var held_jump_apex := player.global_position.y
+	for _hold_frame in range(10):
+		await get_tree().physics_frame
+		held_jump_apex = maxf(held_jump_apex, player.global_position.y)
+	hud.jump_held = false
+	for _held_fall_frame in range(65):
+		await get_tree().physics_frame
+		held_jump_apex = maxf(held_jump_apex, player.global_position.y)
+	_expect(player.is_on_floor(), "El salto con altura variable debe terminar y volver al suelo.")
+	_expect(held_jump_apex > tap_jump_apex + 0.20, "Mantener el botón debe producir un salto más alto que tocarlo brevemente.")
 	hud.move_vector = Vector2(0.0, -0.45)
 	for _walk_frame in range(36):
 		await get_tree().physics_frame
@@ -549,6 +582,7 @@ func _run_tests() -> void:
 	_expect(int(snapshot["sample_count"]) == 3, "El monitor debe conservar las muestras.")
 	_expect(absf(float(snapshot["frame_ms_avg"]) - 20.0) < 0.01, "La media de frame time debe calcularse correctamente.")
 	_expect(absf(float(snapshot["frame_ms_p95"]) - 30.0) < 0.01, "El P95 debe calcularse correctamente.")
+	_expect(absf(float(snapshot["frame_ms_p99"]) - 30.0) < 0.01, "El P99 debe calcularse correctamente para detectar picos tardíos.")
 	monitor.reset()
 	_expect(int(monitor.get_snapshot()["sample_count"]) == 0, "Reiniciar la telemetría debe descartar las muestras anteriores.")
 	monitor.free()
