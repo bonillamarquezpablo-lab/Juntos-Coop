@@ -52,6 +52,9 @@ func _run_tests() -> void:
 	_expect(bool(main.get("_game_started")), "El modo práctica debe iniciar la partida.")
 	_expect(is_instance_valid(main.get("local_player")), "El modo práctica debe crear el jugador local.")
 	_expect(is_instance_valid(main.get("hud")), "El modo práctica debe crear el HUD.")
+	_expect(is_instance_valid(main.get("main_camera")), "La cámara de juego debe estar disponible.")
+	if is_instance_valid(main.get("main_camera")):
+		_expect(float(main.get("main_camera").fov) <= 64.0, "La cámara debe mantener al personaje suficientemente grande en pantalla.")
 
 	var player: PlayerAvatar = main.get("local_player") as PlayerAvatar
 	var hud: GameHUD = main.get("hud") as GameHUD
