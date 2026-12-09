@@ -13,10 +13,10 @@ El transporte online y el servidor de una sala están implementados y se prueban
 | Perfil local | Base ConfigFile existente | Migraciones, validación, backup y guardado seguro |
 | Progreso de nivel | Parcial; checkpoints y continuación conectados en esta rama | Estado por nivel, desbloqueos, recompensas y recuperación tras cierre |
 | Checkpoints | Zonas físicas; integración y réplica en esta rama | Autoridad de sesión, persistencia y respawn determinista |
-| Objetivos | Una puerta, dos pulsadores y tres recuerdos | Objetivos declarativos, dependencias, estados y feedback |
+| Objetivos | Tracker inicial para puerta, recuerdos y meta, conectado a eventos y snapshots | Objetivos declarativos por nivel, ramas, recompensas y objetivos secundarios |
 | Cooperativo | LAN y WebSocket de una sala | Lobby, invitaciones, reconexión y servidor público |
 | Personajes | Rig geométrico provisional | GLB humanoide, Skeleton3D, retarget, IK y cosméticos |
-| Inventario | No implementado | Items, capacidad, stacks, equipamiento y recompensas |
+| Inventario | Servicio inicial con catálogo y stacks; fragmentos de memoria conectados al progreso guardado. Hierbas y llaves aún no se usan | Capacidad, equipamiento, consumibles funcionales, recompensas y UI de inventario |
 | Audio | No hay sistema de audio de juego | Buses, música, SFX, mezcla, eventos y opciones |
 | UI/UX | Menú y HUD técnicos | Navegación, tutorial, opciones, resultados y accesibilidad |
 | Niveles | Un recorrido de prueba | Catálogo, escenas modulares, desbloqueo y streaming |
