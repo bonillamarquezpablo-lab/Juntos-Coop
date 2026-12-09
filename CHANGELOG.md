@@ -1,5 +1,15 @@
 # Cambios
 
+## 0.5.0 — Un mundo continuo para explorar
+- Amplía el escenario de una pista lineal a un territorio continuo de 520 × 520 metros, con un único suelo de colisión compartido.
+- Sitúa un campamento central con refugios y hoguera iluminada como punto de orientación y reunión.
+- Conecta mediante cuatro rutas el bosque, las montañas, la costa y la entrada a las profundidades; no hay cambio de escena entre regiones.
+- Añade un bosque regional de 128 árboles agrupados con MultiMesh, cumbres montañosas instanciadas, superficie oceánica animada, rocas de costa y una sala de cueva con techo y paredes con colisión.
+- Amplía el plano de visión y la niebla de profundidad para que la cámara pueda mostrar el nuevo territorio.
+- Conserva el recorrido cooperativo anterior, sus pulsadores, puerta, obstáculos, coleccionables, checkpoints y meta dentro del mismo mundo.
+- Añade pruebas de regresión para la escala del mapa, el suelo continuo, las cuatro rutas y los elementos principales de cada región.
+- Incrementa Android/iOS a 0.5.0 (build 16).
+
 ## 0.4.6 — Física corporal y animación natural
 - El ciclo de zancada se sincroniza con la distancia horizontal que realmente recorre el cuerpo después de resolver `move_and_slide()`; no hace correr los pies cuando la cápsula no se mueve.
 - Aceleración longitudinal y lateral calculadas en el marco local del personaje para inclinar torso y pelvis en aceleraciones, frenadas y giros.
