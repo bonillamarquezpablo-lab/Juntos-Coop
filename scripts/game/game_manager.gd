@@ -151,10 +151,36 @@ func _on_peer_connected(peer_id: int) -> void:
 	if not multiplayer.is_server() or players.size() >= MAX_PLAYERS:
 		return
 	player_spawner.spawn(peer_id)
+	_send_game_snapshot(peer_id)
 	if is_instance_valid(hud):
 		hud.set_network_status("Compañero conectado · Activad los dos pulsadores.")
 	elif _dedicated_server:
 		print("JUNTOS_SERVER: personaje creado para el jugador %d (%d/%d)." % [peer_id, players.size(), MAX_PLAYERS])
+
+func _send_game_snapshot(peer_id: int) -> void:
+	await get_tree().create_timer(0.1).timeout
+	if not multiplayer.is_server() or not multiplayer.get_peers().has(peer_id):
+		return
+	var collected := PackedInt32Array()
+	for heart_id: Variant in _collected_hearts.keys():
+		collected.append(int(heart_id))
+	rpc_id(peer_id, "apply_game_snapshot", _gate_open, collected, _victory_reached)
+
+@rpc("authority", "call_remote", "reliable")
+func apply_game_snapshot(gate_is_open: bool, collected_hearts: PackedInt32Array, victory_reached: bool) -> void:
+	_gate_open = gate_is_open
+	world.set_gate_open(gate_is_open)
+	_collected_hearts.clear()
+	for heart_id: int in collected_hearts:
+		_collected_hearts[heart_id] = true
+		world.set_heart_collected(heart_id)
+	if is_instance_valid(hud):
+		if victory_reached:
+			hud.show_victory()
+		elif gate_is_open:
+			hud.set_objective("¡Puerta abierta! Avanzad juntos.")
+		elif not collected_hearts.is_empty():
+			hud.set_objective("Recuerdos encontrados: %d/3" % collected_hearts.size())
 
 func _on_peer_disconnected(peer_id: int) -> void:
 	var disconnected_player: Node = players.get(peer_id)
