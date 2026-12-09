@@ -243,7 +243,7 @@ func _capture_ground_contact(ankle: Node3D) -> Vector3:
 	query.collision_mask = 1
 	query.collide_with_areas = false
 	query.exclude = [body.get_rid()]
-	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	var hit: Dictionary = _visual_root.get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty():
 		return fallback
 	var support_point: Vector3 = hit.position
