@@ -9,7 +9,7 @@ Juntos es una aventura cooperativa 3D para dos personas. Android es la plataform
 - Cliente online por WebSocket seguro `wss://`, con código privado.
 - Servidor dedicado Godot para una sala privada de hasta dos jugadores.
 - Menú principal simplificado con una acción clara para jugar; práctica/continuar, LAN, online y ajustes aparecen en pantallas secundarias.
-- Mundo continuo de 520 × 520 metros con campamento central y rutas hacia bosque, montañas, costa y profundidades.
+- Mundo continuo de 1.200 × 1.200 metros (1,2 km por lado) con campamento central y rutas hacia bosque, montañas, costa y profundidades.
 - Recorrido cooperativo con dos pulsadores, puerta, obstáculo móvil, coleccionables, checkpoints y meta integrado en el mundo abierto.
 - Perfil local y progresión de nivel: nueva partida/continuar, checkpoints, reaparición, recuerdos persistentes, cronómetro, récord y rango final.
 - Inventario de sesión extensible con definiciones de objetos, acumulación, consumo y reconstrucción desde el progreso guardado.
@@ -24,11 +24,11 @@ Juntos es una aventura cooperativa 3D para dos personas. Android es la plataform
 
 ## Mundo abierto — 0.5.0
 
-El mundo se construye como una única escena continua de 520 × 520 metros. El campamento central conecta cuatro regiones mediante caminos visibles: el bosque al noroeste, las montañas al noreste, la costa al sureste y las profundidades al suroeste. El jugador puede recorrer el terreno sin cargar una escena nueva al cruzar de una región a otra.
+El mundo se construye como una única escena continua de 1.200 × 1.200 metros (1,2 km por lado). El campamento central conecta cuatro regiones alejadas entre sí mediante rutas visibles: el bosque al noroeste, las montañas al noreste, la costa al sureste y las profundidades al suroeste. El terreno se recorre sin cargar una escena nueva al cruzar de una región a otra.
 
-El suelo principal usa un único cuerpo estático de colisión; las rutas, biomas y elementos decorativos se agrupan o se mantienen sin colisión cuando no necesitan interacción física. El bosque regional y las cumbres utilizan MultiMesh. La costa incorpora una superficie de agua animada y las profundidades una entrada de cueva con paredes y techo físicos.
+La escala ampliada incluye 320 árboles regionales agrupados con MultiMesh y un roble antiguo como hito; una cordillera de 38 cumbres instanciadas con una rampa física de ascenso y mirador; una costa con océano animado, línea rocosa ampliada y faro; y una cueva más profunda con galería lateral transitable. El suelo principal conserva un único cuerpo estático de colisión y la vegetación y los elementos decorativos se agrupan para evitar cientos de nodos innecesarios.
 
-La ampliación mantiene el circuito cooperativo existente dentro del mismo territorio. Esta entrega es la primera distribución espacial del mundo: los biomas todavía necesitan contenido propio, misiones, fauna, vegetación interactiva, interiores completos y pruebas visuales en móviles reales.
+El circuito cooperativo original sigue integrado junto al campamento, con sus pulsadores, puerta, obstáculo, coleccionables, checkpoints y meta. Esta ampliación aumenta la escala y los puntos de orientación, pero no declara terminados los contenidos de campaña: siguen pendientes misiones propias por bioma, fauna, edificios definitivos, vegetación interactiva, interiores adicionales y pruebas de exploración prolongada en teléfonos físicos.
 
 ## iPhone / iOS
 
