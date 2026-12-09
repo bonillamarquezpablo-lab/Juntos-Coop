@@ -63,7 +63,7 @@ func _process(delta: float) -> void:
 	if _game_started and not _dedicated_server and not _victory_reached:
 		_run_elapsed_seconds += delta
 		_elapsed_save_timer += delta
-		if _elapsed_save_timer >= 5.0:
+		if _elapsed_save_timer >= 10.0:
 			_elapsed_save_timer = 0.0
 			GameProfile.save_elapsed_seconds(_run_elapsed_seconds, LEVEL_ID)
 	if not _game_started:
@@ -313,8 +313,13 @@ func _start_game_ui(status: String) -> void:
 	hud = GameHUD.new()
 	add_child(hud)
 	hud.return_to_menu_requested.connect(_return_to_menu)
+	hud.pause_toggled.connect(_on_pause_toggled)
 	hud.set_network_status(status)
 	call_deferred("_find_local_player")
+
+func _on_pause_toggled(is_paused: bool) -> void:
+	if is_paused and _game_started and not _victory_reached:
+		GameProfile.save_elapsed_seconds(_run_elapsed_seconds, LEVEL_ID)
 
 func _get_local_peer_id() -> int:
 	return multiplayer.get_unique_id() if NetworkSession.is_active() else 1
