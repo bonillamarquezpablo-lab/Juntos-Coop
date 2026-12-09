@@ -1,5 +1,16 @@
 # Cambios
 
+## 0.6.0 — Gran territorio de exploración
+- Amplía el mundo continuo de 520 × 520 a 1.200 × 1.200 metros, manteniendo el campamento central, los cuatro biomas y el circuito cooperativo en la misma escena.
+- Aleja y amplía bosque, montañas, costa y profundidades; las rutas desde el campamento son más largas y anchas para que los biomas se sientan como destinos y no como decorados pegados al recorrido.
+- Aumenta el bosque regional a 320 árboles instanciados en MultiMesh y añade el Roble Antiguo como referencia visual.
+- Amplía la cordillera a 38 cumbres, añade una rampa física ascendente y un mirador con baliza en la cima.
+- Extiende el océano y la línea rocosa; incorpora un faro como hito de orientación.
+- Alarga la cueva y abre una galería lateral con suelo, paredes y techo físicos.
+- Amplía el plano lejano de la cámara y ajusta la niebla de profundidad al nuevo alcance sin reducir la calidad del renderizador Mobile ni retirar sistemas existentes.
+- Amplía las pruebas de regresión para tamaño del mapa, separación de biomas, densidad de vegetación, ascenso de montaña, faro, galería y alcance de cámara.
+- Incrementa Android/iOS a 0.6.0 (build 17).
+
 ## 0.5.0 — Un mundo continuo para explorar
 - Amplía el escenario de una pista lineal a un territorio continuo de 520 × 520 metros, con un único suelo de colisión compartido.
 - Sitúa un campamento central con refugios y hoguera iluminada como punto de orientación y reunión.
