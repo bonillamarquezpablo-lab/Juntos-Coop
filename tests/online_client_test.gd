@@ -60,14 +60,22 @@ func _run_online_test() -> void:
 		get_tree().quit(1)
 		return
 
-	var local_start_z := local_player.global_position.z
-	var remote_start_z := remote_player.global_position.z
+	var local_start_z := local_player.position.z
+	var remote_start_z := remote_player.position.z
 	hud.move_vector = Vector2(0.0, -1.0)
 	await get_tree().create_timer(1.0).timeout
 	hud.move_vector = Vector2.ZERO
-	await get_tree().create_timer(0.25).timeout
-	var local_moved := absf(local_player.global_position.z - local_start_z)
-	var remote_moved := absf(remote_player.global_position.z - remote_start_z)
+	# Keep both test clients alive so each can finish its movement and receive
+	# the other client's final authoritative transform before either disconnects.
+	await get_tree().create_timer(5.0).timeout
+	if not is_instance_valid(local_player) or not is_instance_valid(remote_player):
+		push_error("JUNTOS_ONLINE_TEST: un avatar se desconectó durante la prueba de movimiento.")
+		NetworkSession.shutdown(false)
+		await get_tree().create_timer(1.1).timeout
+		get_tree().quit(1)
+		return
+	var local_moved := absf(local_player.position.z - local_start_z)
+	var remote_moved := absf(remote_player.position.z - remote_start_z)
 	if local_moved < 0.5 or remote_moved < 0.5:
 		push_error("JUNTOS_ONLINE_TEST: movimiento no replicado (local %.2f m, remoto %.2f m)." % [local_moved, remote_moved])
 		NetworkSession.shutdown(false)
