@@ -922,7 +922,7 @@ func _create_camp_tent(node_name: String, world_position: Vector3, tint: Color) 
 	add_child(root)
 
 	var canvas := _material(tint, 0.92)
-	var tent_mesh := ConeMesh.new()
+	var tent_mesh := CylinderMesh.new()
 	tent_mesh.top_radius = 0.08
 	tent_mesh.bottom_radius = 3.6
 	tent_mesh.height = 4.5
@@ -1017,7 +1017,7 @@ func _build_mountain_range(stone_material: Material) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261213
 
-	var peak_mesh := ConeMesh.new()
+	var peak_mesh := CylinderMesh.new()
 	peak_mesh.top_radius = 0.0
 	peak_mesh.bottom_radius = 1.0
 	peak_mesh.height = 1.0
