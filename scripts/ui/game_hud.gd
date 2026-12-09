@@ -4,6 +4,7 @@ class_name GameHUD
 signal jump_requested
 signal pause_toggled(is_paused: bool)
 signal return_to_menu_requested
+signal use_healing_item_requested
 
 const JOYSTICK_SCRIPT = preload("res://scripts/ui/virtual_joystick.gd")
 
@@ -17,6 +18,9 @@ var _status_label: Label
 var _run_label: Label
 var _metrics_label: Label
 var _inventory_label: Label
+var _health_bar: ProgressBar
+var _health_label: Label
+var _healing_button: Button
 var _objective_label: Label
 var _pause_panel: PanelContainer
 var _root: Control
@@ -71,15 +75,41 @@ func _ready() -> void:
 	inventory_panel.offset_left = -228.0
 	inventory_panel.offset_right = -24.0
 	inventory_panel.offset_top = 94.0
-	inventory_panel.offset_bottom = 132.0
+	inventory_panel.offset_bottom = 214.0
 	inventory_panel.add_theme_stylebox_override("panel", _hud_panel_style())
 	_root.add_child(inventory_panel)
+	var inventory_column := VBoxContainer.new()
+	inventory_column.add_theme_constant_override("separation", 4)
+	inventory_panel.add_child(inventory_column)
+	_health_label = Label.new()
+	_health_label.text = "VIDA 100%"
+	_health_label.add_theme_font_size_override("font_size", 10)
+	_health_label.add_theme_color_override("font_color", Color("#f3bd68"))
+	inventory_column.add_child(_health_label)
+	_health_bar = ProgressBar.new()
+	_health_bar.name = "HealthBar"
+	_health_bar.min_value = 0.0
+	_health_bar.max_value = 100.0
+	_health_bar.value = 100.0
+	_health_bar.custom_minimum_size.y = 8.0
+	_health_bar.show_percentage = false
+	inventory_column.add_child(_health_bar)
 	_inventory_label = Label.new()
 	_inventory_label.name = "InventoryStatus"
 	_inventory_label.add_theme_font_size_override("font_size", 12)
 	_inventory_label.add_theme_color_override("font_color", Color("#a8e7d4"))
-	inventory_panel.add_child(_inventory_label)
+	inventory_column.add_child(_inventory_label)
+	_healing_button = Button.new()
+	_healing_button.name = "UseHerbButton"
+	_healing_button.text = "USAR HIERBA  ·  +40 VIDA"
+	_healing_button.custom_minimum_size.y = 30.0
+	_healing_button.add_theme_font_size_override("font_size", 10)
+	_healing_button.add_theme_stylebox_override("normal", _hud_button_style())
+	_healing_button.add_theme_stylebox_override("hover", _hud_button_style(true))
+	_healing_button.pressed.connect(func() -> void: use_healing_item_requested.emit())
+	inventory_column.add_child(_healing_button)
 	update_inventory(InventoryService.get_inventory())
+	update_health(100, 100)
 
 	var pause_button := Button.new()
 	pause_button.name = "PauseButton"
@@ -233,6 +263,23 @@ func set_network_status(message: String) -> void:
 func set_objective(message: String) -> void:
 	set_network_status(message)
 
+func bind_player(player: PlayerAvatar) -> void:
+	if not is_instance_valid(player):
+		return
+	if not player.health_changed.is_connected(update_health):
+		player.health_changed.connect(update_health)
+	update_health(player.health, PlayerAvatar.MAX_HEALTH)
+
+func update_health(current_health: int, maximum_health: int) -> void:
+	if is_instance_valid(_health_bar):
+		_health_bar.max_value = maxi(maximum_health, 1)
+		_health_bar.value = clampi(current_health, 0, maximum_health)
+	if is_instance_valid(_health_label):
+		_health_label.text = "VIDA %d%%" % int(round(100.0 * float(current_health) / float(maximum_health)))
+	if is_instance_valid(_healing_button):
+		var available := InventoryService.get_count(&"healing_herb") > 0
+		_healing_button.visible = available and current_health < maximum_health
+
 func update_inventory(snapshot: Dictionary) -> void:
 	if not is_instance_valid(_inventory_label):
 		return
@@ -240,6 +287,8 @@ func update_inventory(snapshot: Dictionary) -> void:
 	var herbs := int(snapshot.get("healing_herb", 0))
 	var keys := int(snapshot.get("ancient_key", 0))
 	_inventory_label.text = "✦ %d   🌿 %d   🗝 %d" % [memories, herbs, keys]
+	if is_instance_valid(_healing_button):
+		_healing_button.visible = herbs > 0 and (not is_instance_valid(_health_bar) or _health_bar.value < _health_bar.max_value)
 
 func update_run_status(elapsed_seconds: float, checkpoint_id: int, collectibles_found: int, best_time_seconds: float) -> void:
 	if not is_instance_valid(_run_label):
