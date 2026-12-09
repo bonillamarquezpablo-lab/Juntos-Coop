@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: juntos-android-build-${{ github.head_ref || github.ref }}
+  group: juntos-android-build-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 permissions:
