@@ -166,6 +166,9 @@ func _run_tests() -> void:
 	if is_instance_valid(quality_sun) and is_instance_valid(moon_light):
 		world.call("set_day_cycle_phase", 0.5)
 		_expect(quality_sun.light_energy > 1.0 and moon_light.light_energy < 0.01, "Al mediodía debe dominar el sol y apagarse el relleno lunar.")
+		var sun_direction := -quality_sun.global_basis.z
+		var moon_direction := -moon_light.global_basis.z
+		_expect(sun_direction.dot(moon_direction) < -0.98, "La luz lunar debe iluminar desde el lado opuesto al sol.")
 		world.call("set_day_cycle_phase", 0.0)
 		_expect(quality_sun.light_energy < 0.01 and moon_light.light_energy > 0.1, "A medianoche debe apagarse el sol y entrar la luz lunar.")
 		world.call("set_day_cycle_phase", 0.36)
