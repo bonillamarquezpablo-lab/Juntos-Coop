@@ -31,8 +31,11 @@ func _run_online_test() -> void:
 		get_tree().quit(1)
 		return
 
-	await get_tree().create_timer(5.0).timeout
+	var replication_timeout := get_tree().create_timer(10.0)
 	var players: Dictionary = _main.get("players")
+	while players.size() < 2 and replication_timeout.time_left > 0.0:
+		await get_tree().process_frame
+		players = _main.get("players")
 	if players.size() != 2:
 		push_error("JUNTOS_ONLINE_TEST: se esperaban dos avatares replicados y llegaron %d." % players.size())
 		NetworkSession.shutdown(false)
