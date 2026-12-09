@@ -8,9 +8,9 @@ Esta es una revisión del código de la rama, no una certificación de publicaci
 
 - **Perfil local:** ConfigFile en `user://juntos_profile.cfg`, ajustes y estado por nivel.
 - **Nueva partida/continuar:** el menú distingue partida pendiente de nivel completado.
-- **Guardado de progreso:** checkpoints, recuerdos, tiempo acumulado, intentos, completaciones y mejor tiempo.
+- **Guardado de progreso:** checkpoints, recuerdos, tiempo acumulado, intentos, completaciones y mejor tiempo. El servidor dedicado conserva la autoridad del tiempo de sesión y no escribe perfiles de jugador en su propio almacenamiento.
 - **Checkpoint/reaparición:** dos zonas físicas; los jugadores guardan el punto de reaparición y lo recuperan al caer.
-- **Resultado de nivel:** cronómetro, mejor marca, cantidad de recuerdos y rango.
+- **Resultado de nivel:** cronómetro autoritativo de sesión, mejor marca local, cantidad de recuerdos y rango mostrado en el HUD.
 - **Ajustes:** sensibilidad del joystick y respuesta de la cámara, persistentes.
 - **Control de jugador:** joystick, salto, aceleración, frenada, caída, orientación y locomoción procedural provisional.
 - **Mundo:** colisiones, escalones, obstáculo móvil, dos pulsadores, puerta, tres recuerdos y trigger de meta.
