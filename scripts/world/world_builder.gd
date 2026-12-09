@@ -553,6 +553,7 @@ func _add_box(position_value: Vector3, size: Vector3, material: Material, solid:
 	if solid:
 		root = StaticBody3D.new()
 		var collision := CollisionShape3D.new()
+		collision.name = "CollisionShape3D"
 		var box_shape := BoxShape3D.new()
 		box_shape.size = size
 		collision.shape = box_shape
