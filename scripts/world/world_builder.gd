@@ -9,6 +9,11 @@ var gate_visual: MeshInstance3D
 var gate_collision: CollisionShape3D
 var moving_bar: AnimatableBody3D
 var heart_nodes: Array[MeshInstance3D] = []
+var pad_visuals: Array[MeshInstance3D] = []
+var pad_materials: Array[StandardMaterial3D] = []
+var finish_area: Area3D
+var _pad_active: Array[bool] = [false, false]
+var _players_at_finish: Dictionary = {}
 var gate_open: bool = false
 var _obstacle_phase: float = 0.0
 var _materials: Dictionary = {}
@@ -57,8 +62,17 @@ func _build_level() -> void:
 	_add_label("META", Vector3(0.0, 2.6, -53.0), 0.9, Color("#fff0c8"))
 
 	for index: int in range(PAD_POSITIONS.size()):
-		var pad_color := gold_material if index == 0 else _material(Color("#62c8ca"), 0.42, 0.04)
-		_add_box(PAD_POSITIONS[index] + Vector3(0.0, 0.13, 0.0), Vector3(2.35, 0.24, 2.35), pad_color, false, "CoopPad%d" % index)
+		var base_color := Color("#edbd55") if index == 0 else Color("#62c8ca")
+		var pad_root := _add_box(PAD_POSITIONS[index] + Vector3(0.0, 0.13, 0.0), Vector3(2.35, 0.24, 2.35), pad_color if index == 0 else _material(Color("#62c8ca"), 0.42, 0.04), false, "CoopPad%d" % index)
+		var pad_visual := pad_root.get_child(0) as MeshInstance3D
+		var pad_material := StandardMaterial3D.new()
+		pad_material.albedo_color = base_color
+		pad_material.roughness = 0.42
+		pad_material.emission_enabled = true
+		pad_material.emission = base_color * 0.10
+		pad_visual.material_override = pad_material
+		pad_visuals.append(pad_visual)
+		pad_materials.append(pad_material)
 		_add_box(PAD_POSITIONS[index] + Vector3(0.0, 0.03, 0.0), Vector3(2.65, 0.08, 2.65), trim_material, false, "PadTrim%d" % index)
 
 	gate_body = StaticBody3D.new()
@@ -86,6 +100,7 @@ func _build_level() -> void:
 
 	moving_bar = AnimatableBody3D.new()
 	moving_bar.name = "SwingObstacle"
+	moving_bar.sync_to_physics = true
 	moving_bar.position = Vector3(0.0, 1.1, -28.0)
 	add_child(moving_bar)
 	var bar_mesh := BoxMesh.new()
@@ -113,6 +128,7 @@ func _build_level() -> void:
 		heart_nodes.append(heart)
 
 	_add_box(Vector3(0.0, 0.18, -54.0), Vector3(14.0, 0.36, 1.2), gold_material, false, "FinishLine")
+	_build_finish_area()
 	_build_environment()
 
 func _build_lantern_caps(material: Material) -> void:
@@ -170,10 +186,57 @@ func _build_environment() -> void:
 	add_child(world_environment)
 	_build_forest_edges()
 
+func _build_finish_area() -> void:
+	finish_area = Area3D.new()
+	finish_area.name = "FinishTrigger"
+	finish_area.position = Vector3(0.0, 1.25, -54.0)
+	finish_area.collision_layer = 0
+	finish_area.collision_mask = 1
+	finish_area.monitoring = true
+	var trigger_shape := CollisionShape3D.new()
+	var trigger_box := BoxShape3D.new()
+	trigger_box.size = Vector3(14.0, 2.5, 2.4)
+	trigger_shape.shape = trigger_box
+	finish_area.add_child(trigger_shape)
+	finish_area.body_entered.connect(_on_finish_body_entered)
+	finish_area.body_exited.connect(_on_finish_body_exited)
+	add_child(finish_area)
+
+func _on_finish_body_entered(body: Node3D) -> void:
+	if is_instance_valid(body) and body.is_in_group("players"):
+		_players_at_finish[body.get_instance_id()] = true
+
+func _on_finish_body_exited(body: Node3D) -> void:
+	if is_instance_valid(body):
+		_players_at_finish.erase(body.get_instance_id())
+
+func is_player_at_finish(player: Node3D) -> bool:
+	return is_instance_valid(player) and _players_at_finish.has(player.get_instance_id())
+
+func set_pad_active(pad_index: int, active: bool) -> void:
+	if pad_index < 0 or pad_index >= pad_visuals.size():
+		return
+	if _pad_active[pad_index] == active:
+		return
+	_pad_active[pad_index] = active
+	var base_color := Color("#edbd55") if pad_index == 0 else Color("#62c8ca")
+	var active_color := Color("#fff0a8") if pad_index == 0 else Color("#a5fff0")
+	var target_color := active_color if active else base_color
+	pad_materials[pad_index].albedo_color = target_color
+	pad_materials[pad_index].emission = target_color * (0.65 if active else 0.10)
+	var pad_visual := pad_visuals[pad_index]
+	var tween := create_tween()
+	tween.set_trans(Tween.TRANS_CUBIC)
+	tween.set_ease(Tween.EASE_OUT)
+	tween.tween_property(pad_visual, "position:y", 0.045 if active else 0.0, 0.14)
+
 func set_gate_open(open: bool) -> void:
 	if gate_open == open:
 		return
 	gate_open = open
+	if not open:
+		set_pad_active(0, false)
+		set_pad_active(1, false)
 	if not is_instance_valid(gate_body):
 		return
 	gate_collision.set_deferred("disabled", open)
