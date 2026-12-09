@@ -58,7 +58,15 @@ jobs:
           EOF_SETTINGS
 
       - name: Import project and parse scripts
-        run: godot --headless --editor --path . --quit
+        shell: bash
+        run: |
+          set -euo pipefail
+          output="$(godot --headless --editor --path . --quit 2>&1)" || { echo "$output"; exit 1; }
+          echo "$output"
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|Failed to load script|Failed to create an autoload' <<< "$output"; then
+            echo "Godot reported a script or autoload parse error."
+            exit 1
+          fi
 
       - name: Smoke test main scene
         run: timeout 20s godot --headless --path . --quit-after 5
