@@ -4,19 +4,44 @@
 
 `scenes/main.tscn` contiene el GameManager, el WorldBuilder y el MultiplayerSpawner. El prototipo monolítico original se conserva como referencia y no es la escena de arranque.
 
-- `GameManager`: ciclo de partida, spawner, objetivos, HUD y modo servidor dedicado.
+- `GameManager`: ciclo de partida, spawner, objetivos, checkpoints, tiempo, HUD, cámara y resultados.
+- `GameProfile`: autoload para ajustes y progreso local persistente.
 - `NetworkSession`: transportes LAN y online, timeouts, autenticación de sala y ciclo de conexión.
-- `PlayerAvatar`: movimiento, autoridad del jugador propietario y sincronización de estado/velocidad horizontal.\n- `HumanoidLocomotion`: locomoción procedural desacoplada de la malla, enlazada al rig de prueba y preparada para adaptarse a un esqueleto GLB. Incluye cadencia variable, elevación y giro de pies, contrapeso de brazos/torso y poses aéreas/aterrizaje.
-- `WorldBuilder`: mundo de prueba, obstáculos, pulsadores, puerta y coleccionables.
-- `MainMenu` / `GameHUD`: interfaz, controles táctiles, pausa y telemetría.
+- `PlayerAvatar`: movimiento, autoridad del jugador propietario, salto y checkpoint individual.
+- `HumanoidLocomotion`: locomoción procedural temporal, enlazada al rig de prueba.
+- `WorldBuilder`: nivel de prueba, pulsadores, puerta, barra móvil, checkpoints, recuerdos y trigger de meta.
+- `MainMenu` / `GameHUD`: flujo de partida, continuar, controles, pausa, ajustes y telemetría.
+
+## Perfil y progresión local
+
+`GameProfile` persiste en `user://juntos_profile.cfg` usando `ConfigFile`. El perfil guarda:
+- Sensibilidad del joystick y respuesta de la cámara.
+- Estado de cada nivel: partida activa/completada, intentos, veces completado.
+- ID y posición del último checkpoint.
+- Coleccionables ya obtenidos.
+- Tiempo de la partida, tiempo récord y máximo de coleccionables.
+
+El menú ofrece continuar solo si existe una partida iniciada y no completada. Los eventos relevantes (checkpoint, recuerdo, pausa/salida y final) actualizan el perfil. El tiempo también se guarda periódicamente para tolerar cierres inesperados.
+
+## Ciclo de juego
+
+El recorrido de prueba implementa una vuelta completa:
+1. Nueva partida o continuación.
+2. Movimiento, salto, obstáculos y dos puntos físicos de control.
+3. Recolección de tres recuerdos.
+4. Cooperación mediante dos pulsadores y una puerta en sesiones de dos jugadores.
+5. Entrada en la zona física de meta.
+6. Registro de tiempo, mejor marca, cantidad de recuerdos y rango de finalización.
+
+En práctica individual la puerta cooperativa se deja abierta para permitir completar el recorrido sin compañero.
 
 ## LAN local
 
-El jugador anfitrión crea un servidor ENet UDP en el puerto 7777 y genera su avatar. El segundo dispositivo se conecta mediante la IP privada del anfitrión. La sesión LAN admite un anfitrión y un cliente.
+El jugador anfitrión crea un servidor ENet UDP en el puerto 7777. El segundo dispositivo se conecta mediante la IP privada del anfitrión. La sesión LAN admite un anfitrión y un cliente.
 
 ## Online
 
-Se utiliza `WebSocketMultiplayerPeer`, compatible con la MultiplayerAPI de alto nivel de Godot. Los clientes usan `wss://`; el servidor Godot dedicado puede quedar detrás de Caddy u otro proxy inverso que termine TLS.
+Se utiliza `WebSocketMultiplayerPeer`. Los clientes usan `wss://`; el servidor Godot dedicado puede quedar detrás de Caddy u otro proxy inverso que termine TLS.
 
 El servidor dedicado se inicia con:
 
@@ -31,22 +56,24 @@ Variables de entorno:
 
 El servidor valida el código antes de crear el avatar del cliente. El proceso admite como máximo dos clientes autenticados; no representa un tercer jugador. La instancia es una sala privada única. La asignación dinámica de salas y el matchmaking requieren un servicio de lobby posterior.
 
-El servidor tiene autoridad sobre la puerta, coleccionables y condición de victoria. La posición y animación de cada avatar se replican mediante MultiplayerSynchronizer desde la autoridad del propio jugador.
-
-El cliente exige TLS para URL online públicas y no desactiva la validación del certificado. El servidor no debe exponerse directamente con WebSocket sin TLS.
+El servidor/host tiene autoridad sobre la puerta, recuerdos, checkpoints y victoria. La posición y el estado de cada avatar se replican mediante MultiplayerSynchronizer desde la autoridad del propio jugador.
 
 ## Rendimiento
 
 - Renderizador Mobile.
 - Tope de ejecución cliente de 60 FPS.
-- Materiales StandardMaterial3D compartidos.
-- Vegetación estática instanciada con MultiMesh.
+- Materiales StandardMaterial3D compartidos y vegetación estática agrupada mediante MultiMesh.
 - HUD de métricas actualizado cada 500 ms, no cada fotograma.
 - Telemetría de media, P50, P95 y máximo de frame time, objetos, draw calls, primitivas y memoria.
+- La consulta de obstáculos de la cámara se limita a intervalos de 75 ms; el suavizado visual se mantiene por fotograma.
 - No se reduce la calidad gráfica automáticamente. Las optimizaciones se aplican tras identificar un coste real.
 - 60 FPS es un objetivo; la validación final requiere pruebas de 15 minutos en dispositivos físicos y durante una sesión online.
 
-## Límites de validación
+## Límites actuales
 
-Las pruebas headless y la CI demuestran que el código arranca y que los clientes pueden intercambiar datos dentro del entorno de pruebas. No prueban por sí solas redes de trabajo, NAT, restricciones de proxy, latencia real, temperatura ni estabilidad en teléfonos.
-\n## Animación de personajes\n\nEl avatar temporal usa un rig jerárquico articulado y `HumanoidLocomotion` para reposo, marcha, carrera, salto, caída y aterrizaje. La velocidad horizontal y el estado de animación se replican; cada cliente calcula las poses localmente, evitando transmitir las rotaciones individuales de cada articulación. La integración de los personajes definitivos requiere un adaptador de huesos y retargeting específico del esqueleto importado. Véase `docs/CHARACTER_ANIMATION.md`.\n\nLa orientación visual remota interpola el ángulo recibido; el controlador aplica una mezcla de giro para evitar que el torso y los hombros respondan con un salto cuando llega un paquete. La fase de apoyo del pie es una aproximación visual y aún no equivale a IK de contacto completo sobre pendientes.\n
+- El personaje sigue siendo un rig temporal geométrico. No hay Skeleton3D final ni clips de animación de producción.
+- El nivel es una única maqueta jugable; no existe todavía una campaña ni un selector de niveles.
+- No hay servidor público desplegado, matchmaking ni prueba entre redes externas.
+- La CI headless no valida temperatura, consumo, latencia real ni calidad visual en el teléfono.
+
+Las pruebas automatizadas demuestran comportamiento de código en el entorno CI, no que todos los sistemas estén terminados para publicación.
