@@ -20,6 +20,7 @@ const JUMP_BUFFER_SECONDS: float = 0.24
 const COYOTE_SECONDS: float = 0.12
 
 var _move_input: Vector2 = Vector2.ZERO
+var checkpoint_position: Vector3 = Vector3(0.0, 0.0, 2.0)
 var _jump_buffer_remaining: float = 0.0
 var _coyote_remaining: float = 0.0
 var _was_airborne: bool = false
@@ -55,6 +56,9 @@ func _process(delta: float) -> void:
 
 func set_move_input(value: Vector2) -> void:
 	_move_input = value.limit_length(1.0)
+
+func set_checkpoint(position: Vector3) -> void:
+	checkpoint_position = position
 
 func request_jump() -> void:
 	_jump_buffer_remaining = JUMP_BUFFER_SECONDS
@@ -153,8 +157,7 @@ func _physics_process(delta: float) -> void:
 	_was_airborne = not grounded
 
 	if global_position.y < -8.0:
-		var return_z := -20.0 if global_position.z < -17.0 else 2.0
-		respawn(Vector3(0.0, 0.0, return_z))
+		respawn(checkpoint_position)
 
 func respawn(at_position: Vector3) -> void:
 	var active_peer: MultiplayerPeer = get_multiplayer().multiplayer_peer
