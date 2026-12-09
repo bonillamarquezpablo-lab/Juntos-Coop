@@ -1,37 +1,44 @@
-# Auditoría técnica — estado real
+# Auditoría técnica actual de Juntos
 
-Fecha: 9 de diciembre de 2026.
-Rama de referencia: feat/persistent-gameplay-foundation.
-La CI headless no equivale a validación física en Android.
+Rama: `feat/android-foundation-v1`.
+Fecha de actualización: 9 de diciembre de 2026.
+Esta es una revisión del código de la rama, no una certificación de publicación.
 
-## Implementado y probado automáticamente en la rama base
-- Práctica, controles táctiles, movimiento, salto, cámara y pausa.
-- LAN ENet y cliente/servidor WebSocket para una sala de dos jugadores.
-- Puerta de dos pulsadores, barra móvil, tres coleccionables y meta.
-- Telemetría básica de FPS/frame time, objetos, draw calls y memoria.
-- Exportación APK Android de depuración.
+## Sistemas implementados en código
 
-## Conectado en esta fase de desarrollo
-- Checkpoints físicos conectados al GameManager.
-- Réplica fiable de checkpoint desde autoridad y actualización del punto de reaparición.
-- Persistencia local de checkpoints, coleccionables y tiempo transcurrido.
-- Botón Continuar cuando existe una partida incompleta.
-- Restauración de posición, coleccionables y checkpoint al reanudar.
-- Registro de tiempo y coleccionables al completar el nivel.
+- **Perfil local:** ConfigFile en `user://juntos_profile.cfg`, ajustes y estado por nivel.
+- **Nueva partida/continuar:** el menú distingue partida pendiente de nivel completado.
+- **Guardado de progreso:** checkpoints, recuerdos, tiempo acumulado, intentos, completaciones y mejor tiempo.
+- **Checkpoint/reaparición:** dos zonas físicas; los jugadores guardan el punto de reaparición y lo recuperan al caer.
+- **Resultado de nivel:** cronómetro, mejor marca, cantidad de recuerdos y rango.
+- **Ajustes:** sensibilidad del joystick y respuesta de la cámara, persistentes.
+- **Control de jugador:** joystick, salto, aceleración, frenada, caída, orientación y locomoción procedural provisional.
+- **Mundo:** colisiones, escalones, obstáculo móvil, dos pulsadores, puerta, tres recuerdos y trigger de meta.
+- **Cooperación:** anfitrión LAN, cliente LAN y transporte cliente/servidor WebSocket con código privado y sala de dos jugadores.
+- **Telemetría:** FPS, media/P50/P95/máximo de frame time, objetos, draw calls, primitivas y memoria.
+- **Android:** workflow de CI importa, prueba, exporta y valida APK arm64.
 
-## No implementado o no validado
-- No hay recursos de arte realistas ni personaje humanoide final; el mundo y el avatar son primitivas geométricas.
-- No hay campaña, inventario, economía/recompensas, audio de producción, creador de personajes ni catálogo de niveles.
-- No hay lobby/matchmaking, reconexión de sesión ni servidor público desplegado.
-- No hay benchmark térmico, GPU profiling completo ni sesiones prolongadas en teléfonos físicos.
-- El juego no debe presentarse como fotorrealista ni listo para publicación.
+## Mejoras de rendimiento en esta fase
 
-## Criterios de aceptación siguientes
-1. Probar guardado/continuar y checkpoints en Android tras cerrar/reabrir.
-2. Probar sincronización de checkpoint y coleccionables en dos teléfonos físicos.
-3. Integrar personaje GLB con esqueleto y clips reales.
-4. Crear el primer entorno modular PBR con recursos licenciados.
-5. Medir carga, CPU/GPU, memoria, temperatura y frame-time P95/P99.
-6. Completar servicios de inventario, audio, flujo de niveles y opciones.
+- El seguimiento de cámara mantiene el suavizado por fotograma, pero reduce la consulta forzada de obstáculos a intervalos de 75 ms.
+- La telemetría del HUD se actualiza cada 500 ms, no cada fotograma.
+- Vegetación estática mediante MultiMesh y materiales compartidos.
+- No se reduce la calidad gráfica de forma automática.
 
-Ver docs/PRODUCTION_FOUNDATION.md para arquitectura objetivo y fases de producción.
+## Limitaciones importantes
+
+- **Visuales:** el personaje continúa siendo un rig geométrico provisional; el bosque y el escenario siguen siendo una maqueta low-poly. No es fotorrealista.
+- **Animación:** la locomoción es procedural; no hay Skeleton3D/GLB final ni clips profesionales.
+- **Audio:** todavía no hay banda sonora ni banco de efectos de producción.
+- **Contenido:** solo existe un recorrido de prueba; no hay campaña ni selector de niveles múltiples.
+- **Online:** el protocolo pasa pruebas locales de CI, pero falta VPS/dominio/TLS público, lobby y prueba entre redes reales.
+- **Móviles:** CI no mide GPU, temperatura, consumo, latencia real ni estabilidad de 15 minutos en Android físico.
+
+## Criterio de aceptación
+
+La CI debe pasar importación, smoke tests, progresión, checkpoints, guardado, ajustes, red de dos clientes, exportación y firma del APK. Después se necesita prueba en dos Android reales. La calidad visual requiere una revisión artística con los recursos de producción, no solo pruebas de código.
+
+
+## Plan de producción ampliado
+
+Consultar docs/PRODUCTION_FOUNDATION.md para el inventario de sistemas, arquitectura objetivo, pipeline de arte PBR y presupuestos de rendimiento. La presencia de un sistema en el documento no significa que ya esté implementado.
