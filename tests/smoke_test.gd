@@ -10,6 +10,8 @@ func _ready() -> void:
 
 func _run_tests() -> void:
 	_expect(NetworkSession.join_host("esto-no-es-una-ip") == ERR_INVALID_PARAMETER, "La sesión debe rechazar IP inválidas antes de intentar conectar.")
+	_expect(NetworkSession.join_host("999.0.0.1") == ERR_INVALID_PARAMETER, "La sesión debe rechazar octetos IPv4 fuera de rango.")
+	_expect(NetworkSession.join_host("192.168.1") == ERR_INVALID_PARAMETER, "La sesión debe exigir cuatro octetos IPv4.")
 	_expect(NetworkSession.join_online("https://servidor.example/game", "abcdef") == ERR_INVALID_PARAMETER, "La conexión online debe rechazar esquemas HTTP.")
 	_expect(NetworkSession.join_online("wss://servidor.example/game", "12345") == ERR_INVALID_PARAMETER, "La conexión online debe rechazar códigos privados demasiado cortos.")
 	_expect(NetworkSession.join_online("ws://servidor.example/game", "abcdef") == ERR_INVALID_PARAMETER, "La conexión online pública debe exigir TLS mediante wss://.")
