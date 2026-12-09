@@ -210,6 +210,10 @@ func _start_host() -> void:
 	is_solo_mode = false
 	players.clear()
 	_collected_hearts.clear()
+	_collected_pickups.clear()
+	InventoryService.clear()
+	world.reset_collectibles()
+	world.reset_item_pickups()
 	_current_checkpoint_id = 0
 	_current_checkpoint_position = DEFAULT_CHECKPOINT_POSITION
 	_run_elapsed_seconds = 0.0
@@ -317,6 +321,8 @@ func apply_game_snapshot(
 	for pickup_id: int in collected_pickups:
 		_collected_pickups[pickup_id] = true
 		world.set_item_collected(pickup_id)
+		if not _dedicated_server:
+			GameProfile.record_item_pickup(pickup_id, LEVEL_ID)
 	InventoryService.restore(inventory_snapshot)
 	InventoryService.set_count(&"memory_fragment", _collected_hearts.size())
 	if not _dedicated_server:
@@ -552,6 +558,7 @@ func apply_heart_collected(heart_index: int) -> void:
 		GameProfile.set_inventory_item_count(&"memory_fragment", InventoryService.get_count(&"memory_fragment"), LEVEL_ID)
 	if is_instance_valid(hud):
 		hud.set_objective(ObjectiveTracker.get_active_summary())
+		hud.update_inventory(InventoryService.get_inventory())
 
 @rpc("authority", "call_local", "reliable")
 func apply_victory(elapsed_seconds: float = -1.0, collected_count: int = -1) -> void:
