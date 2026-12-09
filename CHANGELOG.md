@@ -1,6 +1,9 @@
 # Changelog
 
 ## 0.4.0-game-systems-foundation — perfil, progreso y ciclo completo de nivel
+- Completa la salida del HUD con tiempo de partida, récord, progreso y rango de finalización.
+- Corrige la sincronización del cronómetro autoritativo en el servidor dedicado y en los snapshots de clientes que se incorporan tarde.
+- Evita que el servidor dedicado escriba un perfil local como si fuera el perfil del jugador.
 - Añade `GameProfile` como autoload con guardado local versionado.
 - Guarda ajustes de sensibilidad del joystick y respuesta de cámara.
 - Añade nueva partida y continuar desde el menú.
