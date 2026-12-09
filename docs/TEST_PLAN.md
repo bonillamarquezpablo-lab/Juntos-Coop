@@ -1,6 +1,6 @@
 # Plan de pruebas de Juntos
 
-Estado: la CI headless cubre las pruebas enumeradas en este repositorio; las pruebas físicas Android/LAN siguen pendientes.
+La CI headless comprueba las rutas automatizables. Las casillas de pruebas con teléfonos físicos y redes externas permanecen pendientes hasta ejecutarlas en dispositivos reales.
 
 ## CI e importación
 - [ ] Godot 4.7.2 importa todos los recursos sin errores.
