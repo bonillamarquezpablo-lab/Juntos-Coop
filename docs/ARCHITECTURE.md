@@ -11,7 +11,7 @@
 - `NetworkSession`: transportes LAN y online, timeouts, autenticación de sala y ciclo de conexión.
 - `PlayerAvatar`: movimiento, autoridad del jugador propietario, salto y checkpoint individual.
 - `HumanoidLocomotion`: locomoción procedural temporal, enlazada al rig de prueba.
-- `WorldBuilder`: nivel de prueba, pulsadores, puerta, barra móvil, checkpoints, recuerdos y trigger de meta.
+- `WorldBuilder`: mundo continuo de 520 × 520 metros, campamento central, rutas y biomas; conserva pulsadores, puerta, barra móvil, checkpoints, recuerdos y trigger de meta en la misma escena.
 - `MainMenu` / `GameHUD`: flujo de partida, continuar, controles, pausa, ajustes, telemetría y panel de resultados con tiempo/rango.
 
 ## Perfil y progresión local
@@ -59,6 +59,12 @@ Variables de entorno:
 El servidor valida el código antes de crear el avatar del cliente. El proceso admite como máximo dos clientes autenticados; no representa un tercer jugador. La instancia es una sala privada única. La asignación dinámica de salas y el matchmaking requieren un servicio de lobby posterior.
 
 El servidor/host tiene autoridad sobre la puerta, recuerdos, checkpoints y victoria. La posición y el estado de cada avatar se replican mediante MultiplayerSynchronizer desde la autoridad del propio jugador.
+
+## Mundo continuo
+
+El mapa utiliza un único suelo estático compartido para cubrir 520 × 520 metros. Los caminos y superficies de bioma son capas visuales sobre ese suelo, evitando fragmentar la navegación en múltiples escenas o añadir una colisión por cada tramo. La vegetación del bosque y el perfil de las cumbres se agrupan mediante MultiMesh. Las regiones se distribuyen alrededor del campamento y se conectan por cuatro rutas.
+
+La ampliación espacial es una primera base de mundo: los modelos, la fauna, las misiones por región, los desniveles transitables y las pruebas de exploración prolongada siguen pendientes. Los elementos decorativos que no requieren interacción no generan cuerpos físicos individuales.
 
 ## Rendimiento
 
