@@ -433,6 +433,36 @@ func _run_tests() -> void:
 	locomotion.call("update_motion", 0.1, 0.0, &"Land", 0.8)
 	var pelvis: Node3D = player.get_node("VisualRoot/Pelvis")
 	_expect(pelvis.position.y < 1.10, "El aterrizaje debe producir una compresión corporal amortiguada.")
+	var torso_scale_after_landing: Vector3 = torso.scale
+	_expect(torso_scale_after_landing.y < 1.0, "El torso debe comprimirse al absorber el impacto del aterrizaje.")
+
+	# The gait must follow measured capsule displacement, not a smoothed speed
+	# estimate. A stationary body must not cycle its feet in place.
+	var phase_before_step := float(locomotion.get("_phase"))
+	locomotion.call("update_motion", 0.016, 6.0, &"Run", 0.0, Vector3.UP, true, 0.12)
+	var phase_after_step := float(locomotion.get("_phase"))
+	_expect(absf(wrapf(phase_after_step - phase_before_step, 0.0, TAU) - (0.12 * TAU / 2.55)) < 0.08, "La zancada debe avanzar en proporción a la distancia real recorrida.")
+	var phase_before_stop := float(locomotion.get("_phase"))
+	locomotion.call("update_motion", 0.016, 6.0, &"Run", 0.0, Vector3.UP, true, 0.0)
+	_expect(absf(float(locomotion.get("_phase")) - phase_before_stop) < 0.0001, "Los pies no deben ciclar cuando el cuerpo no se desplaza.")
+
+	# Forward acceleration leans the chest into the movement, while braking
+	# shifts the torso backwards to counterbalance the body mass.
+	player.velocity = Vector3.ZERO
+	locomotion.call("update_motion", 0.016, 0.0, &"Idle", 0.0)
+	player.velocity = Vector3(0.0, 0.0, -5.0)
+	locomotion.call("update_motion", 0.12, 5.0, &"Run", 0.0)
+	var acceleration_lean_pitch := torso.rotation.x
+	_expect(acceleration_lean_pitch < 0.0, "La aceleración hacia delante debe inclinar el torso hacia delante.")
+	player.velocity = Vector3.ZERO
+	locomotion.call("update_motion", 0.12, 0.0, &"Idle", 0.0)
+	_expect(torso.rotation.x > acceleration_lean_pitch, "La frenada debe desplazar el torso hacia atrás para compensar la inercia.")
+
+	# Takeoff anticipation lifts and unloads the hips before the airborne pose.
+	locomotion.call("notify_takeoff")
+	locomotion.call("update_motion", 0.016, 0.0, &"Jump", 0.0, Vector3.UP, false)
+	_expect(float(locomotion.get("_takeoff_amount")) > 0.0, "El salto debe iniciar una anticipación corporal amortiguada.")
+	_expect(pelvis.position.y > 1.10, "La pelvis debe descargar peso durante la impulsión del salto.")
 
 	# Enter the physical finish zone with the actual player body.
 	player.global_position = Vector3(0.0, 0.0, -54.0)
