@@ -20,6 +20,7 @@ var _gate_open: bool = false
 var _collected_hearts: Dictionary = {}
 var _victory_reached: bool = false
 var _metric_timer: float = 0.0
+var _camera_look_target: Vector3 = Vector3.ZERO
 
 func _ready() -> void:
 	_dedicated_server = NetworkSession.is_dedicated_server_requested()
@@ -53,9 +54,13 @@ func _process(delta: float) -> void:
 	if not _dedicated_server and not is_instance_valid(local_player):
 		local_player = players.get(_get_local_peer_id())
 	if not _dedicated_server and is_instance_valid(local_player) and is_instance_valid(main_camera):
-		var target := local_player.global_position + Vector3(0.0, 7.8, 10.5)
-		main_camera.global_position = main_camera.global_position.lerp(target, 1.0 - exp(-5.5 * delta))
-		main_camera.look_at(local_player.global_position + Vector3(0.0, 0.85, -1.5), Vector3.UP)
+		# Closer shoulder camera: the character remains readable on a phone and
+		# velocity look-ahead gives the player room to see where they are heading.
+		var horizontal_velocity := Vector3(local_player.velocity.x, 0.0, local_player.velocity.z)
+		var target_position := local_player.global_position + Vector3(0.0, 5.8, 8.4)
+		_camera_look_target = local_player.global_position + Vector3(0.0, 1.08, 0.0) + horizontal_velocity * 0.14
+		main_camera.global_position = main_camera.global_position.lerp(target_position, 1.0 - exp(-delta * 7.5))
+		main_camera.look_at(_camera_look_target, Vector3.UP)
 	if is_instance_valid(hud):
 		_metric_timer += delta
 		if _metric_timer >= 0.5:
@@ -76,9 +81,9 @@ func _physics_process(_delta: float) -> void:
 func _build_camera() -> void:
 	main_camera = Camera3D.new()
 	main_camera.name = "GameCamera"
-	main_camera.position = Vector3(0.0, 8.0, 11.0)
+	main_camera.position = Vector3(0.0, 5.8, 8.4)
 	main_camera.current = true
-	main_camera.fov = 68.0
+	main_camera.fov = 62.0
 	add_child(main_camera)
 
 func _build_menu() -> void:
@@ -229,8 +234,9 @@ func _find_local_player() -> void:
 	var local_id := _get_local_peer_id()
 	local_player = players.get(local_id)
 	if is_instance_valid(local_player) and is_instance_valid(main_camera):
-		main_camera.global_position = local_player.global_position + Vector3(0.0, 7.8, 10.5)
-		main_camera.look_at(local_player.global_position + Vector3(0.0, 0.85, -1.5), Vector3.UP)
+		main_camera.global_position = local_player.global_position + Vector3(0.0, 5.8, 8.4)
+		_camera_look_target = local_player.global_position + Vector3(0.0, 1.08, 0.0)
+		main_camera.look_at(_camera_look_target, Vector3.UP)
 
 func _spawn_player(data: Variant) -> Node:
 	var peer_id := int(data)
