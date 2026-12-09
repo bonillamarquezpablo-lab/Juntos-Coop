@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.4.6 — Física corporal y animación natural
+- El ciclo de zancada se sincroniza con la distancia horizontal que realmente recorre el cuerpo después de resolver `move_and_slide()`; no hace correr los pies cuando la cápsula no se mueve.
+- Aceleración longitudinal y lateral calculadas en el marco local del personaje para inclinar torso y pelvis en aceleraciones, frenadas y giros.
+- Anticipación de salto con compresión de pelvis, aterrizaje amortiguado y pequeños impulsos de contacto por pie.
+- IK de dos segmentos conserva exactamente el punto de apoyo del pie; la compresión corporal absorbe los impactos sin forzar ángulos de rodilla que desplacen el tobillo.
+- El rig se actualiza después de resolver la física y cambiar el estado de animación, evitando un fotograma de retraso en salto y aterrizaje.
+- Pruebas nuevas para sincronización de zancada por desplazamiento, quietud sin ciclos de pie, inclinación al acelerar y frenar, anticipación de salto y compresión de aterrizaje.
+
+## 0.4.5 — Responsive controls
 ## 0.4.5 — Responsive controls
 - Joystick analógico con zona muerta más precisa y curva de respuesta para dosificar mejor la marcha.
 - Movimiento relativo a la orientación independiente de la cámara; giro del personaje más inmediato y frenada más firme.
