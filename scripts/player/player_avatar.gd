@@ -10,12 +10,15 @@ signal health_changed(current_health: int, maximum_health: int)
 
 const WALK_SPEED: float = 3.8
 const RUN_SPEED: float = 6.7
-const JUMP_SPEED: float = 8.6
-const GROUND_ACCELERATION: float = 22.0
-const GROUND_DECELERATION: float = 26.0
-const GROUND_TURN_ACCELERATION: float = 28.0
-const AIR_ACCELERATION: float = 7.5
-const GRAVITY: float = 21.5
+const JUMP_SPEED: float = 7.9
+const JUMP_RELEASE_SPEED_RATIO: float = 0.42
+const JUMP_HOLD_GRAVITY_SCALE: float = 0.56
+const MAX_JUMP_HOLD_SECONDS: float = 0.18
+const GROUND_ACCELERATION: float = 18.0
+const GROUND_DECELERATION: float = 22.0
+const GROUND_TURN_ACCELERATION: float = 24.0
+const AIR_ACCELERATION: float = 5.8
+const GRAVITY: float = 22.5
 const MAX_FALL_SPEED: float = 25.0
 const MAX_HEALTH: int = 100
 const HUMANOID_LOCOMOTION_SCRIPT = preload("res://scripts/player/humanoid_locomotion.gd")
@@ -30,6 +33,9 @@ var _move_camera_yaw: float = 0.0
 var _sprint_input: bool = false
 var checkpoint_position: Vector3 = Vector3(0.0, 0.0, 2.0)
 var _jump_buffer_remaining: float = 0.0
+var _jump_held: bool = false
+var _jump_was_held: bool = false
+var _jump_hold_remaining: float = 0.0
 var _coyote_remaining: float = 0.0
 var _was_airborne: bool = false
 var _landing_timer: float = 0.0
@@ -38,6 +44,8 @@ var _facing_initialized: bool = false
 var _visual_root: Node3D
 var _locomotion: HumanoidLocomotion
 var _synchronizer: MultiplayerSynchronizer
+var _visual_sample_position: Vector3 = Vector3.ZERO
+var _visual_sample_initialized: bool = false
 
 func _init() -> void:
 	_create_synchronizer_before_tree_entry()
@@ -48,9 +56,14 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	health = MAX_HEALTH
-	floor_snap_length = 0.28
-	floor_max_angle = deg_to_rad(48.0)
+	floor_snap_length = 0.32
+	floor_max_angle = deg_to_rad(42.0)
+	floor_constant_speed = true
+	floor_stop_on_slope = true
+	floor_block_on_wall = true
 	_build_character()
+	_visual_sample_position = global_position
+	_visual_sample_initialized = true
 	add_to_group("players")
 
 func _process(delta: float) -> void:
@@ -69,6 +82,9 @@ func set_move_input(value: Vector2, camera_yaw: float = 0.0) -> void:
 
 func set_sprint_input(enabled: bool) -> void:
 	_sprint_input = enabled
+
+func set_jump_hold(held: bool) -> void:
+	_jump_held = held
 
 func camera_relative_direction(input_value: Vector2, camera_yaw: float) -> Vector3:
 	var stick := input_value.limit_length(1.0)
@@ -89,7 +105,15 @@ func _physics_process(delta: float) -> void:
 	# session only the owning peer applies movement and sends the replicated state.
 	var active_peer: MultiplayerPeer = get_multiplayer().multiplayer_peer
 	if NetworkSession.is_active() and active_peer != null and not is_multiplayer_authority():
+		_update_remote_visuals(delta)
 		return
+
+	# Releasing a held jump early cuts the upward impulse for a short hop.
+	# Holding it only modifies gravity for a bounded window, never indefinitely.
+	if _jump_was_held and not _jump_held and velocity.y > 0.0:
+		velocity.y = minf(velocity.y, JUMP_SPEED * JUMP_RELEASE_SPEED_RATIO)
+		_jump_hold_remaining = 0.0
+	_jump_was_held = _jump_held
 
 	var direction_input := _move_input
 	var controller_input := Input.get_vector("move_left", "move_right", "move_up", "move_down", 0.18)
@@ -138,12 +162,18 @@ func _physics_process(delta: float) -> void:
 			velocity.y = -1.0
 	else:
 		_coyote_remaining = maxf(_coyote_remaining - delta, 0.0)
-		velocity.y = maxf(velocity.y - GRAVITY * delta, -MAX_FALL_SPEED)
+		var gravity_scale := 1.0
+		if velocity.y > 0.0 and _jump_held and _jump_hold_remaining > 0.0:
+			gravity_scale = JUMP_HOLD_GRAVITY_SCALE
+			_jump_hold_remaining = maxf(_jump_hold_remaining - delta, 0.0)
+		velocity.y = maxf(velocity.y - GRAVITY * gravity_scale * delta, -MAX_FALL_SPEED)
 
 	if Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("ui_accept"):
 		_jump_buffer_remaining = JUMP_BUFFER_SECONDS
 	if _jump_buffer_remaining > 0.0 and (grounded_before_move or _coyote_remaining > 0.0):
 		velocity.y = JUMP_SPEED
+		_jump_hold_remaining = MAX_JUMP_HOLD_SECONDS if _jump_held else 0.0
+		_jump_was_held = _jump_held
 		_jump_buffer_remaining = 0.0
 		_coyote_remaining = 0.0
 		if is_instance_valid(_locomotion):
@@ -234,7 +264,12 @@ func respawn(at_position: Vector3) -> void:
 	_was_airborne = false
 	_landing_timer = 0.0
 	_jump_buffer_remaining = 0.0
+	_jump_hold_remaining = 0.0
+	_jump_held = false
+	_jump_was_held = false
 	_coyote_remaining = 0.0
+	_visual_sample_position = global_position
+	_visual_sample_initialized = true
 	_leftover_reset()
 
 func _leftover_reset() -> void:
@@ -244,6 +279,31 @@ func _leftover_reset() -> void:
 func _set_animation(animation_name: StringName) -> void:
 	if animation_state != animation_name:
 		animation_state = animation_name
+
+func _update_remote_visuals(delta: float) -> void:
+	# The synchronizer owns remote transforms and state; the remote body must
+	# still evaluate its local rig or the other player remains visually frozen.
+	if not is_instance_valid(_locomotion):
+		return
+	var current_position := global_position
+	if not _visual_sample_initialized:
+		_visual_sample_position = current_position
+		_visual_sample_initialized = true
+	var travelled := Vector2(
+		current_position.x - _visual_sample_position.x,
+		current_position.z - _visual_sample_position.z
+	).length()
+	_visual_sample_position = current_position
+	var remote_grounded := animation_state != &"Jump" and animation_state != &"Fall"
+	_locomotion.update_motion(
+		delta,
+		locomotion_speed,
+		animation_state,
+		facing_yaw,
+		Vector3.UP,
+		remote_grounded,
+		travelled
+	)
 
 func _build_character() -> void:
 	var collision := CollisionShape3D.new()
@@ -413,7 +473,7 @@ func _create_synchronizer_before_tree_entry() -> void:
 	_synchronizer = MultiplayerSynchronizer.new()
 	_synchronizer.name = "Synchronizer"
 	_synchronizer.root_path = NodePath("..")
-	_synchronizer.replication_interval = 0.05
+	_synchronizer.replication_interval = 1.0 / 30.0
 	var replication := SceneReplicationConfig.new()
 	replication.add_property(NodePath(".:position"))
 	replication.add_property(NodePath(".:rotation"))
