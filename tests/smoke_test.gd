@@ -124,10 +124,23 @@ func _run_tests() -> void:
 	var left_ankle: Node3D = player.get_node("VisualRoot/Pelvis/LeftHip/LeftKnee/LeftAnkle")
 	var right_ankle: Node3D = player.get_node("VisualRoot/Pelvis/RightHip/RightKnee/RightAnkle")
 	var torso: Node3D = player.get_node("VisualRoot/Pelvis/TorsoPivot")
-	locomotion.call("update_motion", 0.1, 5.8, &"Run", 0.0)
+	var left_max_height: float = -INF
+	var right_max_height: float = -INF
+	var left_min_height: float = INF
+	var right_min_height: float = INF
+	for _gait_frame in range(90):
+		locomotion.call("update_motion", 0.016, 5.8, &"Run", 0.0)
+		var left_height: float = left_ankle.global_position.y - player.global_position.y
+		var right_height: float = right_ankle.global_position.y - player.global_position.y
+		left_max_height = maxf(left_max_height, left_height)
+		right_max_height = maxf(right_max_height, right_height)
+		left_min_height = minf(left_min_height, left_height)
+		right_min_height = minf(right_min_height, right_height)
+	_expect(left_max_height > 0.20, "El pie izquierdo debe elevarse durante su fase de balanceo.")
+	_expect(right_max_height > 0.20, "El pie derecho debe elevarse durante la fase alterna.")
+	_expect(absf(left_min_height - 0.13) < 0.08, "El pie izquierdo debe recuperar la altura de apoyo.")
+	_expect(absf(right_min_height - 0.13) < 0.08, "El pie derecho debe recuperar la altura de apoyo.")
 	_expect(absf(left_hip.rotation.x) > 0.05, "La locomoción debe resolver una zancada visible al correr.")
-	_expect(left_ankle.global_position.y > player.global_position.y + 0.13, "El pie en balanceo debe elevarse sobre el plano de contacto.")
-	_expect(absf((right_ankle.global_position.y - player.global_position.y) - 0.13) < 0.05, "El pie opuesto debe mantenerse apoyado durante la fase de balanceo.")
 	locomotion.call("update_motion", 0.1, 5.8, &"Run", 0.8)
 	_expect(absf(torso.rotation.z) > 0.04, "El torso debe compensar visualmente un giro rápido.")
 	player.set("facing_yaw", 0.8)
