@@ -106,10 +106,14 @@ func _ready() -> void:
 
 	_build_pause_panel()
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_clear_control_state()
+
 # Touch is handled explicitly in viewport coordinates. The jump button is
 # visual-only so it works independently of mouse-emulation settings on Android.
 func _input(event: InputEvent) -> void:
-	if not is_visible_in_tree() or not is_instance_valid(_jump_button):
+	if is_paused or not is_visible_in_tree() or not is_instance_valid(_jump_button):
 		return
 
 	if event is InputEventScreenTouch:
@@ -139,6 +143,8 @@ func _input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 
 func _press_jump() -> void:
+	if is_paused:
+		return
 	_jump_pending = true
 	_jump_button.modulate = Color(0.78, 1.0, 0.93, 1.0)
 	jump_requested.emit()
@@ -188,6 +194,8 @@ func _on_jump_pressed() -> void:
 
 func _toggle_pause() -> void:
 	is_paused = not is_paused
+	if is_paused:
+		_clear_control_state()
 	_pause_panel.visible = is_paused
 	get_tree().paused = is_paused
 	pause_toggled.emit(is_paused)
@@ -221,9 +229,20 @@ func _build_pause_panel() -> void:
 	_pause_panel.visible = false
 
 func _return_to_menu() -> void:
+	_clear_control_state()
 	get_tree().paused = false
 	is_paused = false
 	return_to_menu_requested.emit()
+
+func _clear_control_state() -> void:
+	move_vector = Vector2.ZERO
+	_jump_pending = false
+	_jump_touch_index = -1
+	_jump_mouse_active = false
+	if is_instance_valid(_jump_button):
+		_jump_button.modulate = Color.WHITE
+	if is_instance_valid(_joystick):
+		_joystick.call("_release_all_inputs")
 
 func _hud_panel_style() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
