@@ -181,9 +181,9 @@ func _build_character() -> void:
 	var collision := CollisionShape3D.new()
 	var capsule_shape := CapsuleShape3D.new()
 	capsule_shape.radius = 0.32
-	capsule_shape.height = 2.1
+	capsule_shape.height = 2.55
 	collision.shape = capsule_shape
-	collision.position.y = 1.05
+	collision.position.y = 1.275
 	add_child(collision)
 
 	_visual_root = Node3D.new()
@@ -199,7 +199,7 @@ func _build_character() -> void:
 
 	var pelvis := Node3D.new()
 	pelvis.name = "Pelvis"
-	pelvis.position = Vector3(0.0, 0.92, 0.0)
+	pelvis.position = Vector3(0.0, 1.10, 0.0)
 	_visual_root.add_child(pelvis)
 	var pelvis_mesh := CapsuleMesh.new()
 	pelvis_mesh.radius = 0.20
