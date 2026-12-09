@@ -69,6 +69,10 @@ La ampliación espacial incorpora hitos reconocibles, desniveles de ascenso y de
 ## Rendimiento
 
 - Renderizador Mobile.
+- Los jugadores propietarios simulan física; los remotos usan el transform sincronizado a 30 Hz y reconstruyen su pose localmente mediante el controlador de locomoción.
+- Salto con altura variable y ventana de gravedad reducida limitada; apoyo y velocidad constantes en superficies inclinadas.
+- Raycast de cámara con exclusión del jugador cacheada y consultas de oclusión periódicas; el objetivo libre se actualiza de forma continua.
+- Métricas de frame time media/P50/P95/P99/máximo para distinguir latencia sostenida de picos.
 - Tope de ejecución cliente de 60 FPS.
 - Materiales StandardMaterial3D compartidos y vegetación estática agrupada mediante MultiMesh.
 - HUD de métricas actualizado cada 500 ms, no cada fotograma.
