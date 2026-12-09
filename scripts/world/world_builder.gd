@@ -25,6 +25,7 @@ var gate_open: bool = false
 var _obstacle_phase: float = 0.0
 var _materials: Dictionary = {}
 var _ground_texture: Texture2D
+var _path_texture: Texture2D
 var item_pickups: Dictionary = {}
 
 func _ready() -> void:
@@ -52,10 +53,10 @@ func _physics_process(delta: float) -> void:
 func _build_level() -> void:
 	var ground_material := _material(Color("#b2c5a5"), 0.98)
 	ground_material.albedo_texture = _build_ground_texture()
-	ground_material.uv1_scale = Vector3(18.0, 18.0, 1.0)
+	ground_material.uv1_scale = Vector3(22.0, 22.0, 1.0)
 	var path_material := _material(Color("#b8a987"), 0.96)
-	path_material.albedo_texture = ground_material.albedo_texture
-	path_material.uv1_scale = Vector3(14.0, 14.0, 1.0)
+	path_material.albedo_texture = _build_path_texture()
+	path_material.uv1_scale = Vector3(13.0, 13.0, 1.0)
 	var forest_floor_material := _material(Color("#718b5b"), 0.98)
 	forest_floor_material.albedo_texture = ground_material.albedo_texture
 	forest_floor_material.uv1_scale = Vector3(22.0, 10.0, 1.0)
@@ -189,15 +190,19 @@ func _build_lantern_caps(material: Material) -> void:
 func _build_environment() -> void:
 	var light := DirectionalLight3D.new()
 	light.name = "Sun"
-	light.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
-	light.light_energy = 1.15
+	light.rotation_degrees = Vector3(-42.0, -28.0, 0.0)
+	light.light_color = Color("#fff1d9")
+	light.light_energy = 1.08
 	light.shadow_enabled = true
-	# Two cascades and a bounded range retain nearby shadows while reducing
-	# the cost of rendering distant foliage on mobile GPUs.
+	light.shadow_blur = 1.25
+	light.shadow_bias = 0.045
+	light.light_angular_distance = 0.55
+	# Keep the mobile-friendly two-cascade shadow setup, concentrating the
+	# useful range around the playable route and softening its far transition.
 	light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	light.directional_shadow_max_distance = 42.0
-	light.directional_shadow_split_1 = 0.22
-	light.directional_shadow_fade_start = 0.76
+	light.directional_shadow_max_distance = 44.0
+	light.directional_shadow_split_1 = 0.24
+	light.directional_shadow_fade_start = 0.72
 	add_child(light)
 
 	var world_environment := WorldEnvironment.new()
@@ -206,33 +211,33 @@ func _build_environment() -> void:
 	environment.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color("#527b8b")
-	sky_material.sky_horizon_color = Color("#b5c9bd")
-	sky_material.ground_bottom_color = Color("#293b31")
-	sky_material.ground_horizon_color = Color("#7f9d74")
-	sky_material.sun_angle_max = 18.0
-	sky_material.sun_curve = 0.12
+	sky_material.sky_top_color = Color("#527d91")
+	sky_material.sky_horizon_color = Color("#d7c8aa")
+	sky_material.ground_bottom_color = Color("#303c32")
+	sky_material.ground_horizon_color = Color("#899a78")
+	sky_material.sun_angle_max = 16.0
+	sky_material.sun_curve = 0.18
 	sky.sky_material = sky_material
 	environment.sky = sky
-	# Sky-based ambient light gives foliage and the shaded side of the path a
-	# more natural fill than a single flat ambient colour.
+	# Sky illumination lifts shadows without flattening the direction of the sun.
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_energy = 0.72
+	environment.ambient_light_energy = 0.82
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	# A light depth fog softens the far end of the course without enabling
-	# expensive volumetric fog on mobile GPUs.
+	environment.tonemap_exposure = 1.0
+	environment.tonemap_white = 1.12
+	# Depth fog gives the forest a clearer foreground and a softer distant layer.
+	# Volumetric fog is intentionally avoided on the Android mobile renderer.
 	environment.fog_enabled = true
 	environment.fog_mode = Environment.FOG_MODE_DEPTH
 	environment.fog_light_color = sky_material.sky_horizon_color
-	environment.fog_density = 0.006
-	environment.fog_depth_begin = 20.0
-	environment.fog_depth_end = 86.0
-	environment.fog_sky_affect = 0.08
+	environment.fog_density = 0.0045
+	environment.fog_depth_begin = 25.0
+	environment.fog_depth_end = 98.0
+	environment.fog_sky_affect = 0.06
 	world_environment.environment = environment
 	add_child(world_environment)
 	_build_forest_edges()
 	_build_grass_banks()
-
 func _build_grass_banks() -> void:
 	# Thousands of small blades share a single MultiMesh draw call. A minimal
 	# vertex wind keeps the banks alive while avoiding per-blade scene nodes.
@@ -578,25 +583,38 @@ func _material(color: Color, roughness: float, metallic: float = 0.0) -> Standar
 	return material
 
 func _build_forest_edges() -> void:
-	# Several overlapping low-poly crowns are submitted as one MultiMesh draw.
-	# That breaks the repeated lollipop silhouette without multiplying draw calls.
+	# Two distinct silhouettes share a small number of MultiMesh submissions:
+	# rounded broadleaf crowns and layered conifers. Variation is generated once
+	# with a fixed seed so every device sees the same forest layout.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261210
+
 	var trunk_mesh := CylinderMesh.new()
-	trunk_mesh.top_radius = 0.15
-	trunk_mesh.bottom_radius = 0.24
-	trunk_mesh.height = 2.65
-	trunk_mesh.radial_segments = 9
-	var trunk_material := _material(Color.WHITE, 0.94)
+	trunk_mesh.top_radius = 0.105
+	trunk_mesh.bottom_radius = 0.205
+	trunk_mesh.height = 3.15
+	trunk_mesh.radial_segments = 10
+	var trunk_material := _material(Color.WHITE, 0.96)
 	trunk_material.vertex_color_use_as_albedo = true
 	trunk_mesh.material = trunk_material
 
-	var canopy_mesh := SphereMesh.new()
-	canopy_mesh.radius = 1.0
-	canopy_mesh.height = 1.9
-	canopy_mesh.radial_segments = 16
-	canopy_mesh.rings = 9
-	var canopy_material := _material(Color.WHITE, 0.92)
-	canopy_material.vertex_color_use_as_albedo = true
-	canopy_mesh.material = canopy_material
+	var broadleaf_mesh := SphereMesh.new()
+	broadleaf_mesh.radius = 1.0
+	broadleaf_mesh.height = 1.85
+	broadleaf_mesh.radial_segments = 16
+	broadleaf_mesh.rings = 10
+	var broadleaf_material := _material(Color.WHITE, 0.94)
+	broadleaf_material.vertex_color_use_as_albedo = true
+	broadleaf_mesh.material = broadleaf_material
+
+	var pine_mesh := ConeMesh.new()
+	pine_mesh.bottom_radius = 0.95
+	pine_mesh.height = 2.25
+	pine_mesh.radial_segments = 11
+	pine_mesh.rings = 3
+	var pine_material := _material(Color.WHITE, 0.96)
+	pine_material.vertex_color_use_as_albedo = true
+	pine_mesh.material = pine_material
 
 	var trunks := MultiMesh.new()
 	trunks.transform_format = MultiMesh.TRANSFORM_3D
@@ -604,54 +622,91 @@ func _build_forest_edges() -> void:
 	trunks.mesh = trunk_mesh
 	trunks.instance_count = 28
 
-	var canopies := MultiMesh.new()
-	canopies.transform_format = MultiMesh.TRANSFORM_3D
-	canopies.use_colors = true
-	canopies.mesh = canopy_mesh
-	canopies.instance_count = 84
+	var broadleaf_crowns := MultiMesh.new()
+	broadleaf_crowns.transform_format = MultiMesh.TRANSFORM_3D
+	broadleaf_crowns.use_colors = true
+	broadleaf_crowns.mesh = broadleaf_mesh
+	broadleaf_crowns.instance_count = 70
 
-	var cluster_offsets: Array[Vector3] = [
-		Vector3(0.0, 3.05, 0.0),
-		Vector3(-0.56, 2.90, -0.16),
-		Vector3(0.52, 3.18, 0.12)
+	var pine_tiers := MultiMesh.new()
+	pine_tiers.transform_format = MultiMesh.TRANSFORM_3D
+	pine_tiers.use_colors = true
+	pine_tiers.mesh = pine_mesh
+	pine_tiers.instance_count = 42
+
+	var broadleaf_offsets: Array[Vector3] = [
+		Vector3(0.0, 3.12, 0.0),
+		Vector3(-0.58, 3.18, -0.22),
+		Vector3(0.62, 3.36, 0.16),
+		Vector3(-0.12, 3.82, 0.22),
+		Vector3(0.18, 2.88, -0.38)
 	]
-	var cluster_scales: Array[Vector3] = [
-		Vector3(1.12, 1.16, 1.10),
-		Vector3(0.78, 0.84, 0.80),
-		Vector3(0.76, 0.88, 0.78)
+	var broadleaf_scales: Array[Vector3] = [
+		Vector3(1.04, 0.98, 1.02),
+		Vector3(0.78, 0.84, 0.82),
+		Vector3(0.76, 0.88, 0.80),
+		Vector3(0.67, 0.72, 0.68),
+		Vector3(0.70, 0.73, 0.72)
 	]
+	var pine_heights: Array[float] = [2.35, 3.18, 3.92]
+	var pine_widths: Array[float] = [1.08, 0.86, 0.62]
 
 	for row: int in range(14):
-		var z_position := 8.0 - float(row) * 4.55 + float((row * 7) % 3) * 0.26
+		var z_position := 8.0 - float(row) * 4.55 + rng.randf_range(-0.38, 0.38)
 		for side_index: int in range(2):
 			var side := -1.0 if side_index == 0 else 1.0
 			var tree_index := row * 2 + side_index
-			var scale_value := 0.88 + float((row * 3 + side_index) % 5) * 0.10
-			var x_position := side * (8.9 + float((row * 5 + side_index) % 4) * 0.34)
-			var trunk_basis := Basis().scaled(Vector3(scale_value, scale_value, scale_value))
-			trunks.set_instance_transform(tree_index, Transform3D(trunk_basis, Vector3(x_position, 1.32 * scale_value, z_position)))
-			var trunk_tint := 0.86 + float((row * 3 + side_index * 5) % 6) * 0.035
-			trunks.set_instance_color(tree_index, Color(0.82, 0.72, 0.58, 1.0) * trunk_tint)
+			var species_index := row
+			var scale_value := rng.randf_range(0.82, 1.18)
+			var x_position := side * rng.randf_range(8.85, 10.20)
+			var tree_position := Vector3(x_position, 0.0, z_position)
+			var trunk_basis := Basis().scaled(Vector3.ONE * scale_value)
+			trunks.set_instance_transform(
+				tree_index,
+				Transform3D(trunk_basis, tree_position + Vector3(0.0, 1.575 * scale_value, 0.0))
+			)
+			var bark_tint := rng.randf_range(0.88, 1.08)
+			trunks.set_instance_color(tree_index, Color(0.78, 0.64, 0.49, 1.0) * bark_tint)
 
-			for cluster_index: int in range(3):
-				var instance_index := tree_index * 3 + cluster_index
-				var crown_scale: Vector3 = cluster_scales[cluster_index] * scale_value
-				var crown_basis := Basis().scaled(crown_scale)
-				var crown_position := Vector3(x_position, 0.0, z_position) + cluster_offsets[cluster_index] * scale_value
-				canopies.set_instance_transform(instance_index, Transform3D(crown_basis, crown_position))
-				var foliage_variation := 0.84 + float((row * 7 + cluster_index * 3 + side_index) % 7) * 0.045
-				var foliage_color := Color(0.34, 0.53, 0.34, 1.0) * foliage_variation
-				canopies.set_instance_color(instance_index, foliage_color)
+			if (row + side_index) % 2 == 0:
+				for cluster_index: int in range(5):
+					var instance_index := species_index * 5 + cluster_index
+					var crown_scale: Vector3 = broadleaf_scales[cluster_index] * scale_value
+					var crown_basis := Basis().scaled(crown_scale)
+					var crown_position := tree_position + broadleaf_offsets[cluster_index] * scale_value
+					broadleaf_crowns.set_instance_transform(instance_index, Transform3D(crown_basis, crown_position))
+					var foliage_tint := rng.randf_range(0.88, 1.12)
+					var base_green := Color(0.31, 0.49, 0.29, 1.0)
+					broadleaf_crowns.set_instance_color(instance_index, base_green * foliage_tint)
+			else:
+				for tier_index: int in range(3):
+					var instance_index := species_index * 3 + tier_index
+					var tier_width := pine_widths[tier_index] * scale_value
+					var tier_height := scale_value * (1.0 if tier_index == 0 else 0.94)
+					var tier_basis := Basis().scaled(Vector3(tier_width, tier_height, tier_width))
+					var tier_position := tree_position + Vector3(
+						rng.randf_range(-0.06, 0.06),
+						pine_heights[tier_index] * scale_value,
+						rng.randf_range(-0.06, 0.06)
+					)
+					pine_tiers.set_instance_transform(instance_index, Transform3D(tier_basis, tier_position))
+					var pine_tint := rng.randf_range(0.82, 1.08)
+					pine_tiers.set_instance_color(instance_index, Color(0.24, 0.42, 0.28, 1.0) * pine_tint)
 
 	var trunk_instance := MultiMeshInstance3D.new()
 	trunk_instance.name = "ForestTrunks"
 	trunk_instance.multimesh = trunks
 	add_child(trunk_instance)
 
-	var canopy_instance := MultiMeshInstance3D.new()
-	canopy_instance.name = "ForestCanopies"
-	canopy_instance.multimesh = canopies
-	add_child(canopy_instance)
+	var broadleaf_instance := MultiMeshInstance3D.new()
+	broadleaf_instance.name = "ForestCanopies"
+	broadleaf_instance.multimesh = broadleaf_crowns
+	add_child(broadleaf_instance)
+
+	var pine_instance := MultiMeshInstance3D.new()
+	pine_instance.name = "ForestConiferTiers"
+	pine_instance.multimesh = pine_tiers
+	add_child(pine_instance)
 
 	var rock_mesh := SphereMesh.new()
 	rock_mesh.radius = 0.7
@@ -676,7 +731,7 @@ func _build_forest_edges() -> void:
 		var basis := Basis().scaled(Vector3(scale_value * 1.35, scale_value, scale_value))
 		rocks.set_instance_transform(index, Transform3D(basis, Vector3(x_position, 0.12 * scale_value, z_position)))
 		var rock_tint := 0.78 + float((row * 3) % 5) * 0.055
-		rocks.set_instance_color(index, Color(0.78, 0.82, 0.78, 1.0) * rock_tint)
+		rocks.set_instance_color(index, Color(0.68, 0.72, 0.70, 1.0) * rock_tint)
 
 	var rock_instance := MultiMeshInstance3D.new()
 	rock_instance.name = "PathsideRocks"
@@ -686,16 +741,47 @@ func _build_forest_edges() -> void:
 func _build_ground_texture() -> Texture2D:
 	if is_instance_valid(_ground_texture):
 		return _ground_texture
-	var noise := FastNoiseLite.new()
-	noise.seed = 20261209
-	noise.frequency = 0.075
-	noise.fractal_octaves = 3
-	var noise_image := noise.get_seamless_image(128, 128, false, false, 0.18, true)
-	var image := Image.create(128, 128, false, Image.FORMAT_RGBA8)
-	for y in range(128):
-		for x in range(128):
-			var noise_value := noise_image.get_pixel(x, y).r
-			var shade := lerpf(0.84, 1.12, noise_value)
-			image.set_pixel(x, y, Color(0.70, 0.89, 0.73, 1.0) * shade)
-	_ground_texture = ImageTexture.create_from_image(image)
+	_ground_texture = _build_surface_texture(Color("#e0dbc9"), 20261209, 0.22)
 	return _ground_texture
+
+func _build_path_texture() -> Texture2D:
+	if is_instance_valid(_path_texture):
+		return _path_texture
+	_path_texture = _build_surface_texture(Color("#ead8bd"), 20261211, 0.19)
+	return _path_texture
+
+func _build_surface_texture(base_color: Color, seed_value: int, contrast: float) -> Texture2D:
+	# Layered seamless noise creates broad earth variation, compact soil grain
+	# and scattered darker flecks without external image assets.
+	const texture_size: int = 256
+	var broad_noise := FastNoiseLite.new()
+	broad_noise.seed = seed_value
+	broad_noise.frequency = 0.026
+	broad_noise.fractal_octaves = 4
+	broad_noise.fractal_gain = 0.48
+	var detail_noise := FastNoiseLite.new()
+	detail_noise.seed = seed_value + 19
+	detail_noise.frequency = 0.12
+	detail_noise.fractal_octaves = 2
+	var grain_noise := FastNoiseLite.new()
+	grain_noise.seed = seed_value + 41
+	grain_noise.frequency = 0.52
+	var broad_image := broad_noise.get_seamless_image(texture_size, texture_size, false, false, 0.18, true)
+	var detail_image := detail_noise.get_seamless_image(texture_size, texture_size, false, false, 0.18, true)
+	var grain_image := grain_noise.get_seamless_image(texture_size, texture_size, false, false, 0.18, true)
+	var image := Image.create(texture_size, texture_size, false, Image.FORMAT_RGBA8)
+	for y in range(texture_size):
+		for x in range(texture_size):
+			var broad := broad_image.get_pixel(x, y).r - 0.5
+			var detail := detail_image.get_pixel(x, y).r - 0.5
+			var grain := grain_image.get_pixel(x, y).r
+			var variation := broad * 0.54 + detail * 0.28 + (grain - 0.5) * 0.16
+			var shade := clampf(0.94 + variation * (1.0 + contrast), 0.63, 1.20)
+			var fleck := 1.0
+			if grain > 0.79 and detail > 0.02:
+				fleck = 0.76
+			elif grain < 0.12 and broad < 0.0:
+				fleck = 1.08
+			var rgb := base_color * (shade * fleck)
+			image.set_pixel(x, y, Color(rgb.r, rgb.g, rgb.b, 1.0))
+	return ImageTexture.create_from_image(image)
