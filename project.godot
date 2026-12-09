@@ -7,6 +7,7 @@ run/max_fps=60
 
 [autoload]
 NetworkSession="*res://scripts/core/network_session.gd"
+GameProfile="*res://scripts/core/game_profile.gd"
 
 [display]
 window/size/viewport_width=1280
