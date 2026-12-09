@@ -97,8 +97,10 @@ jobs:
           echo "$output"
           grep -q "JUNTOS_SMOKE_TEST: PASS" <<< "$output"
 
-      - name: Inject Apple Team ID into the iOS export preset
+      - name: Inject Apple Team ID and profile UUID into the iOS export preset
         shell: bash
+        env:
+          PROFILE_UUID: ${{ steps.signing.outputs.profile_uuid }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -107,16 +109,20 @@ jobs:
 
           path = Path("export_presets.cfg")
           content = path.read_text(encoding="utf-8")
-          placeholder = 'application/app_store_team_id="__IOS_APP_STORE_TEAM_ID__"'
-          replacement = f'application/app_store_team_id="{os.environ["IOS_APP_STORE_TEAM_ID"]}"'
-          if content.count(placeholder) != 1:
-              raise SystemExit("No se encontró exactamente el placeholder del Team ID en export_presets.cfg")
-          path.write_text(content.replace(placeholder, replacement), encoding="utf-8")
+          replacements = {
+              'application/app_store_team_id="__IOS_APP_STORE_TEAM_ID__"':
+                  f'application/app_store_team_id="{os.environ["IOS_APP_STORE_TEAM_ID"]}"',
+              'application/provisioning_profile_uuid_release="__IOS_APP_STORE_PROFILE_UUID__"':
+                  f'application/provisioning_profile_uuid_release="{os.environ["PROFILE_UUID"]}"',
+          }
+          for placeholder, replacement in replacements.items():
+              if content.count(placeholder) != 1:
+                  raise SystemExit(f"No se encontró exactamente el placeholder: {placeholder}")
+              content = content.replace(placeholder, replacement)
+          path.write_text(content, encoding="utf-8")
           PY
 
       - name: Export signed IPA for App Store Connect
-        env:
-          GODOT_IOS_PROVISIONING_PROFILE_UUID_RELEASE: ${{ steps.signing.outputs.profile_uuid }}
         shell: bash
         run: |
           set -euo pipefail
