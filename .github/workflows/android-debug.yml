@@ -116,9 +116,9 @@ jobs:
           cat "$INVALID_CLIENT_LOG"
           grep -q "JUNTOS_AUTH_TEST: PASS" "$INVALID_CLIENT_LOG"
 
-          timeout 25s godot --headless --path . res://tests/online_client_test.tscn >"$CLIENT_ONE_LOG" 2>&1 &
+          JUNTOS_TEST_EXIT_DELAY=0 timeout 35s godot --headless --path . res://tests/online_client_test.tscn >"$CLIENT_ONE_LOG" 2>&1 &
           CLIENT_ONE_PID=$!
-          timeout 25s godot --headless --path . res://tests/online_client_test.tscn >"$CLIENT_TWO_LOG" 2>&1 &
+          JUNTOS_TEST_EXIT_DELAY=2 timeout 35s godot --headless --path . res://tests/online_client_test.tscn >"$CLIENT_TWO_LOG" 2>&1 &
           CLIENT_TWO_PID=$!
 
           set +e
