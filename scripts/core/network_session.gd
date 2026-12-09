@@ -23,6 +23,8 @@ var _pending_room_code: String = ""
 var _server_room_code: String = ""
 var _authenticated_peers: Dictionary = {}
 var _pending_auth_peers: Dictionary = {}
+var _closing_peer: WebSocketMultiplayerPeer
+var _intentional_shutdown: bool = false
 
 func _ready() -> void:
 	multiplayer.peer_connected.connect(_on_peer_connected)
@@ -173,21 +175,59 @@ func get_local_ipv4_addresses() -> PackedStringArray:
 	return addresses
 
 func shutdown(show_status: bool = true) -> void:
+	# Finish any older close before replacing the MultiplayerPeer.
+	if _closing_peer != null:
+		_closing_peer.close()
+		if multiplayer.multiplayer_peer == _closing_peer:
+			multiplayer.multiplayer_peer = null
+		_closing_peer = null
+		_intentional_shutdown = false
+
+	var previous_peer := _peer
+	var previous_mode := _mode
+	var can_close_gracefully := previous_peer is WebSocketMultiplayerPeer \
+		and previous_mode == &"online_client" \
+		and _active \
+		and not _connection_pending
+
 	_connection_attempt += 1
 	_connection_pending = false
 	_pending_room_code = ""
 	_authenticated_peers.clear()
 	_pending_auth_peers.clear()
 	_server_room_code = ""
-	if _peer != null:
-		_peer.close()
-		_peer = null
-	if multiplayer.multiplayer_peer != null:
-		multiplayer.multiplayer_peer = null
+	_peer = null
 	_mode = &""
 	_active = false
+
+	if can_close_gracefully:
+		_intentional_shutdown = true
+		_closing_peer = previous_peer as WebSocketMultiplayerPeer
+		_closing_peer.disconnect_peer(1, false)
+		_finish_client_websocket_shutdown(_closing_peer)
+	elif previous_peer != null:
+		previous_peer.close()
+		if multiplayer.multiplayer_peer == previous_peer:
+			multiplayer.multiplayer_peer = null
+	elif multiplayer.multiplayer_peer != null:
+		multiplayer.multiplayer_peer = null
+
 	if show_status:
 		status_changed.emit("Desconectado.")
+
+func _finish_client_websocket_shutdown(peer: WebSocketMultiplayerPeer) -> void:
+	var deadline := get_tree().create_timer(1.0)
+	while deadline.time_left > 0.0:
+		var remote_peer := peer.get_peer(1)
+		if remote_peer == null or remote_peer.get_ready_state() == WebSocketPeer.STATE_CLOSED:
+			break
+		await get_tree().process_frame
+	if multiplayer.multiplayer_peer == peer:
+		multiplayer.multiplayer_peer = null
+	peer.close()
+	if _closing_peer == peer:
+		_closing_peer = null
+		_intentional_shutdown = false
 
 func _watch_connection_timeout(attempt: int) -> void:
 	await get_tree().create_timer(CONNECTION_TIMEOUT_SECONDS).timeout
@@ -213,6 +253,8 @@ func _on_peer_connected(peer_id: int) -> void:
 	peer_connected.emit(peer_id)
 
 func _on_peer_disconnected(peer_id: int) -> void:
+	if _intentional_shutdown:
+		return
 	_pending_auth_peers.erase(peer_id)
 	if _mode == &"online_server":
 		if not _authenticated_peers.has(peer_id):
@@ -237,6 +279,8 @@ func _on_connection_failed() -> void:
 	connection_failed.emit()
 
 func _on_server_disconnected() -> void:
+	if _intentional_shutdown:
+		return
 	_connection_pending = false
 	_active = false
 	status_changed.emit("Se ha perdido la conexión con el servidor.")
