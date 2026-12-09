@@ -55,7 +55,8 @@ func _run_tests() -> void:
 	_expect(is_instance_valid(main.get("menu")), "El menú principal debe estar disponible.")
 
 	var world: Node = main.get_node("World")
-	main.call("apply_game_snapshot", true, PackedInt32Array([0, 2]), false)
+	main.call("apply_game_snapshot", true, PackedInt32Array([0, 2]), false, 1, Vector3(0.0, 0.0, -32.0), 47.5)
+	_expect(absf(float(main.get("_run_elapsed_seconds")) - 47.5) < 0.01, "El snapshot de sesión debe sincronizar el cronómetro autoritativo para el cliente.")
 	_expect(bool(main.get("_gate_open")), "El snapshot debe restaurar el estado de la puerta.")
 	_expect(int(world.call("get_visible_hearts")) == 1, "El snapshot debe restaurar los coleccionables ya encontrados.")
 	main.call("apply_game_snapshot", false, PackedInt32Array(), false)
@@ -97,6 +98,15 @@ func _run_tests() -> void:
 	_expect(bool(main.get("_game_started")), "El modo práctica debe iniciar la partida.")
 	_expect(is_instance_valid(main.get("local_player")), "El modo práctica debe crear el jugador local.")
 	_expect(is_instance_valid(main.get("hud")), "El modo práctica debe crear el HUD.")
+	_expect(main.menu.find_child("ContinueAdventureButton", true, false) == null, "Una partida nueva no debe ofrecer continuar antes de haber guardado progreso.")
+	var run_hud: GameHUD = main.get("hud") as GameHUD
+	run_hud.call("update_run_status", 65.0, 1, 2, 59.0)
+	var run_status: Label = run_hud.get("_run_label") as Label
+	_expect(run_status.text.contains("01:05") and run_status.text.contains("00:59"), "El HUD debe mostrar el tiempo de la partida y el récord.")
+	run_hud.call("show_victory", 65.0, 2, 3, 59.0, "PLATA")
+	_expect(run_hud.get("_status_label").text.contains("PLATA"), "La pantalla de resultado debe mostrar el rango obtenido.")
+	_expect(run_status.text.contains("02"), "La pantalla de resultado debe conservar el resumen de coleccionables y tiempo.")
+
 	_expect(is_instance_valid(main.get("main_camera")), "La cámara de juego debe estar disponible.")
 	_expect(is_instance_valid(main.get("_camera_raycast")), "La cámara debe tener detección de obstáculos para evitar atravesar paredes.")
 	if is_instance_valid(main.get("main_camera")):
