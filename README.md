@@ -11,6 +11,8 @@ Juntos es una aventura cooperativa 3D para dos personas, con Android como primer
 - Menú principal simplificado con una acción clara para jugar; práctica/continuar, LAN, online y ajustes aparecen en pantallas secundarias.
 - Nivel de prueba con dos pulsadores, puerta cooperativa, obstáculo móvil y tres coleccionables.
 - Perfil local y progresión de nivel: nueva partida/continuar, checkpoints, reaparición, recuerdos persistentes, cronómetro, récord y rango final.
+- Inventario de sesión extensible con definiciones de objetos, acumulación, consumo y reconstrucción desde el progreso guardado.
+- Gestor de objetivos con estados, progreso, restauración de sesión y orden distinto para práctica y cooperativo.
 - Métricas de FPS, percentiles de tiempo de fotograma, objetos, draw calls y memoria.
 - Avatar provisional y escenario de maqueta; el arte PBR y los personajes de producción siguen pendientes.
 
