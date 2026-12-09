@@ -48,6 +48,8 @@ func _run_tests() -> void:
 		_expect(sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "Las sombras deben usar dos cascadas para reducir trabajo en móviles.")
 		_expect(absf(sun.directional_shadow_max_distance - 42.0) < 0.1, "Las sombras lejanas deben limitarse al espacio de juego.")
 	_expect(is_instance_valid(world.get("gate_body")), "La puerta cooperativa debe existir.")
+	_expect(world.get("checkpoint_areas").size() == 2, "El recorrido debe crear dos puntos de control físicos.")
+	_expect(world.checkpoint_activated.is_connected(Callable(main, "_on_checkpoint_activated")), "El gestor de partida debe escuchar la activación de checkpoints.")
 	_expect(world.get_node_or_null("FinishTrigger") is Area3D, "La meta debe tener una zona física de llegada, no solo una línea decorativa.")
 	var pad_visual_list: Array = world.get("pad_visuals")
 	_expect(pad_visual_list.size() == 2, "Los dos pulsadores deben tener indicadores visuales propios.")
@@ -232,6 +234,24 @@ func _run_tests() -> void:
 	for _finish_frame in range(3):
 		await get_tree().physics_frame
 	_expect(world.call("is_player_at_finish", player), "La zona física de meta debe detectar al jugador que llega dentro de los límites.")
+
+	# Persistent gameplay systems: checkpoints, collectibles, elapsed time and resume.
+	main.call("apply_checkpoint", 1, Vector3(0.0, 0.0, -32.0))
+	_expect(int(world.call("get_active_checkpoint_id")) == 1, "El checkpoint activado debe quedar marcado en el mundo.")
+	_expect(GameProfile.get_checkpoint_id() == 1, "El checkpoint debe guardarse en el perfil local.")
+	_expect(player.checkpoint_position.is_equal_approx(Vector3(0.0, 0.0, -32.0)), "El avatar debe usar el checkpoint guardado al reaparecer.")
+	main.call("apply_heart_collected", 0)
+	_expect(GameProfile.get_collected_ids().has(0), "Los coleccionables deben persistir en el perfil.")
+	main.call("_restore_menu", "Prueba de continuación")
+	await get_tree().process_frame
+	_expect(GameProfile.has_saved_run(), "Salir de una partida incompleta debe conservar una partida reanudable.")
+	main.call("_continue_solo")
+	await get_tree().process_frame
+	player = main.get("local_player") as PlayerAvatar
+	world = main.get_node("World")
+	_expect(is_instance_valid(player), "Continuar debe volver a crear el jugador.")
+	_expect(player.global_position.distance_to(Vector3(0.0, 0.0, -32.0)) < 0.05, "Continuar debe iniciar desde el último checkpoint.")
+	_expect(GameProfile.get_collected_ids().has(0) and not world.get("heart_nodes")[0].visible, "Continuar debe restaurar los coleccionables ya encontrados.")
 
 	var monitor = PERFORMANCE_MONITOR_SCRIPT.new()
 	monitor.record_frame(0.010)
