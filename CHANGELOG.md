@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.1-modern-menu — menú principal rediseñado
+- Sustituye la pantalla inicial cargada de botones y campos técnicos por una portada visual con una acción principal JUGAR y accesos secundarios MULTIJUGADOR y AJUSTES.
+- Mueve continuar/nueva partida, conexión por Wi-Fi y conexión online a pasos separados y fáciles de entender.
+- Añade una portada con jerarquía visual, paleta de color, fondo atmosférico, paneles y botones táctiles de alto contraste.
+- Añade un diseño adaptable entre orientación horizontal y vertical.
+- Añade controles accesibles para sensibilidad del joystick y respuesta de cámara desde el menú.
+- Amplía las pruebas para verificar navegación de páginas y que los campos de red no saturen el inicio.
+
+
 ## 0.4.0-game-systems-foundation — perfil, progreso y ciclo completo de nivel
 - Completa la salida del HUD con tiempo de partida, récord, progreso y rango de finalización.
 - Corrige la sincronización del cronómetro autoritativo en el servidor dedicado y en los snapshots de clientes que se incorporan tarde.
