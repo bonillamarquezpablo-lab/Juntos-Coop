@@ -41,3 +41,6 @@ Implementado en esta rama:
 - Medir CPU/GPU, P50/P95 de frame time, memoria, temperatura y consumo en 15 minutos.
 - Objetivo de 60 FPS en dispositivos compatibles y modo estable de 30 FPS en hardware limitado, sin reducir automáticamente la calidad antes de perfilar.
 - No fusionar a `main` ni publicar una versión como estable hasta que CI y pruebas físicas cubran el flujo completo.
+
+
+La matriz completa de sistemas, activos de arte y criterios de aceptación está en docs/PRODUCTION_FOUNDATION.md.
