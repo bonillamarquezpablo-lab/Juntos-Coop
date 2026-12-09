@@ -304,7 +304,9 @@ func _update_day_night() -> void:
 	var sun_altitude := asin(clampf(sun_height, -1.0, 1.0))
 	var sun_azimuth := phase * TAU - PI * 0.5
 	_sun_light.rotation = Vector3(-sun_altitude, sun_azimuth, 0.0)
-	_moon_light.rotation = _sun_light.rotation + Vector3(PI, PI, 0.0)
+	# Invert the sun's pitch and rotate its azimuth by 180 degrees so the
+	# lunar fill illuminates from the opposite side during the night.
+	_moon_light.rotation = Vector3(-_sun_light.rotation.x, _sun_light.rotation.y + PI, 0.0)
 
 	var daylight := _smooth_transition(-0.16, 0.20, sun_height)
 	var night := 1.0 - daylight
