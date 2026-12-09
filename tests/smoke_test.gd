@@ -174,6 +174,12 @@ func _run_tests() -> void:
 		_expect(world.get_node_or_null(region_name) != null, "Debe existir la zona del mundo: " + region_name)
 	for route_name in ["RouteToForest", "RouteToMountains", "RouteToCoast", "RouteToDepths"]:
 		_expect(world.get_node_or_null(route_name) != null, "El campamento debe tener una ruta continua hacia " + route_name)
+	var side_rail_count := 0
+	for world_child in world.get_children():
+		if String(world_child.name).begins_with("SideRail"):
+			side_rail_count += 1
+			_expect(not (world_child is StaticBody3D), "Las antiguas barandillas no deben bloquear la salida lateral hacia las regiones abiertas.")
+	_expect(side_rail_count == 2, "El recorrido central puede conservar sus referencias visuales sin cerrar el mundo.")
 	_expect(world.get_node_or_null("Campfire/CampfireLight") is OmniLight3D, "El campamento debe tener un fuego central iluminado.")
 	_expect(world.get_node_or_null("CampTentNorth") is Node3D and world.get_node_or_null("CampTentEast") is Node3D, "El campamento debe incluir refugios visibles.")
 	var regional_forest := world.get_node_or_null("ForestRegionCanopies") as MultiMeshInstance3D
