@@ -84,6 +84,9 @@ func _run_online_test() -> void:
 		return
 
 	print("JUNTOS_ONLINE_TEST: PASS · código válido, dos avatares y movimiento remoto replicado (local %.2f m, remoto %.2f m)." % [local_moved, remote_moved])
+	var stagger_seconds := maxf(0.0, OS.get_environment("JUNTOS_TEST_EXIT_DELAY").to_float())
+	if stagger_seconds > 0.0:
+		await get_tree().create_timer(stagger_seconds).timeout
 	NetworkSession.shutdown(false)
 	await get_tree().create_timer(1.1).timeout
 	get_tree().quit(0)
