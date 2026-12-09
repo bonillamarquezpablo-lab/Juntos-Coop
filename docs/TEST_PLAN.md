@@ -11,6 +11,11 @@
 - [ ] El APK Android arm64 se exporta, firma y alinea correctamente.
 
 ## Joystick táctil
+- [ ] El dedo se convierte correctamente de coordenadas del viewport a coordenadas locales del pad.
+- [ ] El personaje se desplaza realmente en el mundo al mover el mando del HUD.
+- [ ] El botón SALTAR envía una orden al jugador y produce velocidad vertical positiva.
+- [ ] Movimiento y salto funcionan simultáneamente con dos dedos.
+- [ ] La pausa y la pérdida de foco limpian entradas retenidas.
 - [ ] Centro y zona muerta sin movimiento accidental.
 - [ ] Direcciones cardinales y diagonales con recorrido limitado.
 - [ ] Arrastrar y soltar el dedo sin pérdida del control ni movimiento residual.
