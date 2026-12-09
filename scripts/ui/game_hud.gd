@@ -13,6 +13,7 @@ var move_vector: Vector2 = Vector2.ZERO
 var sprint_active: bool = false
 var is_paused: bool = false
 var _jump_pending: bool = false
+var jump_held: bool = false
 var _jump_touch_index: int = -1
 var _move_touch_index: int = -1
 var _sprint_touch_index: int = -1
@@ -332,6 +333,7 @@ func _release_sprint_mouse() -> void:
 func _press_jump() -> void:
 	if is_paused:
 		return
+	jump_held = true
 	_jump_pending = true
 	_jump_button.modulate = Color(0.78, 1.0, 0.93, 1.0)
 	jump_requested.emit()
@@ -340,10 +342,12 @@ func _release_jump_touch(index: int) -> void:
 	if index != _jump_touch_index:
 		return
 	_jump_touch_index = -1
+	jump_held = false
 	_jump_button.modulate = Color.WHITE
 
 func _release_jump_mouse() -> void:
 	_jump_mouse_active = false
+	jump_held = false
 	_jump_button.modulate = Color.WHITE
 
 func consume_jump_request() -> bool:
@@ -355,12 +359,14 @@ func update_metrics(snapshot: Dictionary, player_count: int, hearts_collected: i
 	if not is_instance_valid(_metrics_label):
 		return
 	var fps := int(snapshot.get("fps", 0))
+	var average_ms := float(snapshot.get("frame_ms_avg", 0.0))
 	var p95_ms := float(snapshot.get("frame_ms_p95", 0.0))
+	var p99_ms := float(snapshot.get("frame_ms_p99", 0.0))
 	var max_ms := float(snapshot.get("frame_ms_max", 0.0))
 	var render_objects := int(snapshot.get("render_objects", 0))
 	var draw_calls := int(snapshot.get("draw_calls", 0))
 	var memory_mb := float(snapshot.get("static_memory_mb", 0.0))
-	_metrics_label.text = "%d FPS · P95 %.1f ms · Pico %.1f ms · Obj %d · Draw %d · %.0f MB · Jugadores %d/2 · Recuerdos %d/3" % [fps, p95_ms, max_ms, render_objects, draw_calls, memory_mb, player_count, hearts_collected]
+	_metrics_label.text = "%d FPS · %.1f ms media · P95 %.1f · P99 %.1f · Pico %.1f · Draw %d · %.0f MB" % [fps, average_ms, p95_ms, p99_ms, max_ms, draw_calls, memory_mb]
 
 func set_network_status(message: String) -> void:
 	if is_instance_valid(_objective_label):
@@ -511,6 +517,7 @@ func _return_to_menu() -> void:
 func _clear_control_state() -> void:
 	move_vector = Vector2.ZERO
 	_jump_pending = false
+	jump_held = false
 	_jump_touch_index = -1
 	_move_touch_index = -1
 	_sprint_touch_index = -1
