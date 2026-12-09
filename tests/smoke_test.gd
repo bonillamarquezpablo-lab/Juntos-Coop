@@ -2,6 +2,7 @@ extends Node
 
 const MAIN_SCENE: PackedScene = preload("res://scenes/main.tscn")
 const PERFORMANCE_MONITOR_SCRIPT = preload("res://scripts/core/performance_monitor.gd")
+const JOYSTICK_SCRIPT = preload("res://scripts/ui/virtual_joystick.gd")
 
 var _failed: bool = false
 
@@ -46,6 +47,67 @@ func _run_tests() -> void:
 	_expect(main.get_node_or_null("World/ForestCanopies") != null, "El escenario debe crear copas de árboles instanciadas.")
 	_expect(main.get_node_or_null("World/PathsideRocks") != null, "El escenario debe crear rocas decorativas.")
 	_expect(main.get_node_or_null("World/LanternCaps") != null, "Los faroles deben usar una instancia agrupada para reducir draw calls.")
+
+	var joystick_layer := CanvasLayer.new()
+	main.add_child(joystick_layer)
+	var joystick: Control = JOYSTICK_SCRIPT.new()
+	joystick_layer.add_child(joystick)
+	joystick.size = Vector2(164.0, 164.0)
+	var joystick_center := joystick.size * 0.5
+	var joystick_radius := minf(joystick.size.x, joystick.size.y) * 0.36
+	joystick.call("_update_from_position", joystick_center)
+	_expect((joystick.get("value") as Vector2).is_zero_approx(), "El centro del joystick no debe generar movimiento.")
+	joystick.call("_update_from_position", joystick_center + Vector2(joystick_radius * 0.05, 0.0))
+	_expect((joystick.get("value") as Vector2).is_zero_approx(), "La zona muerta debe filtrar pequeños movimientos involuntarios.")
+	joystick.call("_update_from_position", joystick_center + Vector2(joystick_radius * 0.60, 0.0))
+	var joystick_value: Vector2 = joystick.get("value")
+	_expect(joystick_value.x > 0.45 and absf(joystick_value.y) < 0.01, "El joystick debe conservar la dirección y dosificar el recorrido.")
+	joystick.call("_update_from_position", joystick_center + Vector2(joystick_radius * 2.0, 0.0))
+	joystick_value = joystick.get("value")
+	_expect(absf(joystick_value.length() - 1.0) < 0.001, "El joystick debe limitar la salida al máximo sin exceder la unidad.")
+	joystick.call("_update_from_position", joystick_center + Vector2(joystick_radius * 2.0, -joystick_radius * 2.0))
+	joystick_value = joystick.get("value")
+	_expect(absf(joystick_value.length() - 1.0) < 0.001 and joystick_value.x > 0.0 and joystick_value.y < 0.0, "La diagonal debe normalizarse sin perder dirección.")
+
+	var touch_down := InputEventScreenTouch.new()
+	touch_down.index = 4
+	touch_down.pressed = true
+	touch_down.position = joystick_center + Vector2(joystick_radius * 0.7, 0.0)
+	joystick.call("_gui_input", touch_down)
+	_expect(int(joystick.get("_touch_index")) == 4, "El joystick debe capturar el primer dedo que lo toca.")
+	var second_touch := InputEventScreenTouch.new()
+	second_touch.index = 8
+	second_touch.pressed = true
+	second_touch.position = joystick_center + Vector2(0.0, -joystick_radius)
+	joystick.call("_gui_input", second_touch)
+	_expect(int(joystick.get("_touch_index")) == 4, "Un segundo dedo no debe robar el control del joystick.")
+	var touch_drag := InputEventScreenDrag.new()
+	touch_drag.index = 4
+	touch_drag.position = joystick_center + Vector2(0.0, -joystick_radius * 2.0)
+	joystick.call("_gui_input", touch_drag)
+	joystick_value = joystick.get("value")
+	_expect(joystick_value.y < -0.99, "El arrastre del dedo activo debe actualizar la dirección hasta el límite.")
+	var unrelated_release := InputEventScreenTouch.new()
+	unrelated_release.index = 8
+	unrelated_release.pressed = false
+	joystick.call("_gui_input", unrelated_release)
+	_expect(int(joystick.get("_touch_index")) == 4, "Soltar otro dedo no debe liberar el joystick.")
+	var touch_release := InputEventScreenTouch.new()
+	touch_release.index = 4
+	touch_release.pressed = false
+	joystick.call("_gui_input", touch_release)
+	_expect(int(joystick.get("_touch_index")) == -1 and (joystick.get("value") as Vector2).is_zero_approx(), "Al levantar el dedo el joystick debe volver inmediatamente al centro.")
+	var canceled_touch := InputEventScreenTouch.new()
+	canceled_touch.index = 9
+	canceled_touch.pressed = true
+	canceled_touch.position = joystick_center + Vector2(joystick_radius, 0.0)
+	joystick.call("_gui_input", canceled_touch)
+	canceled_touch.pressed = false
+	canceled_touch.canceled = true
+	joystick.call("_gui_input", canceled_touch)
+	_expect(int(joystick.get("_touch_index")) == -1 and (joystick.get("value") as Vector2).is_zero_approx(), "Un toque cancelado debe liberar la dirección para evitar movimiento atascado.")
+	joystick.call("_release_all_inputs")
+	joystick_layer.queue_free()
 
 	main.call("_start_solo")
 	_expect(bool(main.get("_game_started")), "El modo práctica debe iniciar la partida.")
