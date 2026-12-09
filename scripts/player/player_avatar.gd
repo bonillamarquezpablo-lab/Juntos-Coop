@@ -17,6 +17,8 @@ var _move_input: Vector2 = Vector2.ZERO
 var _jump_requested: bool = false
 var _was_airborne: bool = false
 var _landing_timer: float = 0.0
+var _rendered_facing_yaw: float = 0.0
+var _facing_initialized: bool = false
 var _visual_root: Node3D
 var _locomotion: HumanoidLocomotion
 var _synchronizer: MultiplayerSynchronizer
@@ -35,10 +37,15 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not is_instance_valid(_visual_root):
 		return
-	# Facing is replicated as one scalar; remote peers rotate the visual rig locally.
-	_visual_root.rotation.y = facing_yaw
+	# Smooth the 20 Hz replicated heading before it reaches the rendered rig.
+	if not _facing_initialized:
+		_rendered_facing_yaw = facing_yaw
+		_facing_initialized = true
+	else:
+		_rendered_facing_yaw = lerp_angle(_rendered_facing_yaw, facing_yaw, 1.0 - exp(-delta * 18.0))
+	_visual_root.rotation.y = _rendered_facing_yaw
 	if is_instance_valid(_locomotion):
-		_locomotion.update_motion(delta, locomotion_speed, animation_state, facing_yaw)
+		_locomotion.update_motion(delta, locomotion_speed, animation_state, _rendered_facing_yaw)
 
 func set_move_input(value: Vector2) -> void:
 	_move_input = value.limit_length(1.0)
