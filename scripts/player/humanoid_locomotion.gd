@@ -1,8 +1,8 @@
 extends Node
 class_name HumanoidLocomotion
 
-# Lightweight procedural humanoid gait. The controller is deliberately separate
-# from the visible mesh so a later GLB rig can bind the same motion profile.
+# Procedural gait controller. It only stores references to an already-built rig
+# and updates a fixed set of transforms; it creates no nodes or arrays per frame.
 const TAU_VALUE: float = TAU
 
 var _visual_root: Node3D
@@ -25,6 +25,8 @@ var _phase: float = 0.0
 var _idle_clock: float = 0.0
 var _gait_blend: float = 0.0
 var _landing_amount: float = 0.0
+var _previous_speed: float = 0.0
+var _previous_facing_yaw: float = 0.0
 
 func bind_rig(rig: Dictionary) -> bool:
 	_visual_root = rig.get("visual_root") as Node3D
@@ -57,101 +59,134 @@ func bind_rig(rig: Dictionary) -> bool:
 func notify_landing() -> void:
 	_landing_amount = 1.0
 
-func update_motion(delta: float, horizontal_speed: float, state: StringName) -> void:
+func update_motion(delta: float, horizontal_speed: float, state: StringName, facing_yaw: float = 0.0) -> void:
 	if not _bound or delta <= 0.0:
 		return
 
 	_idle_clock += delta
 	var is_walking: bool = state == &"Walk" or state == &"Run"
+	var is_jumping: bool = state == &"Jump"
+	var is_falling: bool = state == &"Fall"
+	var is_airborne: bool = is_jumping or is_falling
 	var target_gait: float = 1.0 if is_walking else 0.0
 	_gait_blend = lerpf(_gait_blend, target_gait, 1.0 - exp(-delta * 9.0))
 	_landing_amount = move_toward(_landing_amount, 0.0, delta * 4.8)
 
+	var speed_ratio := clampf(horizontal_speed / 6.2, 0.0, 1.0)
 	var run_weight := clampf((horizontal_speed - 2.8) / 3.4, 0.0, 1.0)
-	if is_walking:
-		var cadence := lerpf(1.55, 2.45, run_weight)
+	var acceleration := clampf((horizontal_speed - _previous_speed) / delta, -14.0, 14.0)
+	var yaw_delta := wrapf(facing_yaw - _previous_facing_yaw + PI, 0.0, TAU_VALUE) - PI
+	var turn_rate := clampf(yaw_delta / delta, -5.5, 5.5)
+	var turn_weight := clampf(turn_rate / 5.5, -1.0, 1.0)
+
+	# Cadence follows actual speed instead of switching between two fixed clips.
+	if is_walking and horizontal_speed > 0.05:
+		var cadence := clampf(horizontal_speed / 1.8, 0.75, 2.7)
 		_phase = fposmod(_phase + delta * TAU_VALUE * cadence, TAU_VALUE)
 
-	var left_step := sin(_phase)
-	var right_step := sin(_phase + PI)
-	var stride := lerpf(0.30, 0.47, run_weight)
+	var left_phase := _phase
+	var right_phase := fposmod(_phase + PI, TAU_VALUE)
+	var left_step := sin(left_phase)
+	var right_step := sin(right_phase)
+	var left_lift := maxf(0.0, left_step)
+	var right_lift := maxf(0.0, right_step)
+	var stride := lerpf(0.22, 0.48, run_weight)
 	var gait := _gait_blend
 	var double_bounce := absf(sin(_phase * 2.0))
-	var idle_breath := sin(_idle_clock * 1.7) * 0.012
-	var body_bob := double_bounce * lerpf(0.012, 0.038, run_weight) * gait
-	var side_sway := sin(_phase) * 0.018 * gait
+	var idle_breath := sin(_idle_clock * 1.65) * 0.012 * (1.0 - gait)
+	var idle_weight_shift := sin(_idle_clock * 0.72) * 0.006 * (1.0 - gait)
+	var body_bob := double_bounce * lerpf(0.008, 0.042, run_weight) * gait
+	var side_sway := sin(_phase) * lerpf(0.012, 0.024, run_weight) * gait
+	var air_pitch := -0.16 if is_jumping else 0.13 if is_falling else 0.0
+	var acceleration_lean := clampf(acceleration / 14.0, -1.0, 1.0) * 0.055
 
-	var is_jumping: bool = state == &"Jump"
-	var is_falling: bool = state == &"Fall"
-	var air_blend: float = 1.0 if is_jumping or is_falling else 0.0
-	var air_pitch: float = -0.13 if is_jumping else 0.12 if is_falling else 0.0
-
-	# Pelvis and torso counter-rotate to reduce the mechanical "whole-body" swing.
+	# Pelvis, torso and head counterbalance one another during each step and turn.
 	_pelvis.position.y = 0.92 + body_bob + idle_breath - 0.075 * _landing_amount
-	_pelvis.rotation = Vector3(0.0, sin(_phase) * 0.026 * gait, side_sway * 0.65)
-
-	_torso.rotation = Vector3(
-		-0.075 * gait + air_pitch * air_blend + 0.105 * _landing_amount,
-		-sin(_phase) * 0.018 * gait,
-		-side_sway * 0.55
-	)
-	_head.rotation = Vector3(
-		-_torso.rotation.x * 0.34 + sin(_idle_clock * 1.7) * 0.008,
+	_pelvis.position.x = idle_weight_shift
+	_pelvis.rotation = Vector3(
 		0.0,
-		-_torso.rotation.z * 0.32
+		sin(_phase) * 0.038 * gait + turn_rate * 0.012,
+		side_sway * 0.72
+	)
+	_torso.position.y = 0.20 + idle_breath * 0.45
+	_torso.rotation = Vector3(
+		-0.035 * speed_ratio - acceleration_lean - 0.065 * gait + air_pitch + 0.105 * _landing_amount,
+		-sin(_phase) * 0.026 * gait - turn_rate * 0.018,
+		-side_sway * 0.72 - turn_weight * 0.075
+	)
+	_torso.scale.y = 1.0 - 0.035 * _landing_amount
+	_head.rotation = Vector3(
+		-_torso.rotation.x * 0.28 + sin(_idle_clock * 1.65) * 0.006,
+		-clampf(turn_rate * 0.022, -0.12, 0.12),
+		-_torso.rotation.z * 0.26
 	)
 	_visual_root.position.x = side_sway * 0.35
 
-	# Two-segment legs: hip swing, knee lift and ankle compensation.
-	var left_lift := maxf(0.0, left_step)
-	var right_lift := maxf(0.0, right_step)
+	# Alternating thigh swing plus knee flexion lifts the foot clear of the floor.
 	_left_hip.rotation = Vector3(
-		left_step * stride * gait + 0.13 * air_blend,
+		left_step * stride * gait + 0.15 * float(is_airborne),
 		0.0,
 		-0.018 * gait
 	)
 	_right_hip.rotation = Vector3(
-		right_step * stride * gait + 0.13 * air_blend,
+		right_step * stride * gait + 0.15 * float(is_airborne),
 		0.0,
 		0.018 * gait
 	)
 	_left_knee.rotation = Vector3(
-		-0.78 * left_lift * gait - 0.42 * air_blend - 0.22 * _landing_amount,
+		-0.84 * left_lift * gait - 0.46 * float(is_airborne) - 0.24 * _landing_amount,
 		0.0,
 		0.0
 	)
 	_right_knee.rotation = Vector3(
-		-0.78 * right_lift * gait - 0.42 * air_blend - 0.22 * _landing_amount,
+		-0.84 * right_lift * gait - 0.46 * float(is_airborne) - 0.24 * _landing_amount,
 		0.0,
 		0.0
 	)
+
+	# Ankles roll from heel contact through toe-off. During swing the foot tucks
+	# up; during stance its pitch follows a smooth heel-to-toe progression.
+	var left_foot_pitch := _foot_pitch_for_phase(left_phase)
+	var right_foot_pitch := _foot_pitch_for_phase(right_phase)
+	_left_ankle.position.y = -0.42 + left_lift * 0.105 * gait + 0.035 * float(is_airborne)
+	_right_ankle.position.y = -0.42 + right_lift * 0.105 * gait + 0.035 * float(is_airborne)
 	_left_ankle.rotation = Vector3(
-		-_left_hip.rotation.x * 0.48 - _left_knee.rotation.x * 0.22,
+		-_left_hip.rotation.x * 0.38 - _left_knee.rotation.x * 0.20 + left_foot_pitch * gait - 0.18 * float(is_airborne),
 		0.0,
-		0.0
+		-0.025 * gait
 	)
 	_right_ankle.rotation = Vector3(
-		-_right_hip.rotation.x * 0.48 - _right_knee.rotation.x * 0.22,
+		-_right_hip.rotation.x * 0.38 - _right_knee.rotation.x * 0.20 + right_foot_pitch * gait - 0.18 * float(is_airborne),
 		0.0,
-		0.0
+		0.025 * gait
 	)
 
-	# Arms swing opposite to the legs; elbows stay softly flexed.
-	var arm_swing := stride * 0.72
+	# Arm swing is opposite to the legs; shoulder roll balances turns and elbows
+	# stay flexed instead of rotating as rigid straight rods.
+	var arm_swing := stride * 0.78
 	_left_shoulder.rotation = Vector3(
-		-right_step * arm_swing * gait - 0.12 * air_blend,
+		-right_step * arm_swing * gait - 0.16 * float(is_airborne),
 		0.0,
-		-0.045 - 0.22 * air_blend
+		-0.045 - turn_weight * 0.035 - 0.22 * float(is_airborne)
 	)
 	_right_shoulder.rotation = Vector3(
-		-left_step * arm_swing * gait - 0.12 * air_blend,
+		-left_step * arm_swing * gait - 0.16 * float(is_airborne),
 		0.0,
-		0.045 + 0.22 * air_blend
+		0.045 - turn_weight * 0.035 + 0.22 * float(is_airborne)
 	)
-	_left_elbow.rotation = Vector3(-0.10 - 0.20 * right_lift * gait, 0.0, 0.0)
-	_right_elbow.rotation = Vector3(-0.10 - 0.20 * left_lift * gait, 0.0, 0.0)
+	_left_elbow.rotation = Vector3(-0.12 - 0.22 * right_lift * gait - 0.12 * float(is_airborne), 0.0, 0.0)
+	_right_elbow.rotation = Vector3(-0.12 - 0.22 * left_lift * gait - 0.12 * float(is_airborne), 0.0, 0.0)
 
-	# A compact landing compression gives jumps a readable impact without
-	# adding physics bodies, per-bone animation tracks or runtime allocations.
-	if air_blend > 0.0:
-		_pelvis.position.y -= 0.025 * air_blend
+	_previous_speed = horizontal_speed
+	_previous_facing_yaw = facing_yaw
+
+func _foot_pitch_for_phase(phase: float) -> float:
+	var cycle := fposmod(phase, TAU_VALUE)
+	var progress: float
+	if cycle < PI:
+		progress = cycle / PI
+		progress = progress * progress * (3.0 - 2.0 * progress)
+		return lerpf(0.22, -0.16, progress)
+	progress = (cycle - PI) / PI
+	progress = progress * progress * (3.0 - 2.0 * progress)
+	return lerpf(-0.16, 0.25, progress)
