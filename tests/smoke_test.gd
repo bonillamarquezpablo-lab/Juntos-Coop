@@ -27,6 +27,9 @@ func _run_tests() -> void:
 
 	# Persistent profile lifecycle: new run, checkpoint, collectible, elapsed time,
 	# completion record and bounded settings must all survive ConfigFile saves.
+	# Keep the menu regression deterministic even when a developer's profile
+	# contains a previously saved run.
+	GameProfile.clear_level_progress(GameProfile.DEFAULT_LEVEL_ID)
 	var profile_test_id := "ci_profile_lifecycle"
 	GameProfile.clear_level_progress(profile_test_id)
 	GameProfile.begin_new_run(profile_test_id)
@@ -125,6 +128,9 @@ func _run_tests() -> void:
 	var initial_menu: MainMenu = main.get("menu") as MainMenu
 	_expect(initial_menu.find_child("PlayButton", true, false) is Button, "El menú inicial debe presentar una única acción principal para empezar.")
 	_expect(initial_menu.find_child("MultiplayerButton", true, false) is Button, "El menú inicial debe ofrecer multijugador como una opción secundaria.")
+	var quick_actions := initial_menu.find_child("QuickActions", true, false) as HBoxContainer
+	_expect(is_instance_valid(quick_actions) and quick_actions.get_child_count() == 2, "La pantalla inicial debe agrupar cooperativo y ajustes en una única fila secundaria.")
+	_expect(initial_menu.find_child("SettingsButton", true, false).text == "⚙", "Los ajustes deben ocupar un acceso compacto, no otro botón principal.")
 	_expect(initial_menu.find_child("HostGameButton", true, false) == null and initial_menu.find_child("JoinLocalButton", true, false) == null, "Las opciones de red no deben saturar la pantalla inicial.")
 	initial_menu.call("_show_play_options")
 	_expect(initial_menu.find_child("NewGameButton", true, false) is Button, "La pantalla de aventura debe ofrecer nueva partida.")
