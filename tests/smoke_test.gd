@@ -136,6 +136,24 @@ func _run_tests() -> void:
 		await get_tree().physics_frame
 	_expect(player.locomotion_speed > 4.15, "El joystick a fondo debe llevar al personaje a correr.")
 	_expect(player.animation_state == &"Run", "La velocidad máxima debe utilizar la animación de carrera.")
+	# While a foot is in stance, its ankle pivot must remain on the captured
+	# world-space support target rather than skating with the moving pelvis.
+	var grounded_locomotion: Node = player.get_node("HumanoidLocomotion")
+	var planted_foot_verified := false
+	for _contact_frame in range(24):
+		await get_tree().physics_frame
+		if bool(grounded_locomotion.get("_left_planted")):
+			var left_anchor: Vector3 = grounded_locomotion.get("_left_plant_world")
+			_expect(left_ankle.global_position.distance_to(left_anchor) < 0.12, "El tobillo izquierdo debe conservar su punto de apoyo mientras el cuerpo avanza.")
+			planted_foot_verified = true
+			break
+		if bool(grounded_locomotion.get("_right_planted")):
+			var right_anchor: Vector3 = grounded_locomotion.get("_right_plant_world")
+			_expect(right_ankle.global_position.distance_to(right_anchor) < 0.12, "El tobillo derecho debe conservar su punto de apoyo mientras el cuerpo avanza.")
+			planted_foot_verified = true
+			break
+	_expect(planted_foot_verified, "La marcha debe entrar en una fase de apoyo real.")
+
 	hud.move_vector = Vector2.ZERO
 	for _brake_frame in range(45):
 		await get_tree().physics_frame
