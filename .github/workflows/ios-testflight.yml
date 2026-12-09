@@ -1,0 +1,157 @@
+name: iOS TestFlight IPA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: juntos-ios-testflight
+  cancel-in-progress: false
+
+jobs:
+  build-ios:
+    name: Build and verify signed iOS IPA
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      IOS_APP_STORE_TEAM_ID: ${{ secrets.IOS_APP_STORE_TEAM_ID }}
+      IOS_DISTRIBUTION_CERTIFICATE_BASE64: ${{ secrets.IOS_DISTRIBUTION_CERTIFICATE_BASE64 }}
+      IOS_DISTRIBUTION_CERTIFICATE_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_CERTIFICATE_PASSWORD }}
+      IOS_APP_STORE_PROFILE_BASE64: ${{ secrets.IOS_APP_STORE_PROFILE_BASE64 }}
+      IOS_KEYCHAIN_PASSWORD: ${{ secrets.IOS_KEYCHAIN_PASSWORD }}
+      IOS_BUNDLE_ID: com.bonillamarquezpablo.juntos
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Validate Apple signing secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in IOS_APP_STORE_TEAM_ID IOS_DISTRIBUTION_CERTIFICATE_BASE64 IOS_DISTRIBUTION_CERTIFICATE_PASSWORD IOS_APP_STORE_PROFILE_BASE64 IOS_KEYCHAIN_PASSWORD; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Falta el secreto de GitHub: ${name}"
+              exit 1
+            fi
+          done
+          if [[ ! "$IOS_APP_STORE_TEAM_ID" =~ ^[A-Z0-9]{10}$ ]]; then
+            echo "::error::IOS_APP_STORE_TEAM_ID debe ser el Team ID de Apple de 10 caracteres."
+            exit 1
+          fi
+
+      - name: Set up Godot 4.7.2 and export templates
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: true
+
+      - name: Configure Apple signing certificate and provisioning profile
+        id: signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          SIGNING_DIR="$RUNNER_TEMP/juntos-ios-signing"
+          mkdir -p "$SIGNING_DIR" "$HOME/Library/MobileDevice/Provisioning Profiles"
+          CERTIFICATE_PATH="$SIGNING_DIR/apple-distribution.p12"
+          PROFILE_PATH="$SIGNING_DIR/app-store.mobileprovision"
+          KEYCHAIN_PATH="$SIGNING_DIR/juntos-signing.keychain-db"
+
+          printf '%s' "$IOS_DISTRIBUTION_CERTIFICATE_BASE64" | base64 --decode > "$CERTIFICATE_PATH"
+          printf '%s' "$IOS_APP_STORE_PROFILE_BASE64" | base64 --decode > "$PROFILE_PATH"
+
+          security create-keychain -p "$IOS_KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$IOS_KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security import "$CERTIFICATE_PATH" -k "$KEYCHAIN_PATH" -P "$IOS_DISTRIBUTION_CERTIFICATE_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$IOS_KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security list-keychains -d user -s "$KEYCHAIN_PATH" "$HOME/Library/Keychains/login.keychain-db"
+          security default-keychain -d user -s "$KEYCHAIN_PATH"
+
+          security find-identity -v -p codesigning "$KEYCHAIN_PATH" | grep -q "Apple Distribution"
+
+          security cms -D -i "$PROFILE_PATH" > "$SIGNING_DIR/profile.plist"
+          PROFILE_UUID="$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$SIGNING_DIR/profile.plist")"
+          PROFILE_TEAM_ID="$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$SIGNING_DIR/profile.plist")"
+          PROFILE_APP_ID="$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$SIGNING_DIR/profile.plist")"
+          if [ "$PROFILE_TEAM_ID" != "$IOS_APP_STORE_TEAM_ID" ]; then
+            echo "::error::El provisioning profile pertenece a otro Apple Team ID."
+            exit 1
+          fi
+          if [ "$PROFILE_APP_ID" != "$IOS_APP_STORE_TEAM_ID.$IOS_BUNDLE_ID" ]; then
+            echo "::error::El App ID del provisioning profile no coincide con $IOS_BUNDLE_ID."
+            exit 1
+          fi
+          cp "$PROFILE_PATH" "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
+          echo "profile_uuid=$PROFILE_UUID" >> "$GITHUB_OUTPUT"
+
+      - name: Import project, parse scripts and run gameplay tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --editor --path . --quit
+          godot --headless --path . --quit-after 5
+          output="$(godot --headless --path . res://tests/smoke_test.tscn 2>&1)" || { echo "$output"; exit 1; }
+          echo "$output"
+          grep -q "JUNTOS_SMOKE_TEST: PASS" <<< "$output"
+
+      - name: Inject Apple Team ID into the iOS export preset
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          path = Path("export_presets.cfg")
+          content = path.read_text(encoding="utf-8")
+          placeholder = 'application/app_store_team_id="__IOS_APP_STORE_TEAM_ID__"'
+          replacement = f'application/app_store_team_id="{os.environ["IOS_APP_STORE_TEAM_ID"]}"'
+          if content.count(placeholder) != 1:
+              raise SystemExit("No se encontró exactamente el placeholder del Team ID en export_presets.cfg")
+          path.write_text(content.replace(placeholder, replacement), encoding="utf-8")
+          PY
+
+      - name: Export signed IPA for App Store Connect
+        env:
+          GODOT_IOS_PROVISIONING_PROFILE_UUID_RELEASE: ${{ steps.signing.outputs.profile_uuid }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          godot --headless --path . --export-release "iOS" build/Juntos.ipa
+          test -s build/Juntos.ipa
+
+      - name: Verify IPA signature and bundle metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/ipa-verify
+          ditto -x -k build/Juntos.ipa build/ipa-verify
+          APP_PATH="build/ipa-verify/Payload/Juntos.app"
+          test -d "$APP_PATH"
+          codesign --verify --deep --strict --verbose=2 "$APP_PATH"
+          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist")
+          SHORT_VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_PATH/Info.plist")
+          BUILD_VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP_PATH/Info.plist")
+          printf 'bundle_id=%s\nversion=%s\nbuild=%s\n' "$BUNDLE_ID" "$SHORT_VERSION" "$BUILD_VERSION" | tee build/ios-metadata.txt
+          test "$BUNDLE_ID" = "$IOS_BUNDLE_ID"
+          test "$SHORT_VERSION" = "0.4.4"
+          test "$BUILD_VERSION" = "13"
+
+      - name: Upload signed iOS IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Juntos-iOS-TestFlight-IPA
+          path: build/Juntos.ipa
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Clean signing files
+        if: always()
+        shell: bash
+        run: |
+          security delete-keychain "$RUNNER_TEMP/juntos-ios-signing/juntos-signing.keychain-db" 2>/dev/null || true
+          rm -rf "$RUNNER_TEMP/juntos-ios-signing"
