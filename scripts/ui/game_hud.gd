@@ -83,6 +83,10 @@ func _ready() -> void:
 	_joystick.offset_bottom = -30.0
 	_joystick.value_changed.connect(_on_joystick_value_changed)
 	_root.add_child(_joystick)
+	# Android touch is captured once by this HUD so the movement finger and
+	# jump finger cannot compete with the joystick's own input callback.
+	if OS.get_name() == "Android" or OS.get_name() == "iOS":
+		_joystick.set_process_input(false)
 
 	_jump_button = Button.new()
 	_jump_button.name = "JumpButton"
