@@ -293,7 +293,11 @@ func request_room_auth(room_code: String) -> void:
 	if _mode != &"online_server" or not multiplayer.is_server():
 		return
 	var peer_id := multiplayer.get_remote_sender_id()
-	if peer_id <= 1 or _authenticated_peers.has(peer_id) or not multiplayer.get_peers().has(peer_id):
+	# Only the first authentication attempt for a pending connection is accepted.
+	# This prevents repeated code guesses on the same WebSocket session.
+	if peer_id <= 1 or not _pending_auth_peers.has(peer_id):
+		return
+	if _authenticated_peers.has(peer_id) or not multiplayer.get_peers().has(peer_id):
 		return
 	var accepted := room_code == _server_room_code and _authenticated_peers.size() < MAX_PLAYERS
 	var message := "Código correcto. Entrando en la partida…" if accepted else "Código incorrecto o la partida ya está llena."
