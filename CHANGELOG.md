@@ -1,5 +1,11 @@
 # Cambios
 
+## Mantenimiento de compilación y firma (sin cambio de versión de juego)
+- Elimina la caché de GitHub Actions como almacén del keystore Android y prohíbe generar certificados sustitutivos automáticamente.
+- Exige un keystore persistente en GitHub Actions Secrets y una huella SHA-256 fijada en variables del repositorio.
+- Comprueba que el APK final conserva exactamente la huella esperada, además del alineamiento y los metadatos de versión.
+- Actualiza la validación de TestFlight para comparar contra el preset iOS actual, no contra una versión antigua codificada a mano.
+
 ## 0.8.2 — Paquete integrado (build 21)
 - Publica la integración consolidada de Juntos 0.8.1 como una nueva versión de paquete Android/iOS, con versionCode/build 21 para permitir actualizar sobre la build 20.
 - Conserva las funciones de juego, sombras dinámicas de dos cascadas, ciclo día/noche, física, locomoción, cooperativo y mundo de la 0.8.1 sin recortar contenido ni calidad.
