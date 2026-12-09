@@ -254,22 +254,23 @@ jobs:
           VERSION_CODE="$("$APKANALYZER" manifest version-code build/Juntos-debug.apk)"
 
           readarray -t PRESET_VERSION < <(python3 - <<'PY'
-          import re
           from pathlib import Path
 
           content = Path("export_presets.cfg").read_text(encoding="utf-8")
-          match = re.search(r"(?ms)^\\[preset\\.0\\.options\\]\\s*(.*?)(?=^\\[|\\Z)", content)
-          if not match:
+          parts = content.split("[preset.0.options]", 1)
+          if len(parts) != 2:
               raise SystemExit("No se encuentra [preset.0.options] en export_presets.cfg")
-          section = match.group(1)
-          values = {}
-          for key in ("version/name", "version/code"):
-              value = re.search(rf'(?m)^{re.escape(key)}="?(.*?)"?$', section)
-              if not value:
-                  raise SystemExit(f"Falta {key} en export_presets.cfg")
-              values[key] = value.group(1).strip('"')
-          print(values["version/name"])
-          print(values["version/code"])
+          section = parts[1].split("\\n[preset.", 1)[0]
+
+          def setting(name):
+              prefix = name + "="
+              for line in section.splitlines():
+                  if line.startswith(prefix):
+                      return line.split("=", 1)[1].strip().strip('"')
+              raise SystemExit(f"Falta {name} en export_presets.cfg")
+
+          print(setting("version/name"))
+          print(setting("version/code"))
           PY
           )
           EXPECTED_VERSION="${PRESET_VERSION[0]}"
