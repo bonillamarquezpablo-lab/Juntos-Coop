@@ -3,6 +3,7 @@ class_name WorldBuilder
 
 signal checkpoint_activated(checkpoint_id: int, respawn_position: Vector3)
 signal item_collected(body: Node3D, item_id: StringName, pickup_id: int)
+signal hazard_contact(body: Node3D, damage: int)
 
 const PAD_POSITIONS: Array[Vector3] = [Vector3(-3.1, 0.0, -11.2), Vector3(3.1, 0.0, -11.2)]
 const HEART_POSITIONS: Array[Vector3] = [Vector3(4.0, 0.85, -4.5), Vector3(-4.0, 0.85, -28.0), Vector3(4.2, 0.85, -42.0)]
@@ -134,6 +135,17 @@ func _build_level() -> void:
 	bar_shape.size = bar_mesh.size
 	bar_collision.shape = bar_shape
 	moving_bar.add_child(bar_collision)
+	var damage_area := Area3D.new()
+	damage_area.name = "DamageArea"
+	damage_area.collision_layer = 0
+	damage_area.collision_mask = 1
+	var damage_shape := CollisionShape3D.new()
+	var damage_box := BoxShape3D.new()
+	damage_box.size = Vector3(9.8, 1.15, 1.35)
+	damage_shape.shape = damage_box
+	damage_area.add_child(damage_shape)
+	damage_area.body_entered.connect(_on_hazard_body_entered)
+	moving_bar.add_child(damage_area)
 
 	for index: int in range(HEART_POSITIONS.size()):
 		var heart_mesh := SphereMesh.new()
@@ -361,6 +373,10 @@ func set_active_checkpoint(checkpoint_id: int) -> void:
 
 func get_active_checkpoint_id() -> int:
 	return _active_checkpoint_id
+
+func _on_hazard_body_entered(body: Node3D) -> void:
+	if is_instance_valid(body) and body.is_in_group("players"):
+		hazard_contact.emit(body, 25)
 
 func _build_item_pickups() -> void:
 	_create_item_pickup(&"healing_herb", 0, Vector3(-2.2, 0.95, -20.0))
