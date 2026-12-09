@@ -258,31 +258,68 @@ func _toggle_pause() -> void:
 
 func _build_pause_panel() -> void:
 	_pause_panel = PanelContainer.new()
+	_pause_panel.name = "PausePanel"
 	_pause_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	_pause_panel.position = Vector2(-210.0, -145.0)
-	_pause_panel.custom_minimum_size = Vector2(420.0, 290.0)
+	_pause_panel.position = Vector2(-220.0, -214.0)
+	_pause_panel.custom_minimum_size = Vector2(440.0, 428.0)
 	_pause_panel.add_theme_stylebox_override("panel", _hud_panel_style())
 	_root.add_child(_pause_panel)
+	var margins := MarginContainer.new()
+	margins.add_theme_constant_override("margin_left", 22)
+	margins.add_theme_constant_override("margin_right", 22)
+	margins.add_theme_constant_override("margin_top", 18)
+	margins.add_theme_constant_override("margin_bottom", 18)
+	_pause_panel.add_child(margins)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 16)
-	_pause_panel.add_child(column)
+	column.add_theme_constant_override("separation", 10)
+	margins.add_child(column)
 	var title := Label.new()
 	title.text = "PAUSA"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 34)
+	title.add_theme_font_size_override("font_size", 29)
 	title.add_theme_color_override("font_color", Color("#fff1d2"))
 	column.add_child(title)
 	var resume := Button.new()
+	resume.name = "ResumeButton"
 	resume.text = "CONTINUAR"
-	resume.custom_minimum_size.y = 52.0
+	resume.custom_minimum_size.y = 46.0
 	resume.pressed.connect(_toggle_pause)
 	column.add_child(resume)
+	_add_pause_setting_slider(column, "Sensibilidad del joystick", "MovementSensitivity", "movement_sensitivity", 0.65, 1.25, 0.05, 1.0)
+	_add_pause_setting_slider(column, "Respuesta de cámara", "CameraResponse", "camera_response", 4.0, 14.0, 0.5, 9.0)
 	var exit_button := Button.new()
+	exit_button.name = "ReturnToMenuButton"
 	exit_button.text = "VOLVER AL MENÚ"
-	exit_button.custom_minimum_size.y = 52.0
+	exit_button.custom_minimum_size.y = 46.0
 	exit_button.pressed.connect(_return_to_menu)
 	column.add_child(exit_button)
 	_pause_panel.visible = false
+
+func _add_pause_setting_slider(
+	parent: VBoxContainer,
+	label_text: String,
+	control_name: String,
+	setting_key: String,
+	minimum: float,
+	maximum: float,
+	step: float,
+	fallback: float
+) -> void:
+	var label := Label.new()
+	label.text = label_text
+	label.add_theme_font_size_override("font_size", 13)
+	label.add_theme_color_override("font_color", Color("#d4e4e0"))
+	parent.add_child(label)
+	var slider := HSlider.new()
+	slider.name = control_name
+	slider.min_value = minimum
+	slider.max_value = maximum
+	slider.step = step
+	slider.value = float(GameProfile.get_setting(setting_key, fallback))
+	slider.custom_minimum_size.y = 28.0
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.value_changed.connect(func(value: float) -> void: GameProfile.set_setting(setting_key, value))
+	parent.add_child(slider)
 
 func _return_to_menu() -> void:
 	_clear_control_state()
