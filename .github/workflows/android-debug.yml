@@ -1,8 +1,6 @@
 name: Android debug APK
 
 on:
-  push:
-    branches: [feat/android-foundation-v1, feat/android-phase2-telemetry-tests]
   pull_request:
     branches: [main]
   workflow_dispatch:
