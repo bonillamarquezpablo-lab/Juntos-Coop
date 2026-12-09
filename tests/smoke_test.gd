@@ -49,10 +49,11 @@ func _run_tests() -> void:
 		_expect(absf(sun.directional_shadow_max_distance - 42.0) < 0.1, "Las sombras lejanas deben limitarse al espacio de juego.")
 	_expect(is_instance_valid(world.get("gate_body")), "La puerta cooperativa debe existir.")
 	_expect(world.get_node_or_null("FinishTrigger") is Area3D, "La meta debe tener una zona física de llegada, no solo una línea decorativa.")
-	_expect((world.get("pad_visuals") as Array).size() == 2, "Los dos pulsadores deben tener indicadores visuales propios.")
+	var pad_visual_list: Array = world.get("pad_visuals")
+	_expect(pad_visual_list.size() == 2, "Los dos pulsadores deben tener indicadores visuales propios.")
 	world.call("set_pad_active", 0, true)
-	var first_pad: MeshInstance3D = (world.get("pad_visuals") as Array)[0] as MeshInstance3D
-	_expect((first_pad.material_override as StandardMaterial3D).emission.length() > 0.5, "El pulsador debe iluminarse cuando se activa.")
+	var first_pad: MeshInstance3D = pad_visual_list[0] as MeshInstance3D
+	_expect((first_pad.material_override as StandardMaterial3D).emission.r > 0.30, "El pulsador debe iluminarse cuando se activa.")
 	world.call("set_pad_active", 0, false)
 	_expect(bool(world.get("moving_bar").get("sync_to_physics")), "La barra móvil debe sincronizar su movimiento con la física.")
 
