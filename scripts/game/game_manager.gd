@@ -466,6 +466,7 @@ func _use_healing_item() -> void:
 		return
 	InventoryService.remove_item(&"healing_herb", 1)
 	local_player.heal(40)
+	GameProfile.set_inventory_item_count(&"healing_herb", InventoryService.get_count(&"healing_herb"), LEVEL_ID)
 	if is_instance_valid(hud):
 		hud.update_inventory(InventoryService.get_inventory())
 
