@@ -19,7 +19,7 @@ Esta auditoría describe el código de esta rama. Las pruebas CI no sustituyen l
 
 ## Sistemas que estaban presentes pero necesitaban completarse
 
-- **Pulsadores:** antes solo cambiaban el estado lógico al detectar jugadores; no comunicaban claramente la activación en el escenario. Se añade indicador luminoso y elevación visual.
+- **Pulsadores:** ahora tienen indicador luminoso y elevación visual. El cambio de estado se replica a ambos jugadores solo cuando cambia, sin enviar tráfico redundante cada tick.
 - **Meta:** antes la victoria se decidía por una coordenada longitudinal global, aunque había una línea dibujada. Se añade una zona física de llegada y se usa para contar a los jugadores.
 - **Obstáculo móvil:** debe sincronizar su transform con el ciclo de física para que la colisión acompañe el movimiento visual.
 - **Postura:** la cadera y el pie tenían una distancia objetivo demasiado corta para la longitud de los dos segmentos de pierna, obligando a flexionar las rodillas incluso al estar quieto. Se corrige la altura del rig y del objetivo de apoyo.
