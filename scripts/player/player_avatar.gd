@@ -96,6 +96,7 @@ func _physics_process(delta: float) -> void:
 	if _jump_buffer_remaining > 0.0 and (grounded_before_move or _coyote_remaining > 0.0):
 		velocity.y = JUMP_SPEED
 		_jump_buffer_remaining = 0.0
+		_coyote_remaining = 0.0
 	else:
 		_jump_buffer_remaining = maxf(0.0, _jump_buffer_remaining - delta)
 
