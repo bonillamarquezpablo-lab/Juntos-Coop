@@ -31,6 +31,7 @@ var _current_checkpoint_id: int = 0
 var _current_checkpoint_position: Vector3 = DEFAULT_CHECKPOINT_POSITION
 var _run_elapsed_seconds: float = 0.0
 var _elapsed_save_timer: float = 0.0
+var _run_timer_started: bool = false
 
 func _ready() -> void:
 	_dedicated_server = NetworkSession.is_dedicated_server_requested()
@@ -60,7 +61,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if _game_started and is_instance_valid(performance_monitor):
 		performance_monitor.record_frame(delta)
-	if _game_started and not _victory_reached:
+	if _game_started and _run_timer_started and not _victory_reached:
 		# The authoritative dedicated server owns the session clock. Clients
 		# advance a display clock locally, but receive the server value in snapshots
 		# and use the authoritative value when the finish event is replicated.
@@ -169,6 +170,7 @@ func _start_solo_from_profile(resume_saved_run: bool) -> void:
 	_current_checkpoint_position = GameProfile.get_checkpoint_position(LEVEL_ID)
 	_run_elapsed_seconds = GameProfile.get_elapsed_seconds(LEVEL_ID) if resume_saved_run else 0.0
 	_elapsed_save_timer = 0.0
+	_run_timer_started = true
 	if resume_saved_run:
 		for collectible_id: int in GameProfile.get_collected_ids(LEVEL_ID):
 			_collected_hearts[collectible_id] = true
@@ -198,6 +200,7 @@ func _start_host() -> void:
 	_current_checkpoint_position = DEFAULT_CHECKPOINT_POSITION
 	_run_elapsed_seconds = 0.0
 	_elapsed_save_timer = 0.0
+	_run_timer_started = true
 	world.set_active_checkpoint(0)
 	_gate_open = false
 	_victory_reached = false
@@ -229,6 +232,7 @@ func _on_connected_to_server() -> void:
 	_current_checkpoint_position = DEFAULT_CHECKPOINT_POSITION
 	_run_elapsed_seconds = 0.0
 	_elapsed_save_timer = 0.0
+	_run_timer_started = true
 	is_solo_mode = false
 	_start_game_ui("Conectado. Esperando a que aparezca el otro jugador…")
 	call_deferred("_find_local_player")
@@ -236,6 +240,9 @@ func _on_connected_to_server() -> void:
 func _on_peer_connected(peer_id: int) -> void:
 	if not multiplayer.is_server() or players.size() >= MAX_PLAYERS:
 		return
+	if _dedicated_server and not _run_timer_started:
+		_run_elapsed_seconds = 0.0
+		_run_timer_started = true
 	player_spawner.spawn(peer_id)
 	_send_game_snapshot(peer_id)
 	if is_instance_valid(hud):
@@ -265,6 +272,8 @@ func apply_game_snapshot(
 	_current_checkpoint_id = checkpoint_id
 	_current_checkpoint_position = checkpoint_position
 	_run_elapsed_seconds = maxf(elapsed_seconds, 0.0)
+	_victory_reached = victory_reached
+	_run_timer_started = true
 	world.set_active_checkpoint(checkpoint_id)
 	if not _dedicated_server:
 		GameProfile.record_checkpoint(checkpoint_id, checkpoint_position, LEVEL_ID)
@@ -281,7 +290,11 @@ func apply_game_snapshot(
 			(player_value as PlayerAvatar).set_checkpoint(checkpoint_position)
 	if is_instance_valid(hud):
 		if victory_reached:
-			hud.show_victory()
+			var progress: Dictionary = GameProfile.get_level_progress(LEVEL_ID)
+			var best_time := float(progress.get("best_time_seconds", _run_elapsed_seconds))
+			var collected_count := _collected_hearts.size()
+			var rank := "ORO" if collected_count >= 3 and _run_elapsed_seconds <= 180.0 else "PLATA" if collected_count >= 2 else "BRONCE"
+			hud.show_victory(_run_elapsed_seconds, collected_count, world.HEART_POSITIONS.size(), best_time, rank)
 		elif gate_is_open:
 			hud.set_objective("¡Puerta abierta! Avanzad juntos.")
 		elif not collected_hearts.is_empty():
@@ -501,6 +514,7 @@ func _restore_menu(message: String) -> void:
 		hud.queue_free()
 	hud = null
 	_game_started = false
+	_run_timer_started = false
 	is_solo_mode = false
 	_gate_open = false
 	_collected_hearts.clear()
