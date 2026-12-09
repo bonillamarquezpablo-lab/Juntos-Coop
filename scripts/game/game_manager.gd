@@ -60,12 +60,16 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if _game_started and is_instance_valid(performance_monitor):
 		performance_monitor.record_frame(delta)
-	if _game_started and not _dedicated_server and not _victory_reached:
+	if _game_started and not _victory_reached:
+		# The authoritative dedicated server owns the session clock. Clients
+		# advance a display clock locally, but receive the server value in snapshots
+		# and use the authoritative value when the finish event is replicated.
 		_run_elapsed_seconds += delta
-		_elapsed_save_timer += delta
-		if _elapsed_save_timer >= 10.0:
-			_elapsed_save_timer = 0.0
-			GameProfile.save_elapsed_seconds(_run_elapsed_seconds, LEVEL_ID)
+		if not _dedicated_server:
+			_elapsed_save_timer += delta
+			if _elapsed_save_timer >= 10.0:
+				_elapsed_save_timer = 0.0
+				GameProfile.save_elapsed_seconds(_run_elapsed_seconds, LEVEL_ID)
 	if not _game_started:
 		return
 	if not _dedicated_server and not is_instance_valid(local_player):
@@ -246,7 +250,7 @@ func _send_game_snapshot(peer_id: int) -> void:
 	var collected := PackedInt32Array()
 	for heart_id: Variant in _collected_hearts.keys():
 		collected.append(int(heart_id))
-	rpc_id(peer_id, "apply_game_snapshot", _gate_open, collected, _victory_reached, _current_checkpoint_id, _current_checkpoint_position)
+	rpc_id(peer_id, "apply_game_snapshot", _gate_open, collected, _victory_reached, _current_checkpoint_id, _current_checkpoint_position, _run_elapsed_seconds)
 
 @rpc("authority", "call_remote", "reliable")
 func apply_game_snapshot(
@@ -254,20 +258,24 @@ func apply_game_snapshot(
 	collected_hearts: PackedInt32Array,
 	victory_reached: bool,
 	checkpoint_id: int = 0,
-	checkpoint_position: Vector3 = DEFAULT_CHECKPOINT_POSITION
+	checkpoint_position: Vector3 = DEFAULT_CHECKPOINT_POSITION,
+	elapsed_seconds: float = 0.0
 ) -> void:
 	_gate_open = gate_is_open
 	_current_checkpoint_id = checkpoint_id
 	_current_checkpoint_position = checkpoint_position
+	_run_elapsed_seconds = maxf(elapsed_seconds, 0.0)
 	world.set_active_checkpoint(checkpoint_id)
-	GameProfile.record_checkpoint(checkpoint_id, checkpoint_position, LEVEL_ID)
+	if not _dedicated_server:
+		GameProfile.record_checkpoint(checkpoint_id, checkpoint_position, LEVEL_ID)
 	world.set_gate_open(gate_is_open)
 	world.reset_collectibles()
 	_collected_hearts.clear()
 	for heart_id: int in collected_hearts:
 		_collected_hearts[heart_id] = true
 		world.set_heart_collected(heart_id)
-		GameProfile.record_collectible(heart_id, LEVEL_ID)
+		if not _dedicated_server:
+			GameProfile.record_collectible(heart_id, LEVEL_ID)
 	for player_value in players.values():
 		if is_instance_valid(player_value):
 			(player_value as PlayerAvatar).set_checkpoint(checkpoint_position)
@@ -373,7 +381,8 @@ func apply_checkpoint(checkpoint_id: int, respawn_position: Vector3) -> void:
 	_current_checkpoint_id = checkpoint_id
 	_current_checkpoint_position = respawn_position
 	world.set_active_checkpoint(checkpoint_id)
-	GameProfile.record_checkpoint(checkpoint_id, respawn_position, LEVEL_ID)
+	if not _dedicated_server:
+		GameProfile.record_checkpoint(checkpoint_id, respawn_position, LEVEL_ID)
 	for player_value in players.values():
 		if is_instance_valid(player_value):
 			(player_value as PlayerAvatar).set_checkpoint(respawn_position)
@@ -458,7 +467,8 @@ func apply_heart_collected(heart_index: int) -> void:
 		return
 	_collected_hearts[heart_index] = true
 	world.set_heart_collected(heart_index)
-	GameProfile.record_collectible(heart_index, LEVEL_ID)
+	if not _dedicated_server:
+		GameProfile.record_collectible(heart_index, LEVEL_ID)
 	if is_instance_valid(hud):
 		hud.set_objective("Recuerdos encontrados: %d/3" % _collected_hearts.size())
 
@@ -469,14 +479,16 @@ func apply_victory(elapsed_seconds: float = -1.0, collected_count: int = -1) -> 
 	_victory_reached = true
 	var final_time := _run_elapsed_seconds if elapsed_seconds < 0.0 else elapsed_seconds
 	var final_collectibles := _collected_hearts.size() if collected_count < 0 else collected_count
-	var progress := GameProfile.complete_level(final_time, final_collectibles, LEVEL_ID)
-	var best_time := float(progress.get("best_time_seconds", final_time))
+	var best_time := final_time
+	if not _dedicated_server:
+		var progress: Dictionary = GameProfile.complete_level(final_time, final_collectibles, LEVEL_ID)
+		best_time = float(progress.get("best_time_seconds", final_time))
 	var rank := "ORO" if final_collectibles >= 3 and final_time <= 180.0 else "PLATA" if final_collectibles >= 2 else "BRONCE"
 	if is_instance_valid(hud):
 		hud.show_victory(final_time, final_collectibles, world.HEART_POSITIONS.size(), best_time, rank)
 
 func _restore_menu(message: String) -> void:
-	if _game_started and not _victory_reached:
+	if _game_started and not _victory_reached and not _dedicated_server:
 		GameProfile.save_elapsed_seconds(_run_elapsed_seconds, LEVEL_ID)
 	get_tree().paused = false
 	NetworkSession.shutdown(false)
