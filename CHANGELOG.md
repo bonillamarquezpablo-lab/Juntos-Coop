@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.8.2 — Paquete integrado (build 21)
+- Publica la integración consolidada de Juntos 0.8.1 como una nueva versión de paquete Android/iOS, con versionCode/build 21 para permitir actualizar sobre la build 20.
+- Conserva las funciones de juego, sombras dinámicas de dos cascadas, ciclo día/noche, física, locomoción, cooperativo y mundo de la 0.8.1 sin recortar contenido ni calidad.
+- Esta revisión es de integración y empaquetado: no afirma nuevas funciones jugables frente a 0.8.1.
+- La CI debe validar esta build; la prueba en dispositivos físicos sigue siendo necesaria.
+
+
 ## 0.8.1 — Ciclo día/noche y luz dinámica
 - Añade un ciclo solar continuo de 30 minutos por día de juego, con salida, cenit y puesta de sol graduales.
 - Actualiza la dirección y energía del sol, el cielo procedural, la iluminación ambiental y la niebla; mantiene sombras dinámicas en dos cascadas.
