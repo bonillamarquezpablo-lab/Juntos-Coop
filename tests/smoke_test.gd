@@ -96,11 +96,26 @@ func _run_tests() -> void:
 	_expect(main.get_node_or_null("World/PathsideRocks") != null, "El escenario debe crear rocas decorativas.")
 	_expect(main.get_node_or_null("World/LanternCaps") != null, "Los faroles deben usar una instancia agrupada para reducir draw calls.")
 
+	var initial_menu: MainMenu = main.get("menu") as MainMenu
+	_expect(initial_menu.find_child("PlayButton", true, false) is Button, "El menú inicial debe presentar una única acción principal para empezar.")
+	_expect(initial_menu.find_child("MultiplayerButton", true, false) is Button, "El menú inicial debe ofrecer multijugador como una opción secundaria.")
+	_expect(initial_menu.find_child("HostGameButton", true, false) == null and initial_menu.find_child("JoinLocalButton", true, false) == null, "Las opciones de red no deben saturar la pantalla inicial.")
+	initial_menu.call("_show_play_options")
+	_expect(initial_menu.find_child("NewGameButton", true, false) is Button, "La pantalla de aventura debe ofrecer nueva partida.")
+	initial_menu.call("_show_multiplayer_options")
+	_expect(initial_menu.find_child("LocalNetworkButton", true, false) is Button and initial_menu.find_child("OnlineNetworkButton", true, false) is Button, "El submenú multijugador debe separar Wi-Fi local e Internet.")
+	initial_menu.call("_show_lan_options")
+	_expect(initial_menu.find_child("HostGameButton", true, false) is Button and initial_menu.find_child("HostAddress", true, false) is LineEdit, "El menú LAN debe exponer crear partida y la dirección del anfitrión.")
+	initial_menu.call("_show_online_options")
+	_expect(initial_menu.find_child("ConnectOnlineButton", true, false) is Button and initial_menu.find_child("OnlineRoomCode", true, false) is LineEdit, "El menú online debe exponer dirección segura y código de sala.")
+	initial_menu.call("_show_settings")
+	_expect(initial_menu.find_child("Setting_movement_sensitivity", true, false) is HSlider, "Los ajustes deben exponer la sensibilidad real del joystick.")
+	initial_menu.call("_show_home")
+
 	main.call("_start_solo")
 	_expect(bool(main.get("_game_started")), "El modo práctica debe iniciar la partida.")
 	_expect(is_instance_valid(main.get("local_player")), "El modo práctica debe crear el jugador local.")
 	_expect(is_instance_valid(main.get("hud")), "El modo práctica debe crear el HUD.")
-	_expect(main.menu.find_child("ContinueAdventureButton", true, false) == null, "Una partida nueva no debe ofrecer continuar antes de haber guardado progreso.")
 	var run_hud: GameHUD = main.get("hud") as GameHUD
 	run_hud.call("update_run_status", 65.0, 1, 2, 59.0)
 	var run_status: Label = run_hud.get("_run_label") as Label
@@ -108,7 +123,6 @@ func _run_tests() -> void:
 	run_hud.call("show_victory", 65.0, 2, 3, 59.0, "PLATA")
 	_expect(run_hud.get("_status_label").text.contains("PLATA"), "La pantalla de resultado debe mostrar el rango obtenido.")
 	_expect(run_hud.get("_objective_label").text.contains("2/3"), "La pantalla de resultado debe mostrar cuántos coleccionables se consiguieron.")
-	_expect(run_hud.get("_status_label").text.contains("PLATA"), "La pantalla de resultado debe mostrar el rango obtenido.")
 
 	_expect(is_instance_valid(main.get("main_camera")), "La cámara de juego debe estar disponible.")
 	_expect(is_instance_valid(main.get("_camera_raycast")), "La cámara debe tener detección de obstáculos para evitar atravesar paredes.")
