@@ -77,9 +77,9 @@ func _ready() -> void:
 	subtitle.add_theme_color_override("font_color", Color("#c7d4d7"))
 	column.add_child(subtitle)
 
-	_add_section_label(column, "EMPEZAR")
-	if GameProfile.has_saved_run():
-		_add_button(column, "CONTINUAR PARTIDA", Callable(self, "_emit_continue_solo"), true)
+	_add_section_label(column, "AVENTURA")
+	if GameProfile.has_saved_run(GameProfile.DEFAULT_LEVEL_ID):
+		_add_button(column, "CONTINUAR AVENTURA", Callable(self, "_emit_continue_solo"), true)
 	_add_button(column, "NUEVA PARTIDA · PRÁCTICA", Callable(self, "_emit_play_solo"), true)
 	_add_button(column, "CREAR PARTIDA · MISMA WI-FI", Callable(self, "_emit_host"), false)
 
