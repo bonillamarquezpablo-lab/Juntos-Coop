@@ -1,6 +1,8 @@
 extends Node3D
 class_name WorldBuilder
 
+signal checkpoint_activated(checkpoint_id: int, respawn_position: Vector3)
+
 const PAD_POSITIONS: Array[Vector3] = [Vector3(-3.1, 0.0, -11.2), Vector3(3.1, 0.0, -11.2)]
 const HEART_POSITIONS: Array[Vector3] = [Vector3(4.0, 0.85, -4.5), Vector3(-4.0, 0.85, -28.0), Vector3(4.2, 0.85, -42.0)]
 
@@ -14,6 +16,9 @@ var pad_materials: Array[StandardMaterial3D] = []
 var finish_area: Area3D
 var _pad_active: Array[bool] = [false, false]
 var _players_at_finish: Dictionary = {}
+var checkpoint_areas: Array[Area3D] = []
+var _checkpoint_materials: Array[StandardMaterial3D] = []
+var _active_checkpoint_id: int = 0
 var gate_open: bool = false
 var _obstacle_phase: float = 0.0
 var _materials: Dictionary = {}
@@ -129,6 +134,7 @@ func _build_level() -> void:
 
 	_add_box(Vector3(0.0, 0.18, -54.0), Vector3(14.0, 0.36, 1.2), gold_material, false, "FinishLine")
 	_build_finish_area()
+	_build_checkpoints()
 	_build_environment()
 
 func _build_lantern_caps(material: Material) -> void:
@@ -185,6 +191,87 @@ func _build_environment() -> void:
 	world_environment.environment = environment
 	add_child(world_environment)
 	_build_forest_edges()
+
+func _build_checkpoints() -> void:
+	_build_checkpoint(1, -30.5, -32.0)
+	_build_checkpoint(2, -43.5, -45.0)
+
+func _build_checkpoint(checkpoint_id: int, trigger_z: float, spawn_z: float) -> void:
+	var area := Area3D.new()
+	area.name = "CheckpointTrigger%d" % checkpoint_id
+	area.position = Vector3(0.0, 1.05, trigger_z)
+	area.collision_layer = 0
+	area.collision_mask = 1
+	area.monitoring = true
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(13.2, 2.4, 1.5)
+	collision.shape = shape
+	area.add_child(collision)
+	area.body_entered.connect(_on_checkpoint_body_entered.bind(checkpoint_id, Vector3(0.0, 0.0, spawn_z)))
+	add_child(area)
+	checkpoint_areas.append(area)
+
+	var marker := Node3D.new()
+	marker.name = "CheckpointMarker%d" % checkpoint_id
+	marker.position = Vector3(-6.35, 0.0, trigger_z)
+	add_child(marker)
+	var pole_mesh := CylinderMesh.new()
+	pole_mesh.top_radius = 0.055
+	pole_mesh.bottom_radius = 0.075
+	pole_mesh.height = 2.75
+	var pole_material := StandardMaterial3D.new()
+	pole_material.albedo_color = Color("#d6d4c6")
+	pole_material.metallic = 0.42
+	pole_material.roughness = 0.48
+	var pole := MeshInstance3D.new()
+	pole.mesh = pole_mesh
+	pole.material_override = pole_material
+	pole.position.y = 1.375
+	marker.add_child(pole)
+
+	var flag_material := StandardMaterial3D.new()
+	flag_material.albedo_color = Color("#526c74")
+	flag_material.roughness = 0.7
+	flag_material.emission_enabled = true
+	flag_material.emission = Color("#253a42") * 0.16
+	var flag_mesh := BoxMesh.new()
+	flag_mesh.size = Vector3(0.92, 0.56, 0.07)
+	var flag := MeshInstance3D.new()
+	flag.mesh = flag_mesh
+	flag.material_override = flag_material
+	flag.position = Vector3(0.46, 2.36, 0.0)
+	marker.add_child(flag)
+	_checkpoint_materials.append(flag_material)
+
+	var label := Label3D.new()
+	label.text = "PUNTO DE CONTROL %02d" % checkpoint_id
+	label.position = Vector3(0.65, 2.95, 0.0)
+	label.font_size = 22
+	label.pixel_size = 0.007
+	label.modulate = Color("#f3ead4")
+	label.outline_size = 6
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	marker.add_child(label)
+
+func _on_checkpoint_body_entered(body: Node3D, checkpoint_id: int, respawn_position: Vector3) -> void:
+	if not is_instance_valid(body) or not body.is_in_group("players"):
+		return
+	if checkpoint_id <= _active_checkpoint_id:
+		return
+	set_active_checkpoint(checkpoint_id)
+	checkpoint_activated.emit(checkpoint_id, respawn_position)
+
+func set_active_checkpoint(checkpoint_id: int) -> void:
+	_active_checkpoint_id = maxi(checkpoint_id, 0)
+	for index: int in range(_checkpoint_materials.size()):
+		var active := index + 1 <= _active_checkpoint_id
+		var material := _checkpoint_materials[index]
+		material.albedo_color = Color("#e8bf66") if active else Color("#526c74")
+		material.emission = (Color("#e8bf66") * 0.58) if active else (Color("#253a42") * 0.16)
+
+func get_active_checkpoint_id() -> int:
+	return _active_checkpoint_id
 
 func _build_finish_area() -> void:
 	finish_area = Area3D.new()
