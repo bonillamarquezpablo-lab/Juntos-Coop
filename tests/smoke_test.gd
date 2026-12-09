@@ -162,9 +162,12 @@ func _run_tests() -> void:
 	var world_ground := world.get_node_or_null("WorldGround") as StaticBody3D
 	_expect(is_instance_valid(world_ground), "El mundo abierto debe disponer de un único suelo continuo con colisión.")
 	if is_instance_valid(world_ground):
-		var ground_collision := world_ground.get_node_or_null("CollisionShape3D") as CollisionShape3D
+		var ground_collision: CollisionShape3D = null
+		for ground_child in world_ground.get_children():
+			if ground_child is CollisionShape3D:
+				ground_collision = ground_child as CollisionShape3D
+				break
 		var ground_shape := ground_collision.shape as BoxShape3D if is_instance_valid(ground_collision) else null
-		print("JUNTOS_WORLD_GROUND_DEBUG: children=", world_ground.get_children(), " collision=", ground_collision, " shape=", ground_collision.shape if is_instance_valid(ground_collision) else null, " size=", ground_shape.size if is_instance_valid(ground_shape) else Vector3.ZERO)
 		_expect(is_instance_valid(ground_shape) and ground_shape.size.x >= 500.0 and ground_shape.size.z >= 500.0, "El suelo continuo debe abarcar al menos 500 metros en ambos ejes.")
 	_expect(absf(float(world.call("get_map_world_size")) - 520.0) < 0.01, "El mapa debe conservar la escala abierta prevista de 520 metros.")
 	for region_name in ["CampClearing", "ForestRegion", "MountainRegion", "CoastRegion", "DepthsRegion"]:
