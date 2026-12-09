@@ -407,6 +407,7 @@ func apply_checkpoint(checkpoint_id: int, respawn_position: Vector3) -> void:
 		return
 	_current_checkpoint_id = checkpoint_id
 	_current_checkpoint_position = respawn_position
+	AudioManager.play_checkpoint()
 	world.set_active_checkpoint(checkpoint_id)
 	if not _dedicated_server:
 		GameProfile.record_checkpoint(checkpoint_id, respawn_position, LEVEL_ID)
@@ -494,6 +495,7 @@ func apply_heart_collected(heart_index: int) -> void:
 	if _collected_hearts.has(heart_index):
 		return
 	_collected_hearts[heart_index] = true
+	AudioManager.play_pickup()
 	world.set_heart_collected(heart_index)
 	InventoryService.add_item(&"memory_fragment", 1)
 	ObjectiveTracker.set_progress(&"collect_memories", _collected_hearts.size())
@@ -507,6 +509,7 @@ func apply_victory(elapsed_seconds: float = -1.0, collected_count: int = -1) -> 
 	if _victory_reached:
 		return
 	_victory_reached = true
+	AudioManager.play_victory()
 	ObjectiveTracker.set_completed(&"reach_finish", true)
 	var final_time := _run_elapsed_seconds if elapsed_seconds < 0.0 else elapsed_seconds
 	var final_collectibles := _collected_hearts.size() if collected_count < 0 else collected_count
