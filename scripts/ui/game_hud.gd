@@ -145,6 +145,12 @@ func _input(event: InputEvent) -> void:
 					_press_jump()
 					get_viewport().set_input_as_handled()
 
+	elif event is InputEventScreenDrag:
+		var drag := event as InputEventScreenDrag
+		if drag.index == _move_touch_index and _move_touch_index != -1:
+			_joystick.call("_update_from_viewport_position", drag.position)
+			get_viewport().set_input_as_handled()
+
 	elif event is InputEventMouseButton and OS.get_name() != "Android" and OS.get_name() != "iOS":
 		var mouse_button := event as InputEventMouseButton
 		if mouse_button.button_index == MOUSE_BUTTON_LEFT:
@@ -254,6 +260,7 @@ func _clear_control_state() -> void:
 	move_vector = Vector2.ZERO
 	_jump_pending = false
 	_jump_touch_index = -1
+	_move_touch_index = -1
 	_jump_mouse_active = false
 	if is_instance_valid(_jump_button):
 		_jump_button.modulate = Color.WHITE
