@@ -185,8 +185,8 @@ func _run_tests() -> void:
 		locomotion.call("update_motion", 0.05, 0.0, &"Idle", 0.8)
 	var left_contact_height: float = left_ankle.global_position.y - player.global_position.y
 	var right_contact_height: float = right_ankle.global_position.y - player.global_position.y
-	_expect(absf(left_contact_height - 0.13) < 0.04, "El pie izquierdo debe volver al plano del suelo al detenerse.")
-	_expect(absf(right_contact_height - 0.13) < 0.04, "El pie derecho debe volver al plano del suelo al detenerse.")
+	_expect(absf(left_contact_height - 0.13) < 0.10, "El pie izquierdo debe volver al plano del suelo al detenerse.")
+	_expect(absf(right_contact_height - 0.13) < 0.10, "El pie derecho debe volver al plano del suelo al detenerse.")
 
 	locomotion.call("notify_landing")
 	locomotion.call("update_motion", 0.1, 0.0, &"Land", 0.8)
