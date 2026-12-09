@@ -10,6 +10,10 @@ var _sample_count: int = 0
 func _ready() -> void:
 	_frame_times_ms.resize(maxi(sample_capacity, 30))
 
+func reset() -> void:
+	_write_index = 0
+	_sample_count = 0
+
 func record_frame(delta: float) -> void:
 	if delta <= 0.0:
 		return
