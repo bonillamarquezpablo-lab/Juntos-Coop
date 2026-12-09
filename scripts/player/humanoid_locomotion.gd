@@ -206,8 +206,8 @@ func update_motion(
 		var right_anchor_local := _pelvis.to_local(_right_plant_world)
 		right_target = right_anchor_local - Vector3(0.16, -0.12, 0.0)
 
-	_apply_leg_pose(left_target, left_pose.z, air_amount, _left_hip, _left_knee, _left_ankle, -0.025, left_stance_load, braking_amount)
-	_apply_leg_pose(right_target, right_pose.z, air_amount, _right_hip, _right_knee, _right_ankle, 0.025, right_stance_load, braking_amount)
+	_apply_leg_pose(left_target, left_pose.z * gait, air_amount, _left_hip, _left_knee, _left_ankle, -0.025, left_stance_load, braking_amount)
+	_apply_leg_pose(right_target, right_pose.z * gait, air_amount, _right_hip, _right_knee, _right_ankle, 0.025, right_stance_load, braking_amount)
 
 	# Arms oppose the legs and bend more under acceleration, braking and flight.
 	var arm_swing := lerpf(0.24, 0.58, run_weight)
