@@ -52,10 +52,6 @@ func _process(delta: float) -> void:
 	else:
 		_rendered_facing_yaw = lerp_angle(_rendered_facing_yaw, facing_yaw, 1.0 - exp(-delta * 13.0))
 	_visual_root.rotation.y = _rendered_facing_yaw
-	if is_instance_valid(_locomotion):
-		var visual_grounded := animation_state != &"Jump" and animation_state != &"Fall"
-		var support_normal := get_floor_normal() if is_on_floor() else Vector3.UP
-		_locomotion.update_motion(delta, locomotion_speed, animation_state, _rendered_facing_yaw, support_normal, visual_grounded)
 
 func set_move_input(value: Vector2) -> void:
 	_move_input = value.limit_length(1.0)
@@ -133,6 +129,10 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 
 	locomotion_speed = Vector2(velocity.x, velocity.z).length()
+	if is_instance_valid(_locomotion):
+		var visual_grounded := is_on_floor()
+		var visual_support_normal := get_floor_normal() if visual_grounded else Vector3.UP
+		_locomotion.update_motion(delta, locomotion_speed, animation_state, facing_yaw, visual_support_normal, visual_grounded)
 	var grounded := is_on_floor()
 	if not grounded:
 		_set_animation(&"Jump" if velocity.y > 0.0 else &"Fall")
