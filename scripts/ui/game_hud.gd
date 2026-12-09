@@ -64,6 +64,7 @@ func _ready() -> void:
 	_root.add_child(pause_button)
 
 	var joystick = JOYSTICK_SCRIPT.new()
+	joystick.name = "VirtualJoystick"
 	joystick.anchor_left = 0.0
 	joystick.anchor_right = 0.0
 	joystick.anchor_top = 1.0
@@ -76,6 +77,7 @@ func _ready() -> void:
 	_root.add_child(joystick)
 
 	var jump_button := Button.new()
+	jump_button.name = "JumpButton"
 	jump_button.text = "SALTAR"
 	jump_button.anchor_left = 1.0
 	jump_button.anchor_right = 1.0
