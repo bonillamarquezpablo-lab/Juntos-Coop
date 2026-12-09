@@ -852,9 +852,13 @@ func _build_open_world(ground_material: StandardMaterial3D, path_material: Stand
 
 	_build_central_camp()
 	_build_forest_grove()
+	_build_forest_understory()
 	_build_mountain_range(stone_material)
+	_build_mountain_foothills(stone_material)
 	_build_coastline()
+	_build_coast_foam()
 	_build_depths_entrance(stone_material)
+	_build_depths_details(stone_material)
 
 func _add_world_route(start: Vector3, finish: Vector3, width: float, material: Material, node_name: String) -> void:
 	var direction := finish - start
@@ -968,7 +972,7 @@ func _build_forest_grove() -> void:
 	crown_material.vertex_color_use_as_albedo = true
 	crown_mesh.material = crown_material
 
-	var tree_count: int = 320
+	var tree_count: int = 480
 	var trunks := MultiMesh.new()
 	trunks.transform_format = MultiMesh.TRANSFORM_3D
 	trunks.use_colors = true
@@ -980,6 +984,12 @@ func _build_forest_grove() -> void:
 	crowns.use_colors = true
 	crowns.mesh = crown_mesh
 	crowns.instance_count = tree_count
+
+	var crown_clusters := MultiMesh.new()
+	crown_clusters.transform_format = MultiMesh.TRANSFORM_3D
+	crown_clusters.use_colors = true
+	crown_clusters.mesh = crown_mesh
+	crown_clusters.instance_count = tree_count * 2
 
 	var route_start := Vector2(-38.0, -24.0)
 	var route_end := Vector2(-230.0, -170.0)
@@ -1007,6 +1017,19 @@ func _build_forest_grove() -> void:
 				tree_position + Vector3(0.0, 4.85 * scale_value, 0.0)
 			)
 		)
+		# Two offset foliage lobes break the repeated single-sphere silhouette.
+		for cluster_index: int in range(2):
+			var cluster_side := -1.0 if cluster_index == 0 else 1.0
+			var cluster_scale := rng.randf_range(0.84, 1.12)
+			var cluster_basis := Basis().scaled(Vector3(2.05, 1.78, 2.05) * scale_value * cluster_scale)
+			var cluster_position := tree_position + Vector3(
+				cluster_side * 1.72 * scale_value,
+				4.68 * scale_value,
+				rng.randf_range(-0.72, 0.72) * scale_value
+			)
+			var cluster_id := index * 2 + cluster_index
+			crown_clusters.set_instance_transform(cluster_id, Transform3D(cluster_basis, cluster_position))
+			crown_clusters.set_instance_color(cluster_id, Color(0.28, 0.47, 0.26, 1.0) * rng.randf_range(0.82, 1.15))
 		var bark_tint := rng.randf_range(0.84, 1.10)
 		trunks.set_instance_color(index, Color(0.78, 0.63, 0.46, 1.0) * bark_tint)
 		var leaf_tint := rng.randf_range(0.80, 1.16)
@@ -1022,6 +1045,11 @@ func _build_forest_grove() -> void:
 	crown_instance.name = "ForestRegionCanopies"
 	crown_instance.multimesh = crowns
 	add_child(crown_instance)
+
+	var cluster_instance := MultiMeshInstance3D.new()
+	cluster_instance.name = "ForestCanopyClusters"
+	cluster_instance.multimesh = crown_clusters
+	add_child(cluster_instance)
 
 	# One oversized ancient oak gives the region a readable destination.
 	var landmark := Node3D.new()
@@ -1297,3 +1325,218 @@ func _build_depths_entrance(stone_material: Material) -> void:
 	crystal_light.shadow_enabled = false
 	add_child(crystal_light)
 	_add_label("GALERÍA DE CRISTALES", Vector3(-390.0, 11.0, 350.0), 0.66, Color("#d6e6e2"))
+
+func _build_forest_understory() -> void:
+	# Understory fills the gaps between trunks while remaining a few batched
+	# MultiMeshes. These instances are visual only and never add physics bodies.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261216
+
+	var shrub_mesh := SphereMesh.new()
+	shrub_mesh.radius = 0.78
+	shrub_mesh.height = 1.2
+	shrub_mesh.radial_segments = 8
+	shrub_mesh.rings = 5
+	var shrub_material := _material(Color.WHITE, 0.98)
+	shrub_material.vertex_color_use_as_albedo = true
+	shrub_mesh.material = shrub_material
+
+	var shrubs := MultiMesh.new()
+	shrubs.transform_format = MultiMesh.TRANSFORM_3D
+	shrubs.use_colors = true
+	shrubs.mesh = shrub_mesh
+	shrubs.instance_count = 720
+
+	var route_start := Vector2(-38.0, -24.0)
+	var route_end := Vector2(-230.0, -170.0)
+	var route_delta := route_end - route_start
+	var index := 0
+	var attempts := 0
+	while index < shrubs.instance_count and attempts < shrubs.instance_count * 40:
+		attempts += 1
+		var angle := rng.randf_range(0.0, TAU)
+		var radius := rng.randf_range(48.0, 158.0)
+		var position_2d := Vector2(
+			FOREST_CENTER.x + cos(angle) * radius,
+			FOREST_CENTER.y + sin(angle) * radius
+		)
+		var route_t := clampf((position_2d - route_start).dot(route_delta) / route_delta.length_squared(), 0.0, 1.0)
+		if position_2d.distance_to(route_start + route_delta * route_t) < 19.0:
+			continue
+		if position_2d.distance_to(FOREST_CENTER) < 25.0:
+			continue
+
+		var scale_value := rng.randf_range(0.72, 1.28)
+		var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(
+			Vector3(rng.randf_range(1.0, 1.65), scale_value, rng.randf_range(0.95, 1.55))
+		)
+		var instance_position := Vector3(position_2d.x, 0.58 * scale_value, position_2d.y)
+		shrubs.set_instance_transform(index, Transform3D(basis, instance_position))
+		var green := rng.randf_range(0.78, 1.18)
+		shrubs.set_instance_color(index, Color(0.24, 0.43, 0.25, 1.0) * green)
+		index += 1
+
+	var shrub_instance := MultiMeshInstance3D.new()
+	shrub_instance.name = "ForestUnderstory"
+	shrub_instance.multimesh = shrubs
+	add_child(shrub_instance)
+
+	# Fallen trunks add scale cues and a sense of age without obstructing play.
+	var log_mesh := BoxMesh.new()
+	log_mesh.size = Vector3.ONE
+	var log_material := _material(Color("#765b40"), 0.98)
+	log_mesh.material = log_material
+	var logs := MultiMesh.new()
+	logs.transform_format = MultiMesh.TRANSFORM_3D
+	logs.mesh = log_mesh
+	logs.instance_count = 32
+	for log_index: int in range(logs.instance_count):
+		var angle := rng.randf_range(0.0, TAU)
+		var radius := rng.randf_range(62.0, 150.0)
+		var position_2d := Vector2(
+			FOREST_CENTER.x + cos(angle) * radius,
+			FOREST_CENTER.y + sin(angle) * radius
+		)
+		var rotation_basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU))
+		var log_scale := Vector3(rng.randf_range(2.2, 4.8), 0.24, 0.34)
+		logs.set_instance_transform(
+			log_index,
+			Transform3D(rotation_basis.scaled(log_scale), Vector3(position_2d.x, 0.18, position_2d.y))
+		)
+	var log_instance := MultiMeshInstance3D.new()
+	log_instance.name = "ForestFallenLogs"
+	log_instance.multimesh = logs
+	add_child(log_instance)
+
+
+func _build_mountain_foothills(stone_material: Material) -> void:
+	# Low-poly boulder groups soften the transition from the central plain to
+	# the high peaks. They are instanced and deliberately non-colliding.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261217
+	var boulder_mesh := SphereMesh.new()
+	boulder_mesh.radius = 1.0
+	boulder_mesh.height = 1.15
+	boulder_mesh.radial_segments = 8
+	boulder_mesh.rings = 5
+	boulder_mesh.material = stone_material
+	var boulders := MultiMesh.new()
+	boulders.transform_format = MultiMesh.TRANSFORM_3D
+	boulders.mesh = boulder_mesh
+	boulders.use_colors = true
+	boulders.instance_count = 160
+
+	var ramp_start := Vector2(MOUNTAIN_CENTER.x, MOUNTAIN_CENTER.y + 12.0)
+	var ramp_end := Vector2(MOUNTAIN_CENTER.x, MOUNTAIN_CENTER.y - 232.0)
+	var ramp_delta := ramp_end - ramp_start
+	var index := 0
+	var attempts := 0
+	while index < boulders.instance_count and attempts < boulders.instance_count * 40:
+		attempts += 1
+		var angle := rng.randf_range(0.0, TAU)
+		var radius := rng.randf_range(58.0, 184.0)
+		var xz := Vector2(
+			MOUNTAIN_CENTER.x + cos(angle) * radius,
+			MOUNTAIN_CENTER.y + sin(angle) * radius
+		)
+		var ramp_t := clampf((xz - ramp_start).dot(ramp_delta) / ramp_delta.length_squared(), 0.0, 1.0)
+		if xz.distance_to(ramp_start + ramp_delta * ramp_t) < 14.0:
+			continue
+		var scale_value := rng.randf_range(1.2, 4.2)
+		var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(
+			Vector3(scale_value * rng.randf_range(1.0, 1.65), scale_value * 0.72, scale_value)
+		)
+		boulders.set_instance_transform(
+			index,
+			Transform3D(basis, Vector3(xz.x, scale_value * 0.36, xz.y))
+		)
+		boulders.set_instance_color(index, Color(0.58, 0.61, 0.62, 1.0) * rng.randf_range(0.76, 1.18))
+		index += 1
+
+	var boulder_instance := MultiMeshInstance3D.new()
+	boulder_instance.name = "MountainFoothillBoulders"
+	boulder_instance.multimesh = boulders
+	add_child(boulder_instance)
+
+
+func _build_coast_foam() -> void:
+	# Broken foam patches make the land/sea boundary readable from ground level.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261218
+	var foam_mesh := SphereMesh.new()
+	foam_mesh.radius = 1.0
+	foam_mesh.height = 1.15
+	foam_mesh.radial_segments = 8
+	foam_mesh.rings = 5
+	var foam_material := _material(Color.WHITE, 0.58)
+	foam_material.vertex_color_use_as_albedo = true
+	foam_material.emission_enabled = true
+	foam_material.emission = Color("#d4e7e5") * 0.12
+	foam_mesh.material = foam_material
+
+	var foam := MultiMesh.new()
+	foam.transform_format = MultiMesh.TRANSFORM_3D
+	foam.use_colors = true
+	foam.mesh = foam_mesh
+	foam.instance_count = 104
+	for index: int in range(foam.instance_count):
+		var z_position := COAST_CENTER.y - 132.0 + float(index) * 2.55
+		var x_position := 370.0 + rng.randf_range(-5.0, 5.0)
+		var scale_x := rng.randf_range(1.35, 3.1)
+		var scale_z := rng.randf_range(0.42, 0.88)
+		var basis := Basis().scaled(Vector3(scale_x, rng.randf_range(0.07, 0.12), scale_z))
+		foam.set_instance_transform(index, Transform3D(basis, Vector3(x_position, 0.12, z_position)))
+		foam.set_instance_color(index, Color(0.76, 0.87, 0.84, 1.0) * rng.randf_range(0.88, 1.12))
+
+	var foam_instance := MultiMeshInstance3D.new()
+	foam_instance.name = "CoastFoamLine"
+	foam_instance.multimesh = foam
+	add_child(foam_instance)
+
+
+func _build_depths_details(stone_material: Material) -> void:
+	# Ceiling and floor formations add depth to the cave while leaving a wide,
+	# uninterrupted walking lane down the centre of the passage.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261219
+	var formation_mesh := CylinderMesh.new()
+	formation_mesh.top_radius = 0.0
+	formation_mesh.bottom_radius = 0.62
+	formation_mesh.height = 1.0
+	formation_mesh.radial_segments = 7
+	formation_mesh.rings = 1
+	formation_mesh.material = stone_material
+
+	var stalagmites := MultiMesh.new()
+	stalagmites.transform_format = MultiMesh.TRANSFORM_3D
+	stalagmites.mesh = formation_mesh
+	stalagmites.instance_count = 34
+	var stalactites := MultiMesh.new()
+	stalactites.transform_format = MultiMesh.TRANSFORM_3D
+	stalactites.mesh = formation_mesh
+	stalactites.instance_count = 34
+
+	for index: int in range(34):
+		var side_x := -314.0 if index % 2 == 0 else -266.0
+		var z_position := 220.0 + float(index) * 6.55
+		var height := rng.randf_range(0.8, 1.9)
+		var width := rng.randf_range(0.72, 1.22)
+		var shape_basis := Basis().scaled(Vector3(width, height, width))
+		stalagmites.set_instance_transform(
+			index,
+			Transform3D(shape_basis, Vector3(side_x, height * 0.5, z_position))
+		)
+		var ceiling_basis := Basis(Vector3.RIGHT, PI).scaled(Vector3(width, height, width))
+		stalactites.set_instance_transform(
+			index,
+			Transform3D(ceiling_basis, Vector3(side_x, 7.9 - height * 0.5, z_position + 2.8))
+		)
+
+	var floor_instance := MultiMeshInstance3D.new()
+	floor_instance.name = "DepthsFloorDetails"
+	floor_instance.multimesh = stalagmites
+	add_child(floor_instance)
+	var ceiling_instance := MultiMeshInstance3D.new()
+	ceiling_instance.name = "DepthsCeilingDetails"
+	ceiling_instance.multimesh = stalactites
+	add_child(ceiling_instance)
