@@ -94,8 +94,11 @@ func update_motion(delta: float, horizontal_speed: float, state: StringName, fac
 	var right_phase := fposmod(_phase + PI, TAU_VALUE)
 	var left_step := sin(left_phase)
 	var right_step := sin(right_phase)
-	var left_lift := maxf(0.0, left_step)
-	var right_lift := maxf(0.0, right_step)
+	var left_lift := pow(maxf(0.0, left_step), 1.25)
+	var right_lift := pow(maxf(0.0, right_step), 1.25)
+	var left_stance_load := maxf(0.0, -left_step)
+	var right_stance_load := maxf(0.0, -right_step)
+	var braking_amount := clampf(-acceleration / 14.0, 0.0, 1.0)
 	var stride := lerpf(0.22, 0.48, run_weight)
 	var gait := _gait_blend
 	var double_bounce := absf(sin(_phase * 2.0))
@@ -105,6 +108,7 @@ func update_motion(delta: float, horizontal_speed: float, state: StringName, fac
 	var side_sway := sin(_phase) * lerpf(0.012, 0.024, run_weight) * gait
 	var air_pitch := -0.16 if is_jumping else 0.13 if is_falling else 0.0
 	var acceleration_lean := clampf(acceleration / 14.0, -1.0, 1.0) * 0.055
+	var braking_counterbalance := braking_amount * 0.045
 
 	# Pelvis, torso and head counterbalance one another during each step and turn.
 	_pelvis.position.y = 0.92 + body_bob + idle_breath - 0.075 * _landing_amount
@@ -116,7 +120,7 @@ func update_motion(delta: float, horizontal_speed: float, state: StringName, fac
 	)
 	_torso.position.y = 0.20 + idle_breath * 0.45
 	_torso.rotation = Vector3(
-		-0.035 * speed_ratio - acceleration_lean - 0.065 * gait + air_pitch + 0.105 * _landing_amount,
+		-0.035 * speed_ratio - acceleration_lean + braking_counterbalance - 0.065 * gait + air_pitch + 0.105 * _landing_amount,
 		-sin(_phase) * 0.026 * gait - turn_weight * 0.045,
 		-side_sway * 0.72 - turn_weight * 0.075
 	)
@@ -140,12 +144,12 @@ func update_motion(delta: float, horizontal_speed: float, state: StringName, fac
 		0.018 * gait
 	)
 	_left_knee.rotation = Vector3(
-		-0.84 * left_lift * gait - 0.46 * air_amount - 0.24 * _landing_amount,
+		-0.84 * left_lift * gait - 0.10 * left_stance_load * braking_amount - 0.46 * air_amount - 0.24 * _landing_amount,
 		0.0,
 		0.0
 	)
 	_right_knee.rotation = Vector3(
-		-0.84 * right_lift * gait - 0.46 * air_amount - 0.24 * _landing_amount,
+		-0.84 * right_lift * gait - 0.10 * right_stance_load * braking_amount - 0.46 * air_amount - 0.24 * _landing_amount,
 		0.0,
 		0.0
 	)
