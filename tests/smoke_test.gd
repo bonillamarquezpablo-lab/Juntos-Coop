@@ -115,6 +115,12 @@ func _run_tests() -> void:
 	_expect(main.get_node_or_null("World/ForestCanopies") != null, "El escenario debe crear copas de árboles instanciadas.")
 	_expect(main.get_node_or_null("World/PathsideRocks") != null, "El escenario debe crear rocas decorativas.")
 	_expect(main.get_node_or_null("World/LanternCaps") != null, "Los faroles deben usar una instancia agrupada para reducir draw calls.")
+	_expect(main.get_node_or_null("World/GrassBanks") is MultiMeshInstance3D, "La hierba debe usar una instancia agrupada para no crear miles de nodos.")
+	var grass_instance := world.get_node_or_null("GrassBanks") as MultiMeshInstance3D
+	_expect(is_instance_valid(grass_instance) and grass_instance.multimesh.instance_count >= 2500, "El entorno debe conservar una densidad visible de vegetación lateral.")
+	_expect(world.get_node_or_null("ForestBankLeft") != null and world.get_node_or_null("ForestBankRight") != null, "El camino debe integrarse visualmente con suelo de bosque a ambos lados.")
+	var natural_environment := world.get_node_or_null("WorldEnvironment") as WorldEnvironment
+	_expect(is_instance_valid(natural_environment) and natural_environment.environment.fog_enabled, "El entorno debe añadir profundidad atmosférica ligera.")
 
 	var initial_menu: MainMenu = main.get("menu") as MainMenu
 	_expect(initial_menu.find_child("PlayButton", true, false) is Button, "El menú inicial debe presentar una única acción principal para empezar.")
