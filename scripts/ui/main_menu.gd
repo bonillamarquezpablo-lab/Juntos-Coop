@@ -26,7 +26,7 @@ func _ready() -> void:
 	add_child(center)
 
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(500.0, 560.0)
+	panel.custom_minimum_size = Vector2(500.0, 570.0)
 	panel.add_theme_stylebox_override("panel", _panel_style())
 	center.add_child(panel)
 
@@ -38,11 +38,11 @@ func _ready() -> void:
 	panel.add_child(margins)
 
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 15)
+	column.add_theme_constant_override("separation", 12)
 	margins.add_child(column)
 
 	var eyebrow := Label.new()
-	eyebrow.text = "AVENTURA COOPERATIVA · DOS JUGADORES"
+	eyebrow.text = "AVENTURA COOPERATIVA · ANDROID"
 	eyebrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	eyebrow.add_theme_font_size_override("font_size", 13)
 	eyebrow.add_theme_color_override("font_color", Color("#8dd3ca"))
@@ -56,7 +56,7 @@ func _ready() -> void:
 	column.add_child(title)
 
 	var subtitle := Label.new()
-	subtitle.text = "Dos jugadores. Un mismo camino."
+	subtitle.text = "Dos jugadores. Un mismo camino. Una aventura compartida."
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	subtitle.add_theme_font_size_override("font_size", 18)
 	subtitle.add_theme_color_override("font_color", Color("#c7d4d7"))
@@ -66,11 +66,11 @@ func _ready() -> void:
 	spacer.custom_minimum_size.y = 8.0
 	column.add_child(spacer)
 
-	_add_button(column, "JUGAR EN SOLITARIO · PRÁCTICA", Callable(self, "_emit_play_solo"), true)
-	_add_button(column, "CREAR PARTIDA LOCAL", Callable(self, "_emit_host"), false)
+	_add_button(column, "PRÁCTICA INDIVIDUAL", Callable(self, "_emit_play_solo"), true)
+	_add_button(column, "CREAR PARTIDA · ANFITRIÓN", Callable(self, "_emit_host"), false)
 
 	_ip_input = LineEdit.new()
-	_ip_input.placeholder_text = "IP del anfitrión · ejemplo 192.168.1.20"
+	_ip_input.placeholder_text = "IP local del anfitrión · 192.168.1.20"
 	_ip_input.custom_minimum_size.y = 54.0
 	_ip_input.add_theme_font_size_override("font_size", 17)
 	_ip_input.add_theme_stylebox_override("normal", _input_style())
@@ -81,7 +81,7 @@ func _ready() -> void:
 	var controls := Label.new()
 	controls.text = "MÓVIL: joystick izquierdo + botón de salto\nPC: flechas o WASD + espacio"
 	controls.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	controls.add_theme_font_size_override("font_size", 14)
+	controls.add_theme_font_size_override("font_size", 12)
 	controls.add_theme_color_override("font_color", Color("#93a9b0"))
 	column.add_child(controls)
 
