@@ -58,17 +58,17 @@ func _run_tests() -> void:
 	_expect(player.get_node_or_null("VisualRoot/Pelvis/RightHip/RightKnee/RightAnkle") != null, "La segunda pierna debe contener la cadena articulada completa.")
 	_expect(player.get_node_or_null("VisualRoot/Pelvis/TorsoPivot/LeftShoulder/LeftElbow") != null, "El brazo debe contener hombro y codo articulados.")
 	_expect(player.get_node_or_null("VisualRoot/Pelvis/TorsoPivot/RightShoulder/RightElbow") != null, "El segundo brazo debe contener hombro y codo articulados.")
-	var locomotion: Node = player.get_node("HumanoidLocomotion")
+ 	var locomotion: Node = player.get_node("HumanoidLocomotion")
 	var left_hip: Node3D = player.get_node("VisualRoot/Pelvis/LeftHip")
 	var left_ankle: Node3D = player.get_node("VisualRoot/Pelvis/LeftHip/LeftKnee/LeftAnkle")
 	var right_ankle: Node3D = player.get_node("VisualRoot/Pelvis/RightHip/RightKnee/RightAnkle")
 	var torso: Node3D = player.get_node("VisualRoot/Pelvis/TorsoPivot")
 	locomotion.call("update_motion", 0.1, 5.8, &"Run", 0.0)
-	_expect(absf(left_hip.rotation.x) > 0.05, "La locomoción debe generar una zancada visible al correr.")
-	_expect(left_ankle.position.y > -0.42, "La fase de balanceo debe levantar el pie para evitar arrastrarlo.")
+	_expect(absf(left_hip.rotation.x) > 0.05, "La locomoción debe resolver una zancada visible al correr.")
+	_expect(left_ankle.global_position.y > player.global_position.y + 0.13, "El pie en balanceo debe elevarse sobre el plano de contacto.")
+	_expect(absf((right_ankle.global_position.y - player.global_position.y) - 0.13) < 0.05, "El pie opuesto debe mantenerse apoyado durante la fase de balanceo.")
 	locomotion.call("update_motion", 0.1, 5.8, &"Run", 0.8)
 	_expect(absf(torso.rotation.z) > 0.04, "El torso debe compensar visualmente un giro rápido.")
-	_expect(right_ankle.position.y > -0.42, "La segunda pierna debe levantar el pie en la fase alterna de la zancada.")
 	player.set("facing_yaw", 0.8)
 	player.call("_process", 0.016)
 	var visual_root: Node3D = player.get_node("VisualRoot")
@@ -77,6 +77,14 @@ func _run_tests() -> void:
 	locomotion.call("update_motion", 0.016, 0.0, &"Walk", 0.8)
 	locomotion.call("update_motion", 0.016, 0.0, &"Walk", 0.8)
 	_expect(torso.rotation.x > -0.08, "La frenada debe contrarrestar la inercia inclinando el torso hacia atrás.")
+
+ 	# When movement stops, both feet must settle back onto the support plane.
+	for frame_index in range(24):
+		locomotion.call("update_motion", 0.05, 0.0, &"Idle", 0.8)
+	var left_contact_height := left_ankle.global_position.y - player.global_position.y
+	var right_contact_height := right_ankle.global_position.y - player.global_position.y
+	_expect(absf(left_contact_height - 0.13) < 0.04, "El pie izquierdo debe volver al plano del suelo al detenerse.")
+	_expect(absf(right_contact_height - 0.13) < 0.04, "El pie derecho debe volver al plano del suelo al detenerse.")
 
 	locomotion.call("notify_landing")
 	locomotion.call("update_motion", 0.1, 0.0, &"Land", 0.8)
