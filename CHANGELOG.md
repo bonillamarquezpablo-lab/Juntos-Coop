@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.3-motion-preview — apoyo del pie e IK procedural
+- Sustituye el balanceo angular simple por una resolución procedural de dos segmentos para cadera, rodilla y tobillo.
+- Separa las fases de balanceo y apoyo: el pie avanza en arco y vuelve a una altura de contacto estable mientras el cuerpo pasa sobre él.
+- Compensa la oscilación vertical de la pelvis para limitar la penetración y el deslizamiento visible del pie en terreno plano.
+- Mezcla el solucionador con la pose aérea existente y conserva la carga de rodilla al frenar, el movimiento de brazos, torso, cabeza, giros y aterrizaje.
+- Amplía las pruebas para comprobar elevación del pie durante la zancada y retorno de ambos pies al plano de apoyo al detenerse.
+- El ajuste es procedural y todavía no sustituye IK de terreno con raycast, retargeting de esqueletos GLB ni animaciones capturadas.
+
 ## 0.2.2-motion-preview — locomoción refinada
 - Ajusta la cadencia de marcha/carrera a la velocidad horizontal suavizada.
 - Añade elevación alterna de los pies y transición de talón a punta durante el ciclo de paso.
