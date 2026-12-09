@@ -168,8 +168,8 @@ func _run_tests() -> void:
 				ground_collision = ground_child as CollisionShape3D
 				break
 		var ground_shape := ground_collision.shape as BoxShape3D if is_instance_valid(ground_collision) else null
-		_expect(is_instance_valid(ground_shape) and ground_shape.size.x >= 500.0 and ground_shape.size.z >= 500.0, "El suelo continuo debe abarcar al menos 500 metros en ambos ejes.")
-	_expect(absf(float(world.call("get_map_world_size")) - 520.0) < 0.01, "El mapa debe conservar la escala abierta prevista de 520 metros.")
+		_expect(is_instance_valid(ground_shape) and ground_shape.size.x >= 1200.0 and ground_shape.size.z >= 1200.0, "El suelo continuo debe abarcar al menos 500 metros en ambos ejes.")
+	_expect(absf(float(world.call("get_map_world_size")) - 1200.0) < 0.01, "El mapa debe conservar la escala abierta prevista de 520 metros.")
 	for region_name in ["CampClearing", "ForestRegion", "MountainRegion", "CoastRegion", "DepthsRegion"]:
 		_expect(world.get_node_or_null(region_name) != null, "Debe existir la zona del mundo: " + region_name)
 	for route_name in ["RouteToForest", "RouteToMountains", "RouteToCoast", "RouteToDepths"]:
@@ -183,11 +183,29 @@ func _run_tests() -> void:
 	_expect(world.get_node_or_null("Campfire/CampfireLight") is OmniLight3D, "El campamento debe tener un fuego central iluminado.")
 	_expect(world.get_node_or_null("CampTentNorth") is Node3D and world.get_node_or_null("CampTentEast") is Node3D, "El campamento debe incluir refugios visibles.")
 	var regional_forest := world.get_node_or_null("ForestRegionCanopies") as MultiMeshInstance3D
-	_expect(is_instance_valid(regional_forest) and regional_forest.multimesh.instance_count >= 120, "La región del bosque debe tener vegetación agrupada y abundante.")
+	_expect(is_instance_valid(regional_forest) and regional_forest.multimesh.instance_count >= 310, "La región del bosque debe tener vegetación agrupada y abundante.")
 	var mountain_peaks := world.get_node_or_null("MountainPeaks") as MultiMeshInstance3D
-	_expect(is_instance_valid(mountain_peaks) and mountain_peaks.multimesh.instance_count >= 16, "La región de montaña debe crear un perfil reconocible de cumbres.")
+	_expect(is_instance_valid(mountain_peaks) and mountain_peaks.multimesh.instance_count >= 36, "La región de montaña debe crear un perfil reconocible de cumbres.")
 	_expect(world.get_node_or_null("OceanSurface") is MeshInstance3D, "La costa debe incluir una superficie de agua animada.")
 	_expect(world.get_node_or_null("DepthsEntranceArch") is MeshInstance3D and world.get_node_or_null("DepthsRoof") is StaticBody3D, "Las profundidades deben tener una entrada visible y un túnel con colisión.")
+	# Large-scale exploration checks: the regions must no longer cluster around camp.
+	var region_centers: Dictionary = world.call("get_region_centers")
+	var forest_center: Vector2 = region_centers.get("forest", Vector2.ZERO)
+	var mountains_center: Vector2 = region_centers.get("mountains", Vector2.ZERO)
+	var coast_center: Vector2 = region_centers.get("coast", Vector2.ZERO)
+	var depths_center: Vector2 = region_centers.get("depths", Vector2.ZERO)
+	_expect(forest_center.distance_to(mountains_center) > 500.0, "El bosque y las montañas deben ocupar regiones claramente separadas.")
+	_expect(coast_center.distance_to(depths_center) > 500.0, "La costa y las profundidades deben quedar separadas por un territorio amplio.")
+	_expect(absf(forest_center.x + 270.0) < 0.01 and absf(mountains_center.x - 270.0) < 0.01, "Los biomas deben conservar sus nuevas coordenadas de exploración.")
+	_expect(world.get_node_or_null("ForestAncientOak") is Node3D, "El bosque debe tener un punto de referencia reconocible.")
+	_expect(world.get_node_or_null("MountainWatchtower") is Node3D, "La cumbre debe tener un mirador visible.")
+	var mountain_ramp := world.get_node_or_null("MountainClimbRamp") as StaticBody3D
+	_expect(is_instance_valid(mountain_ramp) and mountain_ramp.rotation.x > 0.15, "La montaña debe incorporar una ruta física ascendente.")
+	_expect(world.get_node_or_null("MountainSummitPlatform") is StaticBody3D, "La ruta de montaña debe terminar en una plataforma transitable.")
+	_expect(world.get_node_or_null("CoastLighthouse") is Node3D, "La costa debe tener un faro como hito de orientación.")
+	_expect(world.get_node_or_null("DepthsLowerHall") is Node3D and world.get_node_or_null("DepthsBranchRoof") is StaticBody3D, "Las profundidades deben incluir una galería lateral bajo techo.")
+	var game_camera := main.get_node_or_null("GameCamera") as Camera3D
+	_expect(is_instance_valid(game_camera) and game_camera.far >= 1200.0, "La cámara debe poder representar la nueva extensión del mundo.")
 
 	var initial_menu: MainMenu = main.get("menu") as MainMenu
 	_expect(initial_menu.find_child("PlayButton", true, false) is Button, "El menú inicial debe presentar una única acción principal para empezar.")
