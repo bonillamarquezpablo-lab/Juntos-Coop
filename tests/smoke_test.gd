@@ -166,6 +166,15 @@ func _run_tests() -> void:
 	main.call("_start_solo")
 	_expect(bool(main.get("_game_started")), "El modo práctica debe iniciar la partida.")
 	_expect(is_instance_valid(main.get("local_player")), "El modo práctica debe crear el jugador local.")
+	var test_player: PlayerAvatar = main.get("local_player") as PlayerAvatar
+	_expect(test_player.health == PlayerAvatar.MAX_HEALTH, "El personaje debe comenzar con la vida completa.")
+	_expect(test_player.take_damage(35) and test_player.health == 65, "El obstáculo debe poder reducir la vida del personaje.")
+	_expect(test_player.heal(20) and test_player.health == 85, "La hierba medicinal debe restaurar vida.")
+	InventoryService.add_item(&"healing_herb", 1)
+	main.call("_use_healing_item")
+	_expect(test_player.health == PlayerAvatar.MAX_HEALTH, "El botón de hierba debe curar al jugador.")
+	_expect(InventoryService.get_count(&"healing_herb") == 0, "Usar la hierba debe consumir una unidad del inventario.")
+
 	_expect(is_instance_valid(main.get("hud")), "El modo práctica debe crear el HUD.")
 	var gameplay_hud: GameHUD = main.get("hud") as GameHUD
 	_expect(gameplay_hud.find_child("HealthBar", true, false) is ProgressBar, "El HUD debe mostrar la vida del personaje.")
