@@ -9,6 +9,22 @@ func _ready() -> void:
 	call_deferred("_run_tests")
 
 func _run_tests() -> void:
+	# Inventory and objective services must support real session updates.
+	InventoryService.clear()
+	_expect(InventoryService.add_item(&"memory_fragment", 2) == 2, "El inventario debe añadir unidades de un objeto válido.")
+	_expect(InventoryService.get_count(&"memory_fragment") == 2, "El inventario debe devolver la cantidad almacenada.")
+	_expect(InventoryService.remove_item(&"memory_fragment", 1) == 1, "El inventario debe permitir consumir objetos.")
+	_expect(InventoryService.remove_item(&"memory_fragment", 5) == 0, "El inventario nunca debe almacenar cantidades negativas.")
+	InventoryService.clear()
+	ObjectiveTracker.begin_level(true, 3)
+	_expect(ObjectiveTracker.get_active_objective().get("id") == &"activate_gate", "El objetivo cooperativo inicial debe pedir activar la puerta.")
+	ObjectiveTracker.set_completed(&"activate_gate", true)
+	ObjectiveTracker.set_progress(&"collect_memories", 2)
+	_expect(int(ObjectiveTracker.get_objective(&"collect_memories").get("progress", 0)) == 2, "El gestor de objetivos debe guardar el progreso de recogida.")
+	ObjectiveTracker.restore_progress(3, true, true)
+	_expect(ObjectiveTracker.get_active_objective().is_empty(), "La restauración de una sesión completada debe cerrar todos los objetivos.")
+	ObjectiveTracker.reset()
+
 	# Persistent profile lifecycle: new run, checkpoint, collectible, elapsed time,
 	# completion record and bounded settings must all survive ConfigFile saves.
 	var profile_test_id := "ci_profile_lifecycle"
@@ -61,9 +77,13 @@ func _run_tests() -> void:
 	_expect(absf(float(main.get("_run_elapsed_seconds")) - 47.5) < 0.01, "El snapshot de sesión debe sincronizar el cronómetro autoritativo para el cliente.")
 	_expect(bool(main.get("_gate_open")), "El snapshot debe restaurar el estado de la puerta.")
 	_expect(int(world.call("get_visible_hearts")) == 1, "El snapshot debe restaurar los coleccionables ya encontrados.")
+	_expect(InventoryService.get_count(&"memory_fragment") == 2, "El inventario debe reconstruirse a partir de los recuerdos sincronizados.")
+	_expect(int(ObjectiveTracker.get_objective(&"collect_memories").get("progress", 0)) == 2, "El snapshot debe reconstruir el progreso del objetivo de recuerdos.")
+	_expect(bool(ObjectiveTracker.get_objective(&"activate_gate").get("completed", false)), "El snapshot debe restaurar el objetivo de puerta abierta.")
 	main.call("apply_game_snapshot", false, PackedInt32Array(), false)
 	_expect(not bool(main.get("_gate_open")), "Un snapshot nuevo debe poder cerrar la puerta.")
 	_expect(int(world.call("get_visible_hearts")) == 3, "Un snapshot vacío debe restaurar los tres coleccionables.")
+	_expect(InventoryService.get_count(&"memory_fragment") == 0, "Un snapshot vacío debe limpiar el inventario de recuerdos.")
 	var hearts: Array = world.get("heart_nodes")
 	_expect(hearts.size() == 3, "El recorrido debe crear los tres coleccionables.")
 	world.call("set_heart_collected", 0)
@@ -117,6 +137,8 @@ func _run_tests() -> void:
 	_expect(bool(main.get("_game_started")), "El modo práctica debe iniciar la partida.")
 	_expect(is_instance_valid(main.get("local_player")), "El modo práctica debe crear el jugador local.")
 	_expect(is_instance_valid(main.get("hud")), "El modo práctica debe crear el HUD.")
+	_expect(InventoryService.get_count(&"memory_fragment") == 0, "Una partida nueva debe empezar con el inventario vacío.")
+	_expect(ObjectiveTracker.get_active_objective().get("id") == &"collect_memories", "La práctica individual debe iniciar con el objetivo de recuperar recuerdos.")
 	var run_hud: GameHUD = main.get("hud") as GameHUD
 	run_hud.call("update_run_status", 65.0, 1, 2, 59.0)
 	var run_status: Label = run_hud.get("_run_label") as Label
