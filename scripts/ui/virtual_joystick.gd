@@ -57,7 +57,7 @@ func _input(event: InputEvent) -> void:
 			_update_from_viewport_position(drag.position)
 			get_viewport().set_input_as_handled()
 
-	elif event is InputEventMouseButton:
+	elif event is InputEventMouseButton and OS.get_name() != "Android" and OS.get_name() != "iOS":
 		var mouse_button := event as InputEventMouseButton
 		if mouse_button.button_index == MOUSE_BUTTON_LEFT:
 			if mouse_button.pressed and not _mouse_active and _touch_index == -1:
@@ -70,7 +70,7 @@ func _input(event: InputEvent) -> void:
 				_release_mouse()
 				get_viewport().set_input_as_handled()
 
-	elif event is InputEventMouseMotion and _mouse_active:
+	elif event is InputEventMouseMotion and _mouse_active and OS.get_name() != "Android" and OS.get_name() != "iOS":
 		var mouse_motion := event as InputEventMouseMotion
 		_update_from_viewport_position(mouse_motion.position)
 		get_viewport().set_input_as_handled()
