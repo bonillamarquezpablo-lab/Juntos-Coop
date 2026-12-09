@@ -10,16 +10,21 @@ const JOYSTICK_SCRIPT = preload("res://scripts/ui/virtual_joystick.gd")
 var move_vector: Vector2 = Vector2.ZERO
 var is_paused: bool = false
 var _jump_pending: bool = false
+var _jump_touch_index: int = -1
+var _jump_mouse_active: bool = false
 var _status_label: Label
 var _metrics_label: Label
 var _objective_label: Label
 var _pause_panel: PanelContainer
 var _root: Control
+var _joystick: Control
+var _jump_button: Button
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_root = Control.new()
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
 
 	var header := PanelContainer.new()
@@ -47,9 +52,11 @@ func _ready() -> void:
 	_metrics_label.offset_top = 114.0
 	_metrics_label.add_theme_font_size_override("font_size", 12)
 	_metrics_label.add_theme_color_override("font_color", Color("#d4e4e0"))
+	_metrics_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_metrics_label)
 
 	var pause_button := Button.new()
+	pause_button.name = "PauseButton"
 	pause_button.text = "Ⅱ"
 	pause_button.anchor_left = 1.0
 	pause_button.anchor_right = 1.0
@@ -63,36 +70,88 @@ func _ready() -> void:
 	pause_button.pressed.connect(_toggle_pause)
 	_root.add_child(pause_button)
 
-	var joystick = JOYSTICK_SCRIPT.new()
-	joystick.anchor_left = 0.0
-	joystick.anchor_right = 0.0
-	joystick.anchor_top = 1.0
-	joystick.anchor_bottom = 1.0
-	joystick.offset_left = 28.0
-	joystick.offset_right = 192.0
-	joystick.offset_top = -194.0
-	joystick.offset_bottom = -30.0
-	joystick.value_changed.connect(_on_joystick_value_changed)
-	_root.add_child(joystick)
+	_joystick = JOYSTICK_SCRIPT.new()
+	_joystick.name = "VirtualJoystick"
+	_joystick.anchor_left = 0.0
+	_joystick.anchor_right = 0.0
+	_joystick.anchor_top = 1.0
+	_joystick.anchor_bottom = 1.0
+	_joystick.offset_left = 30.0
+	_joystick.offset_right = 234.0
+	_joystick.offset_top = -234.0
+	_joystick.offset_bottom = -30.0
+	_joystick.value_changed.connect(_on_joystick_value_changed)
+	_root.add_child(_joystick)
 
-	var jump_button := Button.new()
-	jump_button.text = "SALTAR"
-	jump_button.anchor_left = 1.0
-	jump_button.anchor_right = 1.0
-	jump_button.anchor_top = 1.0
-	jump_button.anchor_bottom = 1.0
-	jump_button.offset_left = -178.0
-	jump_button.offset_right = -30.0
-	jump_button.offset_top = -118.0
-	jump_button.offset_bottom = -30.0
-	jump_button.add_theme_font_size_override("font_size", 19)
-	jump_button.add_theme_color_override("font_color", Color("#172934"))
-	jump_button.add_theme_stylebox_override("normal", _jump_style())
-	jump_button.add_theme_stylebox_override("hover", _jump_style(true))
-	jump_button.pressed.connect(_on_jump_pressed)
-	_root.add_child(jump_button)
+	_jump_button = Button.new()
+	_jump_button.name = "JumpButton"
+	_jump_button.text = "↑\nSALTAR"
+	_jump_button.anchor_left = 1.0
+	_jump_button.anchor_right = 1.0
+	_jump_button.anchor_top = 1.0
+	_jump_button.anchor_bottom = 1.0
+	_jump_button.offset_left = -204.0
+	_jump_button.offset_right = -30.0
+	_jump_button.offset_top = -136.0
+	_jump_button.offset_bottom = -30.0
+	_jump_button.custom_minimum_size = Vector2(174.0, 106.0)
+	_jump_button.add_theme_font_size_override("font_size", 19)
+	_jump_button.add_theme_color_override("font_color", Color("#172934"))
+	_jump_button.add_theme_stylebox_override("normal", _jump_style())
+	_jump_button.add_theme_stylebox_override("hover", _jump_style(true))
+	_jump_button.add_theme_stylebox_override("pressed", _jump_style(true))
+	_jump_button.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_jump_button.focus_mode = Control.FOCUS_NONE
+	_root.add_child(_jump_button)
 
 	_build_pause_panel()
+
+# Touch is handled explicitly in viewport coordinates. The jump button is
+# visual-only so it works independently of mouse-emulation settings on Android.
+func _input(event: InputEvent) -> void:
+	if not is_visible_in_tree() or not is_instance_valid(_jump_button):
+		return
+
+	if event is InputEventScreenTouch:
+		var touch := event as InputEventScreenTouch
+		if touch.index == _jump_touch_index:
+			if not touch.pressed or touch.canceled:
+				_release_jump_touch(touch.index)
+			get_viewport().set_input_as_handled()
+		elif touch.pressed and not touch.canceled and _jump_touch_index == -1:
+			var local_position := _jump_button.make_canvas_position_local(touch.position)
+			if _jump_button.get_rect().has_point(local_position):
+				_jump_touch_index = touch.index
+				_press_jump()
+				get_viewport().set_input_as_handled()
+
+	elif event is InputEventMouseButton and OS.get_name() != "Android" and OS.get_name() != "iOS":
+		var mouse_button := event as InputEventMouseButton
+		if mouse_button.button_index == MOUSE_BUTTON_LEFT:
+			if mouse_button.pressed and not _jump_mouse_active and _jump_touch_index == -1:
+				var local_position := _jump_button.make_canvas_position_local(mouse_button.position)
+				if _jump_button.get_rect().has_point(local_position):
+					_jump_mouse_active = true
+					_press_jump()
+					get_viewport().set_input_as_handled()
+			elif not mouse_button.pressed and _jump_mouse_active:
+				_release_jump_mouse()
+				get_viewport().set_input_as_handled()
+
+func _press_jump() -> void:
+	_jump_pending = true
+	_jump_button.modulate = Color(0.78, 1.0, 0.93, 1.0)
+	jump_requested.emit()
+
+func _release_jump_touch(index: int) -> void:
+	if index != _jump_touch_index:
+		return
+	_jump_touch_index = -1
+	_jump_button.modulate = Color.WHITE
+
+func _release_jump_mouse() -> void:
+	_jump_mouse_active = false
+	_jump_button.modulate = Color.WHITE
 
 func consume_jump_request() -> bool:
 	var requested := _jump_pending
@@ -125,8 +184,7 @@ func _on_joystick_value_changed(value: Vector2) -> void:
 	move_vector = value
 
 func _on_jump_pressed() -> void:
-	_jump_pending = true
-	jump_requested.emit()
+	_press_jump()
 
 func _toggle_pause() -> void:
 	is_paused = not is_paused
