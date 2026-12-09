@@ -139,17 +139,19 @@ func _run_tests() -> void:
 	# While a foot is in stance, its ankle pivot must remain on the captured
 	# world-space support target rather than skating with the moving pelvis.
 	var grounded_locomotion: Node = player.get_node("HumanoidLocomotion")
+	var contact_left_ankle: Node3D = player.get_node("VisualRoot/Pelvis/LeftHip/LeftKnee/LeftAnkle")
+	var contact_right_ankle: Node3D = player.get_node("VisualRoot/Pelvis/RightHip/RightKnee/RightAnkle")
 	var planted_foot_verified := false
 	for _contact_frame in range(24):
 		await get_tree().physics_frame
 		if bool(grounded_locomotion.get("_left_planted")):
 			var left_anchor: Vector3 = grounded_locomotion.get("_left_plant_world")
-			_expect(left_ankle.global_position.distance_to(left_anchor) < 0.12, "El tobillo izquierdo debe conservar su punto de apoyo mientras el cuerpo avanza.")
+			_expect(contact_left_ankle.global_position.distance_to(left_anchor) < 0.12, "El tobillo izquierdo debe conservar su punto de apoyo mientras el cuerpo avanza.")
 			planted_foot_verified = true
 			break
 		if bool(grounded_locomotion.get("_right_planted")):
 			var right_anchor: Vector3 = grounded_locomotion.get("_right_plant_world")
-			_expect(right_ankle.global_position.distance_to(right_anchor) < 0.12, "El tobillo derecho debe conservar su punto de apoyo mientras el cuerpo avanza.")
+			_expect(contact_right_ankle.global_position.distance_to(right_anchor) < 0.12, "El tobillo derecho debe conservar su punto de apoyo mientras el cuerpo avanza.")
 			planted_foot_verified = true
 			break
 	_expect(planted_foot_verified, "La marcha debe entrar en una fase de apoyo real.")
