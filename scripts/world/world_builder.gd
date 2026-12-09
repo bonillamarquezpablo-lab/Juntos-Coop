@@ -34,6 +34,12 @@ func _process(delta: float) -> void:
 	for heart in heart_nodes:
 		if is_instance_valid(heart) and heart.visible:
 			heart.rotate_y(delta * 1.8)
+	for pickup_value: Variant in item_pickups.values():
+		var pickup := pickup_value as Area3D
+		if is_instance_valid(pickup) and pickup.visible:
+			var visual := pickup.get_node_or_null("Visual") as Node3D
+			if is_instance_valid(visual):
+				visual.rotate_y(delta * 1.35)
 
 func _physics_process(delta: float) -> void:
 	# The swinging obstacle has a collider, so update it on the physics tick
