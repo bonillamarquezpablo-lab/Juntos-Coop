@@ -28,6 +28,9 @@ var _pad_visual_state: Array[bool] = [false, false]
 var _camera_look_target: Vector3 = Vector3.ZERO
 var _camera_resolved_position: Vector3 = Vector3.ZERO
 var _camera_obstruction_timer: float = 0.0
+var _camera_has_obstruction: bool = false
+var _camera_obstruction_distance: float = INF
+var _camera_ray_excluded_player: Node3D
 var _camera_yaw: float = 0.0
 var _camera_pitch: float = 0.0
 var _current_checkpoint_id: int = 0
@@ -90,17 +93,26 @@ func _process(delta: float) -> void:
 		_camera_obstruction_timer -= delta
 		if _camera_obstruction_timer <= 0.0:
 			_camera_obstruction_timer = 0.075
-			_camera_resolved_position = desired_camera_position
 			if is_instance_valid(_camera_raycast):
+				if _camera_ray_excluded_player != local_player:
+					_camera_raycast.clear_exceptions()
+					_camera_raycast.add_exception(local_player)
+					_camera_ray_excluded_player = local_player
 				_camera_raycast.global_transform = Transform3D(Basis.IDENTITY, _camera_look_target)
 				_camera_raycast.target_position = desired_camera_position - _camera_look_target
-				_camera_raycast.clear_exceptions()
-				_camera_raycast.add_exception(local_player)
 				_camera_raycast.force_raycast_update()
-				if _camera_raycast.is_colliding():
-					var collision_point := _camera_raycast.get_collision_point()
-					var collision_normal := _camera_raycast.get_collision_normal()
-					_camera_resolved_position = collision_point + collision_normal * 0.30
+				_camera_has_obstruction = _camera_raycast.is_colliding()
+				if _camera_has_obstruction:
+					_camera_obstruction_distance = maxf(
+						_camera_look_target.distance_to(_camera_raycast.get_collision_point()) - 0.30,
+						0.25
+					)
+		var camera_target := desired_camera_position
+		var camera_vector := desired_camera_position - _camera_look_target
+		var camera_distance := camera_vector.length()
+		if _camera_has_obstruction and camera_distance > _camera_obstruction_distance and camera_distance > 0.001:
+			camera_target = _camera_look_target + camera_vector / camera_distance * _camera_obstruction_distance
+		_camera_resolved_position = camera_target
 		var camera_response := float(GameProfile.get_setting("camera_response", 9.0))
 		main_camera.global_position = main_camera.global_position.lerp(_camera_resolved_position, 1.0 - exp(-delta * camera_response))
 		main_camera.look_at(_camera_look_target, Vector3.UP)
@@ -126,6 +138,7 @@ func _physics_process(_delta: float) -> void:
 			_camera_yaw
 		)
 		local_player.set_sprint_input(hud.sprint_active or Input.is_action_pressed("sprint"))
+		local_player.set_jump_hold(hud.jump_held or Input.is_action_pressed("jump"))
 		if hud.consume_jump_request() or Input.is_action_just_pressed("jump"):
 			local_player.request_jump()
 	if not NetworkSession.is_active() or multiplayer.is_server():
