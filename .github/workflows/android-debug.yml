@@ -100,7 +100,7 @@ jobs:
           done
           grep -q "JUNTOS_SERVER: WebSocket escuchando" "$SERVER_LOG" || { cat "$SERVER_LOG"; exit 1; }
 
-          timeout 12s godot --headless --path . res://tests/online_invalid_client_test.gd >"$INVALID_CLIENT_LOG" 2>&1
+          timeout 12s godot --headless --path . res://tests/online_invalid_client_test.tscn >"$INVALID_CLIENT_LOG" 2>&1
           cat "$INVALID_CLIENT_LOG"
           grep -q "JUNTOS_AUTH_TEST: PASS" "$INVALID_CLIENT_LOG"
 
