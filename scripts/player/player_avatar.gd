@@ -2,22 +2,22 @@ extends CharacterBody3D
 class_name PlayerAvatar
 
 @export var player_color: Color = Color("#55c9d8")
-@export var animation_state: StringName = &"Idle":
-	set(value):
-		animation_state = value
-		if is_instance_valid(_animation_player) and _animation_player.current_animation != String(value):
-			_animation_player.play(value)
+@export_range(0.0, 10.0, 0.01) var locomotion_speed: float = 0.0
+@export var animation_state: StringName = &"Idle"
 
 const MOVE_SPEED: float = 6.2
 const JUMP_SPEED: float = 8.2
 const ACCELERATION: float = 24.0
 const DECELERATION: float = 30.0
 const GRAVITY: float = 20.0
+const HUMANOID_LOCOMOTION_SCRIPT = preload("res://scripts/player/humanoid_locomotion.gd")
 
 var _move_input: Vector2 = Vector2.ZERO
 var _jump_requested: bool = false
+var _was_airborne: bool = false
+var _landing_timer: float = 0.0
 var _visual_root: Node3D
-var _animation_player: AnimationPlayer
+var _locomotion: HumanoidLocomotion
 var _synchronizer: MultiplayerSynchronizer
 
 func _init() -> void:
@@ -29,8 +29,12 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	_build_character()
-	_build_animation_player()
+	_build_locomotion()
 	add_to_group("players")
+
+func _process(delta: float) -> void:
+	if is_instance_valid(_locomotion):
+		_locomotion.update_motion(delta, locomotion_speed, animation_state)
 
 func set_move_input(value: Vector2) -> void:
 	_move_input = value.limit_length(1.0)
@@ -71,13 +75,25 @@ func _physics_process(delta: float) -> void:
 
 	if direction.length_squared() > 0.01:
 		_visual_root.rotation.y = lerp_angle(_visual_root.rotation.y, atan2(-direction.x, -direction.z), 12.0 * delta)
-	if not is_on_floor():
-		_set_animation(&"Jump")
-	elif direction.length_squared() > 0.01:
-		_set_animation(&"Run")
-	else:
-		_set_animation(&"Idle")
 	move_and_slide()
+
+	locomotion_speed = Vector2(velocity.x, velocity.z).length()
+	var grounded := is_on_floor()
+	if not grounded:
+		_set_animation(&"Jump" if velocity.y > 0.0 else &"Fall")
+	else:
+		if _was_airborne:
+			_landing_timer = 0.18
+			if is_instance_valid(_locomotion):
+				_locomotion.notify_landing()
+		if _landing_timer > 0.0:
+			_landing_timer = maxf(0.0, _landing_timer - delta)
+			_set_animation(&"Land")
+		elif locomotion_speed > 0.35:
+			_set_animation(&"Walk" if locomotion_speed < 3.2 else &"Run")
+		else:
+			_set_animation(&"Idle")
+	_was_airborne = not grounded
 
 	if global_position.y < -8.0:
 		var return_z := -20.0 if global_position.z < -17.0 else 2.0
@@ -88,73 +104,135 @@ func respawn(at_position: Vector3) -> void:
 		return
 	global_position = at_position
 	velocity = Vector3.ZERO
+	locomotion_speed = 0.0
+	_was_airborne = false
+	_landing_timer = 0.0
+	_set_animation(&"Idle")
 
 func _set_animation(animation_name: StringName) -> void:
-	if animation_state == animation_name:
-		return
-	animation_state = animation_name
+	if animation_state != animation_name:
+		animation_state = animation_name
 
 func _build_character() -> void:
 	var collision := CollisionShape3D.new()
 	var capsule_shape := CapsuleShape3D.new()
 	capsule_shape.radius = 0.32
-	capsule_shape.height = 1.92
+	capsule_shape.height = 2.1
 	collision.shape = capsule_shape
-	collision.position.y = 0.96
+	collision.position.y = 1.05
 	add_child(collision)
 
 	_visual_root = Node3D.new()
 	_visual_root.name = "VisualRoot"
 	add_child(_visual_root)
 
-	var body_material := _make_material(player_color, 0.78)
-	var skin_material := _make_material(Color("#efc3a2"), 0.88)
+	var torso_material := _make_material(player_color, 0.78)
 	var accent_material := _make_material(player_color.lightened(0.22), 0.76)
+	var skin_material := _make_material(Color("#efc3a2"), 0.88)
 	var leg_material := _make_material(Color("#344a58"), 0.86)
 	var shoe_material := _make_material(Color("#e6e8df"), 0.72)
+	var detail_material := _make_material(Color("#ffe18a"), 0.5, 0.05)
 
+	var pelvis := Node3D.new()
+	pelvis.name = "Pelvis"
+	pelvis.position = Vector3(0.0, 0.92, 0.0)
+	_visual_root.add_child(pelvis)
+	var pelvis_mesh := CapsuleMesh.new()
+	pelvis_mesh.radius = 0.20
+	pelvis_mesh.height = 0.48
+	pelvis_mesh.material = leg_material
+	var pelvis_instance := MeshInstance3D.new()
+	pelvis_instance.name = "PelvisMesh"
+	pelvis_instance.mesh = pelvis_mesh
+	pelvis.add_child(pelvis_instance)
+
+	var torso := Node3D.new()
+	torso.name = "TorsoPivot"
+	torso.position = Vector3(0.0, 0.20, 0.0)
+	pelvis.add_child(torso)
 	var torso_mesh := CapsuleMesh.new()
 	torso_mesh.radius = 0.30
-	torso_mesh.height = 1.12
-	torso_mesh.material = body_material
-	var torso := MeshInstance3D.new()
-	torso.name = "Torso"
-	torso.mesh = torso_mesh
-	torso.position.y = 1.20
-	_visual_root.add_child(torso)
+	torso_mesh.height = 1.0
+	torso_mesh.material = torso_material
+	var torso_instance := MeshInstance3D.new()
+	torso_instance.name = "TorsoMesh"
+	torso_instance.mesh = torso_mesh
+	torso_instance.position.y = 0.32
+	torso.add_child(torso_instance)
 
+	var neck_mesh := CapsuleMesh.new()
+	neck_mesh.radius = 0.09
+	neck_mesh.height = 0.22
+	neck_mesh.material = skin_material
+	var neck := MeshInstance3D.new()
+	neck.name = "Neck"
+	neck.mesh = neck_mesh
+	neck.position.y = 0.76
+	torso.add_child(neck)
+
+	var head := Node3D.new()
+	head.name = "HeadPivot"
+	head.position.y = 0.82
+	torso.add_child(head)
 	var head_mesh := SphereMesh.new()
 	head_mesh.radius = 0.235
 	head_mesh.height = 0.47
 	head_mesh.material = skin_material
-	var head := MeshInstance3D.new()
-	head.name = "Head"
-	head.mesh = head_mesh
-	head.position = Vector3(0.0, 1.88, 0.0)
-	_visual_root.add_child(head)
+	var head_instance := MeshInstance3D.new()
+	head_instance.name = "HeadMesh"
+	head_instance.mesh = head_mesh
+	head_instance.position.y = 0.18
+	head.add_child(head_instance)
 
-	_add_limb("ArmLeftPivot", "ArmLeft", Vector3(-0.34, 1.48, 0.0), 0.105, 0.78, accent_material, Vector3(0.0, -0.37, 0.0))
-	_add_limb("ArmRightPivot", "ArmRight", Vector3(0.34, 1.48, 0.0), 0.105, 0.78, accent_material, Vector3(0.0, -0.37, 0.0))
-	_add_limb("LegLeftPivot", "LegLeft", Vector3(-0.16, 0.78, 0.0), 0.13, 0.84, leg_material, Vector3(0.0, -0.40, 0.0))
-	_add_limb("LegRightPivot", "LegRight", Vector3(0.16, 0.78, 0.0), 0.13, 0.84, leg_material, Vector3(0.0, -0.40, 0.0))
-	_add_shoe("ShoeLeft", Vector3(-0.16, 0.08, -0.10), shoe_material)
-	_add_shoe("ShoeRight", Vector3(0.16, 0.08, -0.10), shoe_material)
+	var left_shoulder := _add_limb_segment(torso, "LeftShoulder", "LeftUpperArm", Vector3(-0.34, 0.62, 0.0), 0.105, 0.44, accent_material)
+	var right_shoulder := _add_limb_segment(torso, "RightShoulder", "RightUpperArm", Vector3(0.34, 0.62, 0.0), 0.105, 0.44, accent_material)
+	var left_elbow := _add_limb_segment(left_shoulder, "LeftElbow", "LeftForearm", Vector3(0.0, -0.42, 0.0), 0.085, 0.38, skin_material)
+	var right_elbow := _add_limb_segment(right_shoulder, "RightElbow", "RightForearm", Vector3(0.0, -0.42, 0.0), 0.085, 0.38, skin_material)
+	_add_hand(left_elbow, "LeftHand", skin_material)
+	_add_hand(right_elbow, "RightHand", skin_material)
+
+	var left_hip := _add_limb_segment(pelvis, "LeftHip", "LeftThigh", Vector3(-0.16, -0.12, 0.0), 0.13, 0.48, leg_material)
+	var right_hip := _add_limb_segment(pelvis, "RightHip", "RightThigh", Vector3(0.16, -0.12, 0.0), 0.13, 0.48, leg_material)
+	var left_knee := _add_limb_segment(left_hip, "LeftKnee", "LeftCalf", Vector3(0.0, -0.46, 0.0), 0.105, 0.43, leg_material)
+	var right_knee := _add_limb_segment(right_hip, "RightKnee", "RightCalf", Vector3(0.0, -0.46, 0.0), 0.105, 0.43, leg_material)
+	var left_ankle := _add_foot(left_knee, "LeftAnkle", "LeftFoot", shoe_material)
+	var right_ankle := _add_foot(right_knee, "RightAnkle", "RightFoot", shoe_material)
 
 	var marker_mesh := SphereMesh.new()
 	marker_mesh.radius = 0.055
 	marker_mesh.height = 0.11
-	marker_mesh.material = _make_material(Color("#ffe18a"), 0.5, 0.05)
+	marker_mesh.material = detail_material
 	var marker := MeshInstance3D.new()
 	marker.name = "PlayerMarker"
 	marker.mesh = marker_mesh
-	marker.position = Vector3(0.0, 2.18, 0.0)
+	marker.position = Vector3(0.0, 2.30, 0.0)
 	_visual_root.add_child(marker)
 
-func _add_limb(pivot_name: String, mesh_name: String, pivot_position: Vector3, radius: float, height: float, material: Material, mesh_offset: Vector3) -> void:
+	_locomotion = HUMANOID_LOCOMOTION_SCRIPT.new()
+	_locomotion.name = "HumanoidLocomotion"
+	add_child(_locomotion)
+	_locomotion.bind_rig({
+		"visual_root": _visual_root,
+		"pelvis": pelvis,
+		"torso": torso,
+		"head": head,
+		"left_hip": left_hip,
+		"right_hip": right_hip,
+		"left_knee": left_knee,
+		"right_knee": right_knee,
+		"left_ankle": left_ankle,
+		"right_ankle": right_ankle,
+		"left_shoulder": left_shoulder,
+		"right_shoulder": right_shoulder,
+		"left_elbow": left_elbow,
+		"right_elbow": right_elbow
+	})
+
+func _add_limb_segment(parent: Node3D, pivot_name: String, mesh_name: String, pivot_position: Vector3, radius: float, height: float, material: Material) -> Node3D:
 	var pivot := Node3D.new()
 	pivot.name = pivot_name
 	pivot.position = pivot_position
-	_visual_root.add_child(pivot)
+	parent.add_child(pivot)
 	var mesh := CapsuleMesh.new()
 	mesh.radius = radius
 	mesh.height = height
@@ -162,18 +240,35 @@ func _add_limb(pivot_name: String, mesh_name: String, pivot_position: Vector3, r
 	var instance := MeshInstance3D.new()
 	instance.name = mesh_name
 	instance.mesh = mesh
-	instance.position = mesh_offset
+	instance.position.y = -height * 0.5
 	pivot.add_child(instance)
+	return pivot
 
-func _add_shoe(node_name: String, shoe_position: Vector3, material: Material) -> void:
+func _add_hand(parent: Node3D, node_name: String, material: Material) -> void:
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.09
+	mesh.height = 0.18
+	mesh.material = material
+	var hand := MeshInstance3D.new()
+	hand.name = node_name
+	hand.mesh = mesh
+	hand.position.y = -0.36
+	parent.add_child(hand)
+
+func _add_foot(parent: Node3D, pivot_name: String, mesh_name: String, material: Material) -> Node3D:
+	var pivot := Node3D.new()
+	pivot.name = pivot_name
+	pivot.position.y = -0.42
+	parent.add_child(pivot)
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(0.28, 0.16, 0.42)
 	mesh.material = material
-	var instance := MeshInstance3D.new()
-	instance.name = node_name
-	instance.mesh = mesh
-	instance.position = shoe_position
-	_visual_root.add_child(instance)
+	var foot := MeshInstance3D.new()
+	foot.name = mesh_name
+	foot.mesh = mesh
+	foot.position = Vector3(0.0, -0.05, -0.10)
+	pivot.add_child(foot)
+	return pivot
 
 func _make_material(color: Color, roughness: float, metallic: float = 0.0) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
@@ -181,95 +276,6 @@ func _make_material(color: Color, roughness: float, metallic: float = 0.0) -> St
 	material.roughness = roughness
 	material.metallic = metallic
 	return material
-
-func _build_animation_player() -> void:
-	_animation_player = AnimationPlayer.new()
-	_animation_player.name = "AnimationPlayer"
-	_animation_player.root_node = NodePath("../VisualRoot")
-	add_child(_animation_player)
-
-	var library := AnimationLibrary.new()
-
-	var idle := Animation.new()
-	idle.length = 1.8
-	idle.loop_mode = Animation.LOOP_LINEAR
-	_add_animation_track(idle, ".:position", [
-		[0.0, Vector3.ZERO],
-		[0.9, Vector3(0.0, 0.018, 0.0)],
-		[1.8, Vector3.ZERO]
-	])
-	_add_animation_track(idle, "ArmLeftPivot:rotation", [
-		[0.0, Vector3.ZERO],
-		[0.9, Vector3(0.0, 0.0, -0.035)],
-		[1.8, Vector3.ZERO]
-	])
-	_add_animation_track(idle, "ArmRightPivot:rotation", [
-		[0.0, Vector3.ZERO],
-		[0.9, Vector3(0.0, 0.0, 0.035)],
-		[1.8, Vector3.ZERO]
-	])
-	library.add_animation("Idle", idle)
-
-	var run := Animation.new()
-	run.length = 0.48
-	run.loop_mode = Animation.LOOP_LINEAR
-	_add_animation_track(run, ".:position", [
-		[0.0, Vector3.ZERO],
-		[0.12, Vector3(0.0, 0.055, 0.0)],
-		[0.24, Vector3.ZERO],
-		[0.36, Vector3(0.0, 0.055, 0.0)],
-		[0.48, Vector3.ZERO]
-	])
-	_add_animation_track(run, "ArmLeftPivot:rotation", [
-		[0.0, Vector3(0.0, 0.0, -0.48)],
-		[0.24, Vector3(0.0, 0.0, 0.48)],
-		[0.48, Vector3(0.0, 0.0, -0.48)]
-	])
-	_add_animation_track(run, "ArmRightPivot:rotation", [
-		[0.0, Vector3(0.0, 0.0, 0.48)],
-		[0.24, Vector3(0.0, 0.0, -0.48)],
-		[0.48, Vector3(0.0, 0.0, 0.48)]
-	])
-	_add_animation_track(run, "LegLeftPivot:rotation", [
-		[0.0, Vector3(0.0, 0.0, 0.58)],
-		[0.24, Vector3(0.0, 0.0, -0.58)],
-		[0.48, Vector3(0.0, 0.0, 0.58)]
-	])
-	_add_animation_track(run, "LegRightPivot:rotation", [
-		[0.0, Vector3(0.0, 0.0, -0.58)],
-		[0.24, Vector3(0.0, 0.0, 0.58)],
-		[0.48, Vector3(0.0, 0.0, -0.58)]
-	])
-	library.add_animation("Run", run)
-
-	var jump := Animation.new()
-	jump.length = 0.62
-	jump.loop_mode = Animation.LOOP_NONE
-	_add_animation_track(jump, ".:position", [
-		[0.0, Vector3.ZERO],
-		[0.24, Vector3(0.0, 0.10, 0.0)],
-		[0.62, Vector3.ZERO]
-	])
-	_add_animation_track(jump, "ArmLeftPivot:rotation", [
-		[0.0, Vector3.ZERO],
-		[0.24, Vector3(0.0, 0.0, -0.72)],
-		[0.62, Vector3.ZERO]
-	])
-	_add_animation_track(jump, "ArmRightPivot:rotation", [
-		[0.0, Vector3.ZERO],
-		[0.24, Vector3(0.0, 0.0, 0.72)],
-		[0.62, Vector3.ZERO]
-	])
-	library.add_animation("Jump", jump)
-
-	_animation_player.add_animation_library("", library)
-	_animation_player.play("Idle")
-
-func _add_animation_track(animation: Animation, property_path: String, keys: Array) -> void:
-	var track := animation.add_track(Animation.TYPE_VALUE)
-	animation.track_set_path(track, NodePath(property_path))
-	for key: Array in keys:
-		animation.track_insert_key(track, float(key[0]), key[1])
 
 func _create_synchronizer_before_tree_entry() -> void:
 	_synchronizer = MultiplayerSynchronizer.new()
@@ -280,6 +286,7 @@ func _create_synchronizer_before_tree_entry() -> void:
 	replication.add_property(NodePath(".:position"))
 	replication.add_property(NodePath(".:rotation"))
 	replication.add_property(NodePath(".:animation_state"))
+	replication.add_property(NodePath(".:locomotion_speed"))
 	_synchronizer.replication_config = replication
-	# The authority is set in _enter_tree, before this child enters the scene tree.
+	# Authority is assigned in _enter_tree, before this child enters the scene tree.
 	add_child(_synchronizer)
