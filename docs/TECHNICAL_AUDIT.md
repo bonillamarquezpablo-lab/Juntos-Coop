@@ -25,7 +25,8 @@ Esta es una revisión del código de la rama, no una certificación de publicaci
 - Las transformaciones de jugadores se sincronizan a 30 Hz y el cliente remoto calcula localmente la animación procedural según la distancia y estado replicados; evita que el avatar remoto quede estático.
 - La cámara reutiliza su exclusión de jugador en el raycast y actualiza la obstrucción a intervalos, interpolando hacia un objetivo actualizado cada fotograma.
 - Movimiento con aceleración/frenada más progresiva, control aéreo moderado, salto de altura variable y apoyo constante en pendientes.
-- Iluminación móvil calibrada con luz direccional y dos cascadas de sombra; relleno ambiental contrastado y tonemapping filmic. Se evita GI/SSAO/niebla volumétrica por coste y compatibilidad.
+- Iluminación móvil con ciclo día/noche: el sol cambia de azimut y elevación, conserva sombras dinámicas en dos cascadas y transiciona cielo, ambiente y niebla; la luna aporta relleno sin sombras adicionales.
+- Tonemapping filmic y niebla de profundidad; se evita GI/SSAO/niebla volumétrica por coste y compatibilidad.
 - El monitor presenta media, P95, P99 y máximo de frame time; no expone tiempo GPU por no disponer de una medida fiable en esta ruta CI.
 
 ## Mejoras de rendimiento en esta fase
