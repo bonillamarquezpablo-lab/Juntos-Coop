@@ -20,6 +20,7 @@ func _run_tests() -> void:
 	_expect(NetworkSession.is_active() and NetworkSession.is_host(), "El anfitrión debe quedar marcado como sesión activa.")
 	NetworkSession.shutdown(false)
 	_expect(not NetworkSession.is_active(), "Cerrar la sesión debe liberar el peer de red.")
+	_expect(multiplayer.multiplayer_peer is OfflineMultiplayerPeer, "Cerrar una sesión debe restaurar el peer offline para que la práctica individual pueda simular física.")
 
 	var main := MAIN_SCENE.instantiate()
 	get_tree().root.add_child(main)
