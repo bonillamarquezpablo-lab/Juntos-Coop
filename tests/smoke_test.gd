@@ -109,7 +109,9 @@ func _run_tests() -> void:
 	_expect(is_instance_valid(sun), "El mundo debe tener luz direccional.")
 	if is_instance_valid(sun):
 		_expect(sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "Las sombras deben usar dos cascadas para reducir trabajo en móviles.")
-		_expect(absf(sun.directional_shadow_max_distance - 42.0) < 0.1, "Las sombras lejanas deben limitarse al espacio de juego.")
+		_expect(absf(sun.directional_shadow_max_distance - 44.0) < 0.1, "Las sombras lejanas deben limitarse al espacio de juego.")
+		_expect(sun.light_energy > 1.0 and sun.light_color.r > sun.light_color.b, "La luz principal debe conservar un tono cálido de exterior.")
+		_expect(sun.shadow_blur > 0.0, "Las sombras deben tener un borde suavizado.")
 	_expect(is_instance_valid(world.get("gate_body")), "La puerta cooperativa debe existir.")
 	_expect(world.get_node_or_null("FinishTrigger") is Area3D, "La meta debe tener una zona física de llegada, no solo una línea decorativa.")
 	var item_pickups: Dictionary = world.get("item_pickups")
@@ -132,8 +134,15 @@ func _run_tests() -> void:
 	world.call("set_pad_active", 0, false)
 	_expect(bool(world.get("moving_bar").get("sync_to_physics")), "La barra móvil debe sincronizar su movimiento con la física.")
 
-	_expect(main.get_node_or_null("World/ForestTrunks") != null, "El escenario debe crear troncos instanciados.")
-	_expect(main.get_node_or_null("World/ForestCanopies") != null, "El escenario debe crear copas de árboles instanciadas.")
+	_expect(main.get_node_or_null("World/ForestTrunks") is MultiMeshInstance3D, "El escenario debe crear troncos instanciados.")
+	_expect(main.get_node_or_null("World/ForestCanopies") is MultiMeshInstance3D, "El escenario debe crear copas de árboles frondosos.")
+	_expect(main.get_node_or_null("World/ForestConiferTiers") is MultiMeshInstance3D, "El escenario debe crear copas escalonadas para coníferas.")
+	var tree_trunks := world.get_node("ForestTrunks") as MultiMeshInstance3D
+	var broadleaf_crowns := world.get_node("ForestCanopies") as MultiMeshInstance3D
+	var conifer_crowns := world.get_node("ForestConiferTiers") as MultiMeshInstance3D
+	_expect(tree_trunks.multimesh.instance_count == 28, "La densidad de troncos debe mantenerse en el bosque.")
+	_expect(broadleaf_crowns.multimesh.instance_count == 70, "Los árboles frondosos deben conservar copas con volumen.")
+	_expect(conifer_crowns.multimesh.instance_count == 42, "Las coníferas deben usar varias capas de follaje.")
 	_expect(main.get_node_or_null("World/PathsideRocks") != null, "El escenario debe crear rocas decorativas.")
 	_expect(main.get_node_or_null("World/LanternCaps") != null, "Los faroles deben usar una instancia agrupada para reducir draw calls.")
 	_expect(main.get_node_or_null("World/GrassBanks") is MultiMeshInstance3D, "La hierba debe usar una instancia agrupada para no crear miles de nodos.")
@@ -193,7 +202,11 @@ func _run_tests() -> void:
 	_expect(is_instance_valid(main.get("main_camera")), "La cámara de juego debe estar disponible.")
 	_expect(is_instance_valid(main.get("_camera_raycast")), "La cámara debe tener detección de obstáculos para evitar atravesar paredes.")
 	if is_instance_valid(main.get("main_camera")):
-		_expect(float(main.get("main_camera").fov) <= 64.0, "La cámara debe mantener al personaje suficientemente grande en pantalla.")
+		_expect(absf(float(main.get("main_camera").fov) - 58.0) < 0.1, "La cámara debe usar una lente más natural para la vista de juego.")
+		var camera_offset_forward: Vector3 = main.call("_camera_offset_for_yaw", 0.0)
+		var camera_offset_right: Vector3 = main.call("_camera_offset_for_yaw", -PI * 0.5)
+		_expect(camera_offset_forward.z > 7.0, "La cámara debe colocarse detrás del personaje cuando avanza.")
+		_expect(camera_offset_right.x < -7.0, "La cámara debe acompañar el giro del personaje y mantenerse detrás.")
 
 	var player: PlayerAvatar = main.get("local_player") as PlayerAvatar
 	var hud: GameHUD = main.get("hud") as GameHUD
