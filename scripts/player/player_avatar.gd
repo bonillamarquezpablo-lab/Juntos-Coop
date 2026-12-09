@@ -55,7 +55,10 @@ func request_jump() -> void:
 	_jump_buffer_remaining = JUMP_BUFFER_SECONDS
 
 func _physics_process(delta: float) -> void:
-	if not is_multiplayer_authority():
+	# A missing peer must never disable local/solo physics. In an active network
+	# session only the authority simulates this avatar.
+	var active_peer: MultiplayerPeer = get_multiplayer().multiplayer_peer
+	if active_peer != null and not is_multiplayer_authority():
 		return
 
 	var direction_input := _move_input
@@ -117,7 +120,8 @@ func _physics_process(delta: float) -> void:
 		respawn(Vector3(0.0, 0.0, return_z))
 
 func respawn(at_position: Vector3) -> void:
-	if not is_multiplayer_authority():
+	var active_peer: MultiplayerPeer = get_multiplayer().multiplayer_peer
+	if active_peer != null and not is_multiplayer_authority():
 		return
 	global_position = at_position
 	velocity = Vector3.ZERO
