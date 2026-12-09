@@ -64,6 +64,10 @@ func _run_tests() -> void:
 	_expect(absf(float(GameProfile.get_setting("camera_response")) - 14.0) < 0.001, "La respuesta de cámara debe limitarse a un intervalo seguro.")
 	GameProfile.set_setting("movement_sensitivity", 1.0)
 	GameProfile.set_setting("camera_response", 9.0)
+	_expect(InputMap.has_action("move_left") and InputMap.has_action("move_right") and InputMap.has_action("move_up") and InputMap.has_action("move_down"), "El esquema de entrada debe exponer movimiento digital y analógico para mando.")
+	_expect(InputMap.has_action("jump") and InputMap.has_action("sprint"), "El esquema de entrada debe separar salto y sprint como acciones.")
+	_expect(InputMap.has_action("camera_left") and InputMap.has_action("camera_right") and InputMap.has_action("camera_up") and InputMap.has_action("camera_down"), "El esquema debe reservar el stick derecho para controlar la cámara.")
+	_expect(InputMap.action_get_events("move_left").size() >= 3, "Mover a la izquierda debe aceptar teclado, stick izquierdo y cruceta.")
 	_expect(NetworkSession.join_host("esto-no-es-una-ip") == ERR_INVALID_PARAMETER, "La sesión debe rechazar IP inválidas antes de intentar conectar.")
 	_expect(NetworkSession.join_host("999.0.0.1") == ERR_INVALID_PARAMETER, "La sesión debe rechazar octetos IPv4 fuera de rango.")
 	_expect(NetworkSession.join_host("192.168.1") == ERR_INVALID_PARAMETER, "La sesión debe exigir cuatro octetos IPv4.")
@@ -211,6 +215,13 @@ func _run_tests() -> void:
 
 	var player: PlayerAvatar = main.get("local_player") as PlayerAvatar
 	var hud: GameHUD = main.get("hud") as GameHUD
+	var forward_at_zero: Vector3 = player.camera_relative_direction(Vector2(0.0, -1.0), 0.0)
+	var right_at_zero: Vector3 = player.camera_relative_direction(Vector2(1.0, 0.0), 0.0)
+	var forward_at_quarter_turn: Vector3 = player.camera_relative_direction(Vector2(0.0, -1.0), PI * 0.5)
+	_expect(forward_at_zero.z < -0.99, "Empujar hacia arriba debe avanzar según la orientación inicial de la cámara.")
+	_expect(right_at_zero.x > 0.99, "Empujar a la derecha debe moverse a la derecha de la cámara.")
+	_expect(forward_at_quarter_turn.x < -0.99, "Al girar la cámara, el avance del joystick debe seguir apuntando hacia delante en pantalla.")
+	_expect(hud.find_child("SprintButton", true, false) is Button, "El HUD debe ofrecer una acción de sprint independiente para controles de juego.")
 	_expect(hud.find_child("MovementSensitivity", true, false) is HSlider, "La pausa debe exponer el ajuste real de sensibilidad del joystick.")
 	_expect(hud.find_child("CameraResponse", true, false) is HSlider, "La pausa debe exponer el ajuste real de respuesta de cámara.")
 	_expect(player.get_node_or_null("HumanoidLocomotion") != null, "El avatar debe cargar el controlador de locomoción procedural.")
@@ -232,8 +243,15 @@ func _run_tests() -> void:
 
 
 	var joystick: Control = hud.get("_joystick") as Control
+	var sprint_button: Button = hud.get("_sprint_button") as Button
 	var joystick_center := joystick.size * 0.5
-	var joystick_radius := minf(joystick.size.x, joystick.size.y) * 0.34
+	var joystick_radius := minf(joystick.size.x, joystick.size.y) * 0.365
+	_expect(float(joystick.get("deadzone")) >= 0.10, "El joystick debe filtrar pequeñas vibraciones del dedo alrededor del centro.")
+	_expect(float(joystick.get("response_curve")) > 1.0, "El joystick debe priorizar precisión cerca del centro en lugar de amplificar pequeños movimientos.")
+	joystick.call("_update_from_local_position", joystick_center + Vector2(joystick_radius * 0.15, 0.0))
+	_expect((joystick.get("value") as Vector2).length() < 0.04, "Una inclinación mínima debe generar una respuesta muy pequeña y controlable.")
+	joystick.call("_update_from_local_position", joystick_center)
+	_expect((joystick.get("value") as Vector2).is_zero_approx(), "El centro del joystick debe producir una entrada neutral.")
 	var start_position := player.global_position
 	var move_touch := InputEventScreenTouch.new()
 	move_touch.index = 21
@@ -291,6 +309,24 @@ func _run_tests() -> void:
 		await get_tree().physics_frame
 	_expect(player.locomotion_speed > 1.0 and player.locomotion_speed < 4.15, "Una inclinación parcial del joystick debe producir una marcha controlada.")
 	_expect(player.animation_state == &"Walk", "La velocidad intermedia debe utilizar la animación de caminar.")
+	# The mobile sprint control is a separate hold action and must work without
+	# stealing the movement finger or changing the analog stick direction.
+	hud.move_vector = Vector2(0.0, -0.55)
+	var sprint_touch := InputEventScreenTouch.new()
+	sprint_touch.index = 31
+	sprint_touch.pressed = true
+	sprint_touch.position = _viewport_position_for(sprint_button, sprint_button.size * 0.5)
+	hud.call("_input", sprint_touch)
+	_expect(hud.sprint_active, "Mantener CORRER debe activar el sprint del HUD.")
+	for _sprint_frame in range(28):
+		await get_tree().physics_frame
+	_expect(player.locomotion_speed > 3.0, "El sprint debe aumentar la velocidad incluso con una inclinación parcial del joystick.")
+	var sprint_release := InputEventScreenTouch.new()
+	sprint_release.index = 31
+	sprint_release.pressed = false
+	sprint_release.position = _viewport_position_for(sprint_button, sprint_button.size * 0.5)
+	hud.call("_input", sprint_release)
+	_expect(not hud.sprint_active, "Soltar CORRER debe desactivar el sprint.")
 	hud.move_vector = Vector2(0.0, -1.0)
 	for _run_frame in range(36):
 		await get_tree().physics_frame
@@ -320,6 +356,27 @@ func _run_tests() -> void:
 	for _brake_frame in range(45):
 		await get_tree().physics_frame
 	_expect(player.locomotion_speed < 0.55, "Soltar el joystick debe frenar el cuerpo sin dejarlo deslizar indefinidamente.")
+
+	# A right-side swipe rotates the camera independently from avatar facing.
+	var camera_yaw_before := float(main.get("_camera_yaw"))
+	var viewport_size := get_viewport().get_visible_rect().size
+	var camera_touch := InputEventScreenTouch.new()
+	camera_touch.index = 41
+	camera_touch.pressed = true
+	camera_touch.position = Vector2(viewport_size.x * 0.74, viewport_size.y * 0.50)
+	hud.call("_input", camera_touch)
+	_expect(int(hud.get("_camera_touch_index")) == 41, "El área libre de la derecha debe capturar el dedo para girar la cámara.")
+	var camera_drag := InputEventScreenDrag.new()
+	camera_drag.index = 41
+	camera_drag.position = camera_touch.position + Vector2(44.0, -18.0)
+	hud.call("_input", camera_drag)
+	_expect(absf(float(main.get("_camera_yaw")) - camera_yaw_before) > 0.05, "Deslizar el dedo por la zona derecha debe girar la cámara.")
+	var camera_release := InputEventScreenTouch.new()
+	camera_release.index = 41
+	camera_release.pressed = false
+	hud.call("_input", camera_release)
+	main.set("_camera_yaw", 0.0)
+	main.set("_camera_pitch", 0.0)
 
 
 	_expect(player.get_node_or_null("HumanoidLocomotion") != null, "El avatar debe cargar el controlador de locomoción procedural.")
