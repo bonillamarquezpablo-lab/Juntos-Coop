@@ -46,3 +46,7 @@ Para instalar directamente un IPA sin TestFlight, cada iPhone debe estar registr
 Android e iOS ejecutan la misma lógica del juego y usan el mismo protocolo online WebSocket seguro (`wss://`). Ambos jugadores tienen que conectarse al mismo servidor y código de sala. La LAN ENet solo sirve para dispositivos en la misma red Wi-Fi.
 
 **Estado actual:** el cliente WebSocket y las pruebas de servidor están en el proyecto. El servidor público, dominio y TLS todavía deben desplegarse y probarse entre redes externas antes de considerar terminado el cooperativo real por Internet. La exportación iOS tampoco se considera terminada hasta generar e instalar una IPA firmada y probarla en un iPhone físico.
+
+## Validación de iOS sin credenciales
+
+El workflow `.github/workflows/ios-project-validation.yml` exporta el proyecto Xcode y lo compila para iPhone ARM64 sin firmarlo. Esto comprueba la compatibilidad nativa de Godot/Xcode en cada PR, pero no genera una app instalable. La IPA firmada para TestFlight se genera con el workflow `iOS TestFlight IPA` y los secretos Apple indicados arriba.
