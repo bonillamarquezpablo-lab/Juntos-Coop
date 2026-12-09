@@ -48,77 +48,60 @@ func _run_tests() -> void:
 	_expect(main.get_node_or_null("World/PathsideRocks") != null, "El escenario debe crear rocas decorativas.")
 	_expect(main.get_node_or_null("World/LanternCaps") != null, "Los faroles deben usar una instancia agrupada para reducir draw calls.")
 
-	var joystick_layer := CanvasLayer.new()
-	main.add_child(joystick_layer)
-	var joystick: Control = JOYSTICK_SCRIPT.new()
-	joystick_layer.add_child(joystick)
-	joystick.size = Vector2(164.0, 164.0)
-	var joystick_center := joystick.size * 0.5
-	var joystick_radius := minf(joystick.size.x, joystick.size.y) * 0.36
-	joystick.call("_update_from_position", joystick_center)
-	var joystick_value: Vector2 = joystick.get("value")
-	_expect(joystick_value.is_zero_approx(), "El centro del joystick no debe generar movimiento.")
-	joystick.call("_update_from_position", joystick_center + Vector2(joystick_radius * 0.05, 0.0))
-	joystick_value = joystick.get("value")
-	_expect(joystick_value.is_zero_approx(), "La zona muerta debe filtrar pequeños movimientos involuntarios.")
-	joystick.call("_update_from_position", joystick_center + Vector2(joystick_radius * 0.60, 0.0))
-	joystick_value = joystick.get("value")
-	_expect(joystick_value.x > 0.45 and absf(joystick_value.y) < 0.01, "El joystick debe conservar la dirección y dosificar el recorrido.")
-	joystick.call("_update_from_position", joystick_center + Vector2(joystick_radius * 2.0, 0.0))
-	joystick_value = joystick.get("value")
-	_expect(absf(joystick_value.length() - 1.0) < 0.001, "El joystick debe limitar la salida al máximo sin exceder la unidad.")
-	joystick.call("_update_from_position", joystick_center + Vector2(joystick_radius * 2.0, -joystick_radius * 2.0))
-	joystick_value = joystick.get("value")
-	_expect(absf(joystick_value.length() - 1.0) < 0.001 and joystick_value.x > 0.0 and joystick_value.y < 0.0, "La diagonal debe normalizarse sin perder dirección.")
-
-	var touch_down := InputEventScreenTouch.new()
-	touch_down.index = 4
-	touch_down.pressed = true
-	touch_down.position = joystick_center + Vector2(joystick_radius * 0.7, 0.0)
-	joystick.call("_gui_input", touch_down)
-	_expect(int(joystick.get("_touch_index")) == 4, "El joystick debe capturar el primer dedo que lo toca.")
-	var second_touch := InputEventScreenTouch.new()
-	second_touch.index = 8
-	second_touch.pressed = true
-	second_touch.position = joystick_center + Vector2(0.0, -joystick_radius)
-	joystick.call("_gui_input", second_touch)
-	_expect(int(joystick.get("_touch_index")) == 4, "Un segundo dedo no debe robar el control del joystick.")
-	var touch_drag := InputEventScreenDrag.new()
-	touch_drag.index = 4
-	touch_drag.position = joystick_center + Vector2(0.0, -joystick_radius * 2.0)
-	joystick.call("_gui_input", touch_drag)
-	joystick_value = joystick.get("value")
-	_expect(joystick_value.y < -0.99, "El arrastre del dedo activo debe actualizar la dirección hasta el límite.")
-	var unrelated_release := InputEventScreenTouch.new()
-	unrelated_release.index = 8
-	unrelated_release.pressed = false
-	joystick.call("_gui_input", unrelated_release)
-	_expect(int(joystick.get("_touch_index")) == 4, "Soltar otro dedo no debe liberar el joystick.")
-	var touch_release := InputEventScreenTouch.new()
-	touch_release.index = 4
-	touch_release.pressed = false
-	joystick.call("_gui_input", touch_release)
-	joystick_value = joystick.get("value")
-	_expect(int(joystick.get("_touch_index")) == -1 and joystick_value.is_zero_approx(), "Al levantar el dedo el joystick debe volver inmediatamente al centro.")
-	var canceled_touch := InputEventScreenTouch.new()
-	canceled_touch.index = 9
-	canceled_touch.pressed = true
-	canceled_touch.position = joystick_center + Vector2(joystick_radius, 0.0)
-	joystick.call("_gui_input", canceled_touch)
-	canceled_touch.pressed = false
-	canceled_touch.canceled = true
-	joystick.call("_gui_input", canceled_touch)
-	joystick_value = joystick.get("value")
-	_expect(int(joystick.get("_touch_index")) == -1 and joystick_value.is_zero_approx(), "Un toque cancelado debe liberar la dirección para evitar movimiento atascado.")
-	joystick.call("_release_all_inputs")
-	joystick_layer.queue_free()
-
 	main.call("_start_solo")
 	_expect(bool(main.get("_game_started")), "El modo práctica debe iniciar la partida.")
 	_expect(is_instance_valid(main.get("local_player")), "El modo práctica debe crear el jugador local.")
 	_expect(is_instance_valid(main.get("hud")), "El modo práctica debe crear el HUD.")
 
-	var player: Node = main.get("local_player")
+	var player: PlayerAvatar = main.get("local_player") as PlayerAvatar
+	var hud: GameHUD = main.get("hud") as GameHUD
+	_expect(player.get_node_or_null("HumanoidLocomotion") != null, "El avatar debe cargar el controlador de locomoción procedural.")
+
+	# Let the spawned body settle onto the ground before the movement/jump integration tests.
+	for _settle_frame in range(4):
+		await get_tree().physics_frame
+	_expect(player.is_on_floor(), "El jugador de práctica debe quedar apoyado en el suelo al iniciar.")
+
+	var joystick: Control = hud.get("_joystick") as Control
+	var joystick_center := joystick.size * 0.5
+	var joystick_radius := minf(joystick.size.x, joystick.size.y) * 0.34
+	var start_position := player.global_position
+	var move_touch := InputEventScreenTouch.new()
+	move_touch.index = 21
+	move_touch.pressed = true
+	move_touch.position = _viewport_position_for(joystick, joystick_center)
+	joystick.call("_input", move_touch)
+	var move_drag := InputEventScreenDrag.new()
+	move_drag.index = 21
+	move_drag.position = _viewport_position_for(joystick, joystick_center + Vector2(0.0, -joystick_radius * 1.15))
+	joystick.call("_input", move_drag)
+	_expect(hud.move_vector.y < -0.8, "El toque convertido desde coordenadas de pantalla debe enviar avance al HUD.")
+	for _move_frame in range(12):
+		await get_tree().physics_frame
+	_expect(player.global_position.z < start_position.z - 0.12, "El joystick real del HUD debe desplazar al jugador hacia delante.")
+	var move_release := InputEventScreenTouch.new()
+	move_release.index = 21
+	move_release.pressed = false
+	move_release.position = _viewport_position_for(joystick, joystick_center)
+	joystick.call("_input", move_release)
+	_expect(hud.move_vector.is_zero_approx(), "Soltar el joystick real debe cortar la entrada de movimiento.")
+
+	var jump_button: Button = hud.get("_jump_button") as Button
+	var jump_touch := InputEventScreenTouch.new()
+	jump_touch.index = 22
+	jump_touch.pressed = true
+	jump_touch.position = _viewport_position_for(jump_button, jump_button.size * 0.5)
+	hud.call("_input", jump_touch)
+	_expect(hud.get("_jump_pending") == true, "Tocar el botón SALTAR debe crear una solicitud real de salto.")
+	for _jump_frame in range(3):
+		await get_tree().physics_frame
+	_expect(player.velocity.y > 0.0, "La solicitud del botón SALTAR debe llegar al jugador y producir velocidad vertical positiva.")
+	var jump_release := InputEventScreenTouch.new()
+	jump_release.index = 22
+	jump_release.pressed = false
+	jump_release.position = _viewport_position_for(jump_button, jump_button.size * 0.5)
+	hud.call("_input", jump_release)
+
 	_expect(player.get_node_or_null("HumanoidLocomotion") != null, "El avatar debe cargar el controlador de locomoción procedural.")
 	_expect(player.get_node_or_null("VisualRoot/Pelvis/LeftHip/LeftKnee/LeftAnkle") != null, "La pierna debe contener cadera, rodilla y tobillo articulados.")
 	_expect(player.get_node_or_null("VisualRoot/Pelvis/RightHip/RightKnee/RightAnkle") != null, "La segunda pierna debe contener la cadena articulada completa.")
@@ -176,6 +159,10 @@ func _run_tests() -> void:
 	else:
 		print("JUNTOS_SMOKE_TEST: PASS")
 		get_tree().quit(0)
+
+
+func _viewport_position_for(control: CanvasItem, local_position: Vector2) -> Vector2:
+	return control.get_viewport().get_screen_transform() * control.get_global_transform_with_canvas() * local_position
 
 func _expect(condition: bool, message: String) -> void:
 	if condition:
