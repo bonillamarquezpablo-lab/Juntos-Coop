@@ -1,5 +1,7 @@
 # Plan de pruebas de Juntos
 
+Estado: la CI headless cubre las pruebas enumeradas en este repositorio; las pruebas físicas Android/LAN siguen pendientes.
+
 ## CI e importación
 - [ ] Godot 4.7.2 importa todos los recursos sin errores.
 - [ ] La escena principal arranca en modo headless.
