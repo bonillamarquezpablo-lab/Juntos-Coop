@@ -1,5 +1,15 @@
 # Cambios
 
+## 0.7.0 — Más vida en los cuatro biomas
+- El bosque sube de 320 a 480 árboles regionales agrupados; cada árbol usa copas compuestas para romper la repetición visual.
+- Añade 720 arbustos de sotobosque y 32 troncos caídos, todos agrupados en MultiMesh y sin colisiones decorativas.
+- Añade 160 rocas de transición en las estribaciones de montaña, sin invadir el corredor físico de ascenso.
+- Incorpora 104 parches de espuma para hacer más legible la línea de costa.
+- Añade 34 estalagmitas y 34 estalactitas en las profundidades, manteniendo despejado el centro del túnel.
+- Amplía las pruebas de regresión para verificar cantidad de vegetación, detalles de montaña, costa y cueva.
+- Mantiene el mundo único de 1.200 × 1.200 metros, el campamento, las rutas, los sistemas cooperativos y el renderizador Mobile.
+- Actualiza Android/iOS a 0.7.0 (build 18).
+
 ## 0.6.0 — Gran territorio de exploración
 - Amplía el mundo continuo de 520 × 520 a 1.200 × 1.200 metros, manteniendo el campamento central, los cuatro biomas y el circuito cooperativo en la misma escena.
 - Aleja y amplía bosque, montañas, costa y profundidades; las rutas desde el campamento son más largas y anchas para que los biomas se sientan como destinos y no como decorados pegados al recorrido.
