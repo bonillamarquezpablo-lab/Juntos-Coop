@@ -71,6 +71,53 @@ jobs:
           echo "$output"
           grep -q "JUNTOS_SMOKE_TEST: PASS" <<< "$output"
 
+      - name: Test dedicated WebSocket server with two online clients
+        shell: bash
+        run: |
+          set -euo pipefail
+          SERVER_LOG="$RUNNER_TEMP/juntos-server.log"
+          CLIENT_ONE_LOG="$RUNNER_TEMP/juntos-client-one.log"
+          CLIENT_TWO_LOG="$RUNNER_TEMP/juntos-client-two.log"
+          JUNTOS_ROOM_CODE="juntos-ci-room" JUNTOS_PORT="7778" JUNTOS_BIND_ADDRESS="127.0.0.1" \
+            godot --headless --path . -- --juntos-server >"$SERVER_LOG" 2>&1 &
+          SERVER_PID=$!
+          cleanup() {
+            kill "$SERVER_PID" 2>/dev/null || true
+            wait "$SERVER_PID" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          for attempt in $(seq 1 30); do
+            if grep -q "JUNTOS_SERVER: WebSocket escuchando" "$SERVER_LOG"; then
+              break
+            fi
+            if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+              cat "$SERVER_LOG"
+              exit 1
+            fi
+            sleep 0.5
+          done
+          grep -q "JUNTOS_SERVER: WebSocket escuchando" "$SERVER_LOG" || { cat "$SERVER_LOG"; exit 1; }
+
+          timeout 25s godot --headless --path . res://tests/online_client_test.tscn >"$CLIENT_ONE_LOG" 2>&1 &
+          CLIENT_ONE_PID=$!
+          timeout 25s godot --headless --path . res://tests/online_client_test.tscn >"$CLIENT_TWO_LOG" 2>&1 &
+          CLIENT_TWO_PID=$!
+
+          set +e
+          wait "$CLIENT_ONE_PID"
+          CLIENT_ONE_STATUS=$?
+          wait "$CLIENT_TWO_PID"
+          CLIENT_TWO_STATUS=$?
+          set -e
+          cat "$CLIENT_ONE_LOG"
+          cat "$CLIENT_TWO_LOG"
+          cat "$SERVER_LOG"
+          test "$CLIENT_ONE_STATUS" -eq 0
+          test "$CLIENT_TWO_STATUS" -eq 0
+          grep -q "JUNTOS_ONLINE_TEST: PASS" "$CLIENT_ONE_LOG"
+          grep -q "JUNTOS_ONLINE_TEST: PASS" "$CLIENT_TWO_LOG"
+
       - name: Export Android preview APK
         run: |
           mkdir -p build
