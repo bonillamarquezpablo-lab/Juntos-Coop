@@ -2,7 +2,7 @@ name: Android debug APK
 
 on:
   push:
-    branches: [feat/persistent-gameplay-foundation]
+    branches: [main, feat/persistent-gameplay-foundation, "release/**"]
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
@@ -17,9 +17,9 @@ permissions:
 
 jobs:
   build-android-debug:
-    name: Import, test, verify and export APK
+    name: Import, test, sign and export APK
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -140,61 +140,165 @@ jobs:
           grep -q "JUNTOS_ONLINE_TEST: PASS" "$CLIENT_ONE_LOG"
           grep -q "JUNTOS_ONLINE_TEST: PASS" "$CLIENT_TWO_LOG"
 
-      - name: Restore persistent Android debug keystore
-        uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: juntos-android-debug-keystore-v1-${{ runner.os }}
-
-      - name: Prepare persistent Android debug keystore
+      - name: Configure the permanent Android signing key
+        id: android_signing
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         shell: bash
+        env:
+          ANDROID_SIGNING_KEYSTORE_BASE64: ${{ secrets.ANDROID_SIGNING_KEYSTORE_BASE64 }}
+          ANDROID_SIGNING_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEYSTORE_PASSWORD }}
+          ANDROID_SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_SIGNING_KEY_ALIAS }}
+          ANDROID_SIGNING_CERT_SHA256: ${{ vars.ANDROID_SIGNING_CERT_SHA256 }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
-          mkdir -p "$HOME/.android"
-          if [ ! -s "$HOME/.android/debug.keystore" ]; then
-            keytool -genkeypair -v \
-              -keystore "$HOME/.android/debug.keystore" \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US" \
-              -deststoretype pkcs12
+          missing=()
+          for name in ANDROID_SIGNING_KEYSTORE_BASE64 ANDROID_SIGNING_KEYSTORE_PASSWORD ANDROID_SIGNING_KEY_ALIAS ANDROID_SIGNING_CERT_SHA256; do
+            if [[ -z "${!name:-}" ]]; then
+              missing+=("$name")
+            fi
+          done
+
+          if (("${#missing[@]}" > 0)); then
+            if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+              echo "::warning::No se genera APK firmado: faltan los secretos/variable de firma estable."
+              printf 'Configuración pendiente: %s\n' "${missing[*]}"
+              exit 0
+            fi
+            echo "::error::Falta la configuración de firma Android permanente: ${missing[*]}"
+            echo "::error::No se generará ni se firmará el APK con una clave temporal."
+            exit 1
           fi
-          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey >/dev/null
+
+          EXPECTED_FINGERPRINT="$(printf '%s' "$ANDROID_SIGNING_CERT_SHA256" | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          if [[ ! "$EXPECTED_FINGERPRINT" =~ ^[A-F0-9]{64}$ ]]; then
+            echo "::error::ANDROID_SIGNING_CERT_SHA256 debe ser una huella SHA-256 de 64 caracteres hexadecimales."
+            exit 1
+          fi
+
+          umask 077
+          KEYSTORE_PATH="$RUNNER_TEMP/juntos-android-signing.p12"
+          CERTIFICATE_PATH="$RUNNER_TEMP/juntos-android-signing-cert.der"
+          CSR_PATH="$RUNNER_TEMP/juntos-android-signing-validation.csr"
+
+          printf '%s' "$ANDROID_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+
+          keytool -list -keystore "$KEYSTORE_PATH" \
+            -storepass "$ANDROID_SIGNING_KEYSTORE_PASSWORD" \
+            -alias "$ANDROID_SIGNING_KEY_ALIAS" >/dev/null
+
+          keytool -certreq -alias "$ANDROID_SIGNING_KEY_ALIAS" \
+            -keystore "$KEYSTORE_PATH" \
+            -storepass "$ANDROID_SIGNING_KEYSTORE_PASSWORD" \
+            -keypass "$ANDROID_SIGNING_KEYSTORE_PASSWORD" \
+            -file "$CSR_PATH" -dname "CN=Juntos Signing Validation" -noprompt >/dev/null
+
+          keytool -exportcert -alias "$ANDROID_SIGNING_KEY_ALIAS" \
+            -keystore "$KEYSTORE_PATH" \
+            -storepass "$ANDROID_SIGNING_KEYSTORE_PASSWORD" \
+            -file "$CERTIFICATE_PATH" >/dev/null
+
+          ACTUAL_FINGERPRINT="$(openssl x509 -inform DER -in "$CERTIFICATE_PATH" -noout -fingerprint -sha256 | cut -d= -f2 | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          if [[ "$ACTUAL_FINGERPRINT" != "$EXPECTED_FINGERPRINT" ]]; then
+            echo "::error::La huella del keystore no coincide con ANDROID_SIGNING_CERT_SHA256."
+            echo "::error::Se cancela la compilación para impedir un cambio accidental de identidad."
+            exit 1
+          fi
+
+          echo "path=$KEYSTORE_PATH" >> "$GITHUB_OUTPUT"
+          echo "fingerprint=$ACTUAL_FINGERPRINT" >> "$GITHUB_OUTPUT"
+          echo "Certificado Android permanente validado: $ACTUAL_FINGERPRINT"
+
+      - name: Explain why the signed APK was skipped
+        if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) || steps.android_signing.outputs.path == ''
+        run: |
+          echo "Se han ejecutado las pruebas de código y juego."
+          echo "No se publica un APK firmado porque esta ejecución no tiene acceso a la clave estable."
 
       - name: Export Android preview APK
+        if: steps.android_signing.outputs.path != ''
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ steps.android_signing.outputs.path }}
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: ${{ secrets.ANDROID_SIGNING_KEY_ALIAS }}
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEYSTORE_PASSWORD }}
         run: |
+          set -euo pipefail
           mkdir -p build
-          GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$HOME/.android/debug.keystore" \
-          GODOT_ANDROID_KEYSTORE_DEBUG_USER="androiddebugkey" \
-          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD="android" \
-            godot --headless --path . --export-debug "Android" build/Juntos-debug.apk
+          godot --headless --path . --export-debug "Android" build/Juntos-debug.apk
           test -s build/Juntos-debug.apk
 
       - name: Verify APK signature, alignment and package metadata
+        if: steps.android_signing.outputs.path != ''
         shell: bash
+        env:
+          EXPECTED_SIGNING_CERT_SHA256: ${{ vars.ANDROID_SIGNING_CERT_SHA256 }}
         run: |
           set -euo pipefail
           BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.1"
-          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs build/Juntos-debug.apk
+          SIGNATURE_REPORT="$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs build/Juntos-debug.apk 2>&1)"
+          echo "$SIGNATURE_REPORT"
           "$BUILD_TOOLS/zipalign" -c -v 4 build/Juntos-debug.apk
+
+          ACTUAL_SIGNER="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' <<< "$SIGNATURE_REPORT" | head -n 1 | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          EXPECTED_SIGNER="$(printf '%s' "$EXPECTED_SIGNING_CERT_SHA256" | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          test -n "$ACTUAL_SIGNER"
+          test "$ACTUAL_SIGNER" = "$EXPECTED_SIGNER"
+
           APKANALYZER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name apkanalyzer | sort | tail -n 1)"
           test -x "$APKANALYZER"
           APP_ID="$("$APKANALYZER" manifest application-id build/Juntos-debug.apk)"
           MIN_SDK="$("$APKANALYZER" manifest min-sdk build/Juntos-debug.apk)"
           TARGET_SDK="$("$APKANALYZER" manifest target-sdk build/Juntos-debug.apk)"
           VERSION="$("$APKANALYZER" manifest version-name build/Juntos-debug.apk)"
-          printf 'applicationId=%s\nminSdk=%s\ntargetSdk=%s\nversion=%s\n' "$APP_ID" "$MIN_SDK" "$TARGET_SDK" "$VERSION" | tee build/apk-metadata.txt
+          VERSION_CODE="$("$APKANALYZER" manifest version-code build/Juntos-debug.apk)"
+
+          readarray -t PRESET_VERSION < <(python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          content = Path("export_presets.cfg").read_text(encoding="utf-8")
+          match = re.search(r"(?ms)^\\[preset\\.0\\.options\\]\\s*(.*?)(?=^\\[|\\Z)", content)
+          if not match:
+              raise SystemExit("No se encuentra [preset.0.options] en export_presets.cfg")
+          section = match.group(1)
+          values = {}
+          for key in ("version/name", "version/code"):
+              value = re.search(rf'(?m)^{re.escape(key)}="?(.*?)"?$', section)
+              if not value:
+                  raise SystemExit(f"Falta {key} en export_presets.cfg")
+              values[key] = value.group(1).strip('"')
+          print(values["version/name"])
+          print(values["version/code"])
+          PY
+          )
+          EXPECTED_VERSION="${PRESET_VERSION[0]}"
+          EXPECTED_VERSION_CODE="${PRESET_VERSION[1]}"
+
+          printf 'applicationId=%s\nminSdk=%s\ntargetSdk=%s\nversion=%s\nversionCode=%s\nsignerSha256=%s\n' \
+            "$APP_ID" "$MIN_SDK" "$TARGET_SDK" "$VERSION" "$VERSION_CODE" "$ACTUAL_SIGNER" | tee build/apk-metadata.txt
+
           test "$APP_ID" = "com.juntoscoop.game.preview.motion"
           test "$MIN_SDK" = "24"
           test -n "$TARGET_SDK"
-          test "$VERSION" = "0.8.2-integrated"
+          test "$VERSION" = "$EXPECTED_VERSION"
+          test "$VERSION_CODE" = "$EXPECTED_VERSION_CODE"
 
-      - name: Upload debug APK
+      - name: Upload signed Android preview APK
+        if: steps.android_signing.outputs.path != ''
         uses: actions/upload-artifact@v4
         with:
           name: Juntos-Android-preview
-          path: build/Juntos-debug.apk
+          path: |
+            build/Juntos-debug.apk
+            build/apk-metadata.txt
           if-no-files-found: error
           retention-days: 14
+
+      - name: Remove temporary Android signing material
+        if: always()
+        shell: bash
+        run: |
+          rm -f "$RUNNER_TEMP/juntos-android-signing.p12"
+          rm -f "$RUNNER_TEMP/juntos-android-signing-cert.der"
+          rm -f "$RUNNER_TEMP/juntos-android-signing-validation.csr"
