@@ -2,43 +2,48 @@
 
 ## Objetivo de esta fase
 
-Antes de integrar los personajes GLB definitivos, Juntos utiliza un avatar articulado de prueba para desarrollar y medir una locomoción reutilizable. El controlador de movimiento no depende de una malla ni de un modelo concreto.
+Antes de integrar los personajes GLB definitivos, Juntos desarrolla una locomoción reutilizable sobre un rig humanoide temporal. El controlador se mantiene independiente de la malla y del modelo final.
 
 ## Rig provisional
 
-El avatar temporal contiene:
+El avatar de prueba contiene pelvis, torso y cabeza, además de cadenas articuladas de hombro/codo/mano y cadera/rodilla/tobillo/pie. El rig se crea una sola vez cuando aparece el jugador.
 
-- Pelvis y torso con pivote independiente.
-- Cabeza y cuello.
-- Cadenas de pierna: cadera, rodilla y tobillo.
-- Cadenas de brazo: hombro, codo y mano.
-- Pies orientados hacia el eje frontal local del personaje.
+## Locomoción procedural
 
-## Controlador procedural
+`scripts/player/humanoid_locomotion.gd` calcula las poses usando velocidad horizontal, estado de movimiento y orientación del personaje.
 
-`scripts/player/humanoid_locomotion.gd` calcula una zancada ligera a partir de la velocidad horizontal y del estado replicado del personaje. Aplica:
-
-- Fase de marcha alterna entre las piernas.
-- Flexión de rodilla durante el avance de la pierna.
-- Compensación de tobillo y movimiento contrario de brazos.
-- Balanceo y elevación de pelvis, inclinación de torso y estabilización de cabeza.
-- Respiración mínima en reposo.
+- Cadencia variable ligada a la velocidad para distinguir caminar y correr sin dos ciclos rígidos.
+- Zancada alterna, flexión de rodillas y elevación de cada pie durante su fase de balanceo.
+- Transición de talón a punta en el apoyo aproximado del pie.
+- Balanceo contrario de brazos y flexión de codos.
+- Movimiento secundario de pelvis, inclinación de torso y estabilización de cabeza.
+- Inclinación de aceleración/frenada y contrapeso al girar.
+- Respiración y cambio de peso muy ligeros en reposo.
 - Poses de salto y caída y compresión amortiguada al aterrizar.
+- Mezcla suave entre reposo, marcha, carrera y giro.
 
-No crea cuerpos físicos adicionales, temporizadores, nodos por fotograma ni pistas de animación dinámicas. Las referencias del rig se enlazan una sola vez cuando se construye el avatar.
+La fase de apoyo es una aproximación procedural visual; todavía no es un sistema completo de IK con bloqueo del pie sobre geometría irregular. Esa validación se realizará con los personajes GLB y el suelo definitivo.
 
-## Sincronización
+## Sincronización en red
 
-El propietario calcula y replica `animation_state` y `locomotion_speed` junto con la transformación del avatar. Los demás clientes reproducen la locomoción localmente utilizando esos valores. Esto evita enviar rotaciones de cada articulación por la red.
+El propietario replica posición, orientación, velocidad horizontal y estado de animación. Los otros clientes suavizan la orientación/velocidad recibida y reconstruyen localmente las poses. No se transmiten las rotaciones de todos los huesos o articulaciones, reduciendo el tráfico de red.
+
+## Presupuesto de rendimiento
+
+- El controlador guarda referencias al rig; no crea nodos, temporizadores ni pistas durante el movimiento.
+- Se actualiza un conjunto fijo de transformaciones.
+- No se añaden cuerpos físicos para simular los huesos.
+- El coste real se medirá en Android con uno y dos jugadores; no se presupone que el mayor número de articulaciones sea gratuito.
 
 ## Integración futura de personajes GLB
 
-El controlador se ha separado de la malla para facilitar una adaptación posterior a `Skeleton3D`. Al importar los personajes definitivos se deberá:
+Al importar los personajes definitivos se deberá:
 
-1. Verificar nombres, orientación, escala y jerarquía del esqueleto.
-2. Crear un adaptador de huesos para pelvis, torso, cabeza, brazos y piernas.
-3. Retargetear los estados Idle, Walk, Run, Jump, Fall y Land al esqueleto real.
-4. Comparar las poses con el rig de prueba y validar que ambos jugadores ven las mismas animaciones.
-5. Medir GPU, CPU, memoria y estabilidad en Android antes de aprobar los recursos finales.
+1. Verificar nombres, orientación, escala, jerarquía y pose de reposo del esqueleto.
+2. Crear un adaptador entre las articulaciones del controlador y los huesos del `Skeleton3D`.
+3. Retargetear Idle, Walk, Run, Jump, Fall y Land al esqueleto real.
+4. Añadir IK de pies y ajuste a pendientes/superficies si las pruebas lo justifican.
+5. Validar visualmente los movimientos y la sincronización entre dos Android.
+6. Medir GPU, CPU, memoria, temperatura y estabilidad antes de aprobar los recursos finales.
 
-El controlador actual es una base procedural de movimiento, no sustituye la captura de movimiento ni una animación final de producción. La calidad visual del personaje definitivo dependerá también de su topología, skinning, pesos y clips de animación.
+Este prototipo no sustituye captura de movimiento ni animación final de producción. La calidad del resultado definitivo dependerá también de topología, skinning, pesos, proporciones y clips del modelo.
