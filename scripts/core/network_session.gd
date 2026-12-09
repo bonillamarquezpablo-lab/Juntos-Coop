@@ -22,6 +22,7 @@ var _connection_attempt: int = 0
 var _pending_room_code: String = ""
 var _server_room_code: String = ""
 var _authenticated_peers: Dictionary = {}
+var _pending_auth_peers: Dictionary = {}
 
 func _ready() -> void:
 	multiplayer.peer_connected.connect(_on_peer_connected)
@@ -119,6 +120,7 @@ func start_online_server(port: int = ONLINE_PORT, bind_address: String = "0.0.0.
 	_mode = &"online_server"
 	_server_room_code = secret
 	_authenticated_peers.clear()
+	_pending_auth_peers.clear()
 	_active = true
 	print("JUNTOS_SERVER: WebSocket escuchando en %s:%d; máximo 2 jugadores." % [bind_address, port])
 	return OK
@@ -163,6 +165,7 @@ func shutdown(show_status: bool = true) -> void:
 	_connection_pending = false
 	_pending_room_code = ""
 	_authenticated_peers.clear()
+	_pending_auth_peers.clear()
 	_server_room_code = ""
 	if _peer != null:
 		_peer.close()
@@ -189,11 +192,14 @@ func _on_peer_connected(peer_id: int) -> void:
 			if _peer != null:
 				_peer.disconnect_peer(peer_id, true)
 			return
+		_pending_auth_peers[peer_id] = true
 		print("JUNTOS_SERVER: conexión entrante %d; esperando código privado." % peer_id)
+		_watch_authentication_timeout(peer_id)
 		return
 	peer_connected.emit(peer_id)
 
 func _on_peer_disconnected(peer_id: int) -> void:
+	_pending_auth_peers.erase(peer_id)
 	if _mode == &"online_server":
 		if not _authenticated_peers.has(peer_id):
 			return
@@ -227,10 +233,11 @@ func request_room_auth(room_code: String) -> void:
 	if _mode != &"online_server" or not multiplayer.is_server():
 		return
 	var peer_id := multiplayer.get_remote_sender_id()
-	if peer_id <= 1 or _authenticated_peers.has(peer_id):
+	if peer_id <= 1 or _authenticated_peers.has(peer_id) or not _pending_auth_peers.has(peer_id):
 		return
 	var accepted := room_code == _server_room_code and _authenticated_peers.size() < MAX_PLAYERS
 	var message := "Código correcto. Entrando en la partida…" if accepted else "Código incorrecto o la partida ya está llena."
+	_pending_auth_peers.erase(peer_id)
 	if accepted:
 		_authenticated_peers[peer_id] = true
 		rpc_id(peer_id, "receive_room_auth_result", true, message)
@@ -239,6 +246,13 @@ func request_room_auth(room_code: String) -> void:
 	else:
 		rpc_id(peer_id, "receive_room_auth_result", false, message)
 		_disconnect_rejected_peer_later(peer_id)
+
+func _watch_authentication_timeout(peer_id: int) -> void:
+	await get_tree().create_timer(10.0).timeout
+	if _mode == &"online_server" and _pending_auth_peers.has(peer_id):
+		_pending_auth_peers.erase(peer_id)
+		if _peer != null and multiplayer.get_peers().has(peer_id):
+			_peer.disconnect_peer(peer_id, true)
 
 func _disconnect_rejected_peer_later(peer_id: int) -> void:
 	await get_tree().create_timer(0.8).timeout
