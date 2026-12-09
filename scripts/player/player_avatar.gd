@@ -93,6 +93,9 @@ func _physics_process(delta: float) -> void:
 
 	var direction_input := _move_input
 	var controller_input := Input.get_vector("move_left", "move_right", "move_up", "move_down", 0.18)
+	var keyboard_arrows := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down", 0.18)
+	if keyboard_arrows.length_squared() > controller_input.length_squared():
+		controller_input = keyboard_arrows
 	if controller_input.length_squared() > direction_input.length_squared():
 		direction_input = controller_input
 
@@ -170,7 +173,7 @@ func _physics_process(delta: float) -> void:
 		if _landing_timer > 0.0:
 			_landing_timer = maxf(0.0, _landing_timer - delta)
 			_set_animation(&"Land")
-		elif locomotion_speed > 4.35:
+		elif locomotion_speed > 4.35 or (_sprint_input and locomotion_speed > 3.0):
 			_set_animation(&"Run")
 		elif locomotion_speed > 0.30:
 			_set_animation(&"Walk")
