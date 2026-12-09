@@ -40,8 +40,7 @@ func _build_level() -> void:
 
 	for side: float in [-1.0, 1.0]:
 		_add_box(Vector3(side * 7.3, 0.55, -22.0), Vector3(0.32, 1.1, 56.0), trim_material, true, "SideRail")
-		for z_position: float in [-4.0, -20.0, -36.0, -49.0]:
-			_add_box(Vector3(side * 7.05, 2.3, z_position), Vector3(0.55, 0.55, 0.55), gold_material, false, "LanternCap")
+	_build_lantern_caps(gold_material)
 
 	_add_label("JUNTOS", Vector3(0.0, 2.5, 5.2), 1.25, Color("#fff0c8"))
 	_add_label("PISAD LOS DOS PULSADORES", Vector3(0.0, 3.2, -8.0), 0.48, Color("#f5e5bb"))
@@ -105,6 +104,27 @@ func _build_level() -> void:
 
 	_add_box(Vector3(0.0, 0.18, -54.0), Vector3(14.0, 0.36, 1.2), gold_material, false, "FinishLine")
 	_build_environment()
+
+func _build_lantern_caps(material: Material) -> void:
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.55, 0.55, 0.55)
+	mesh.material = material
+
+	var instances := MultiMesh.new()
+	instances.transform_format = MultiMesh.TRANSFORM_3D
+	instances.mesh = mesh
+	instances.instance_count = 8
+
+	var index := 0
+	for side: float in [-1.0, 1.0]:
+		for z_position: float in [-4.0, -20.0, -36.0, -49.0]:
+			instances.set_instance_transform(index, Transform3D(Basis.IDENTITY, Vector3(side * 7.05, 2.3, z_position)))
+			index += 1
+
+	var lanterns := MultiMeshInstance3D.new()
+	lanterns.name = "LanternCaps"
+	lanterns.multimesh = instances
+	add_child(lanterns)
 
 func _build_environment() -> void:
 	var light := DirectionalLight3D.new()
