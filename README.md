@@ -22,6 +22,10 @@ Juntos es una aventura cooperativa 3D para dos personas. Android es la plataform
 
 
 
+## Estado técnico — 0.8.0
+
+Esta fase prioriza rendimiento y comportamiento: locomoción remota animada, salto con altura variable, aceleración/frenada revisadas, apoyo estable en pendientes, seguimiento de cámara más continuo, iluminación direccional con tonemapping filmic y métricas de frame time hasta P99. No se han añadido objetos decorativos ni se han retirado sistemas. Las pruebas CI no sustituyen la comprobación en teléfonos físicos.
+
 ## Mundo abierto — 0.7.0
 
 El mundo se construye como una única escena continua de 1.200 × 1.200 metros (1,2 km por lado). El campamento central conecta cuatro regiones alejadas entre sí mediante rutas visibles: el bosque al noroeste, las montañas al noreste, la costa al sureste y las profundidades al suroeste. El terreno se recorre sin cargar una escena nueva al cruzar de una región a otra.
