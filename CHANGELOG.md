@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.4.5 — Responsive controls
+- Joystick analógico con zona muerta más precisa y curva de respuesta para dosificar mejor la marcha.
+- Movimiento relativo a la orientación independiente de la cámara; giro del personaje más inmediato y frenada más firme.
+- Botón de sprint independiente, cámara táctil por arrastre y entrada de mando con stick izquierdo y derecho.
+- Acciones de salto, sprint, movimiento y cámara organizadas en un InputMap común para ampliar los controles sin duplicar la locomoción.
+- Pruebas de precisión del joystick, direcciones relativas a cámara, sprint, cámara táctil, multitáctil y cooperativo.
+
 ## 0.4.4 — Natural realism pass
 - Bosque con siluetas diferenciadas de árboles frondosos y coníferas, con variación determinista de escala y follaje mediante MultiMesh.
 - Suelo y camino con texturas procedurales sin costuras y varias escalas de detalle; se conservan materiales compartidos y renderizado móvil.
