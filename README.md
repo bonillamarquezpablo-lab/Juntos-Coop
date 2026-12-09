@@ -22,11 +22,11 @@ Juntos es una aventura cooperativa 3D para dos personas. Android es la plataform
 
 
 
-## Mundo abierto — 0.5.0
+## Mundo abierto — 0.7.0
 
 El mundo se construye como una única escena continua de 1.200 × 1.200 metros (1,2 km por lado). El campamento central conecta cuatro regiones alejadas entre sí mediante rutas visibles: el bosque al noroeste, las montañas al noreste, la costa al sureste y las profundidades al suroeste. El terreno se recorre sin cargar una escena nueva al cruzar de una región a otra.
 
-La escala ampliada incluye 320 árboles regionales agrupados con MultiMesh y un roble antiguo como hito; una cordillera de 38 cumbres instanciadas con una rampa física de ascenso y mirador; una costa con océano animado, línea rocosa ampliada y faro; y una cueva más profunda con galería lateral transitable. El suelo principal conserva un único cuerpo estático de colisión y la vegetación y los elementos decorativos se agrupan para evitar cientos de nodos innecesarios.
+La escala ampliada incluye 480 árboles regionales con copas compuestas, 720 arbustos de sotobosque y troncos caídos agrupados con MultiMesh, además del roble antiguo como hito; una cordillera de 38 cumbres instanciadas con estribaciones rocosas, una rampa física de ascenso y mirador; una costa con océano animado, línea rocosa, espuma y faro; y una cueva más profunda con galería lateral, estalagmitas y estalactitas transitables. El suelo principal conserva un único cuerpo estático de colisión; los detalles decorativos se agrupan y no crean colisiones individuales.
 
 El circuito cooperativo original sigue integrado junto al campamento, con sus pulsadores, puerta, obstáculo, coleccionables, checkpoints y meta. Esta ampliación aumenta la escala y los puntos de orientación, pero no declara terminados los contenidos de campaña: siguen pendientes misiones propias por bioma, fauna, edificios definitivos, vegetación interactiva, interiores adicionales y pruebas de exploración prolongada en teléfonos físicos.
 
