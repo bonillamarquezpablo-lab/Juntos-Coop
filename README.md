@@ -55,6 +55,7 @@ La exportación nativa de iOS se prepara en `export_presets.cfg`. La firma y dis
 - `scripts/ui`: menú, HUD táctil y joystick virtual.
 - `server/`: guía para VPS, proxy TLS Caddy y unidad systemd de ejemplo.
 - `tests/`: pruebas de escena, mundo, telemetría y dos clientes online.
+- `docs/`: diseño de juego, arquitectura, auditoría técnica, pipeline de recursos PBR/GLB y plan de pruebas.
 - `main.gd`: prototipo monolítico anterior, conservado como referencia; no es la escena de arranque.
 
 ## Controles — 0.5.0
