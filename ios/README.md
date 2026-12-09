@@ -50,3 +50,10 @@ Android e iOS ejecutan la misma lógica del juego y usan el mismo protocolo onli
 ## Validación de iOS sin credenciales
 
 El workflow `.github/workflows/ios-project-validation.yml` exporta el proyecto Xcode y lo compila para iPhone ARM64 sin firmarlo. Esto comprueba la compatibilidad nativa de Godot/Xcode en cada PR, pero no genera una app instalable. La IPA firmada para TestFlight se genera con el workflow `iOS TestFlight IPA` y los secretos Apple indicados arriba.
+
+
+## Controles compartidos de 0.4.5
+
+La locomoción está desacoplada de su origen de entrada: joystick táctil, teclado, cruceta y stick analógico izquierdo producen el mismo vector de movimiento. El stick derecho o el arrastre táctil de la zona derecha controlan el giro de cámara. Salto y sprint son acciones independientes, de modo que el mismo esquema puede ampliarse con más acciones de mando.
+
+Esta organización no cambia el protocolo de red: cada cliente sigue enviando su movimiento por la misma sesión multijugador. El jugador remoto recibe la posición y orientación replicadas, no eventos táctiles.
