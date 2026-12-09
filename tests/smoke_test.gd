@@ -56,6 +56,8 @@ func _run_tests() -> void:
 	_expect(int(snapshot["sample_count"]) == 3, "El monitor debe conservar las muestras.")
 	_expect(absf(float(snapshot["frame_ms_avg"]) - 20.0) < 0.01, "La media de frame time debe calcularse correctamente.")
 	_expect(absf(float(snapshot["frame_ms_p95"]) - 30.0) < 0.01, "El P95 debe calcularse correctamente.")
+	monitor.reset()
+	_expect(int(monitor.get_snapshot()["sample_count"]) == 0, "Reiniciar la telemetría debe descartar las muestras anteriores.")
 	monitor.free()
 
 	main.free()
