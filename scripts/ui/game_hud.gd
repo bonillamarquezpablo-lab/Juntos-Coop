@@ -113,7 +113,7 @@ func _notification(what: int) -> void:
 # Touch is handled explicitly in viewport coordinates. The jump button is
 # visual-only so it works independently of mouse-emulation settings on Android.
 func _input(event: InputEvent) -> void:
-	if is_paused or not is_visible_in_tree() or not is_instance_valid(_jump_button):
+	if is_paused or not is_instance_valid(_jump_button) or not _jump_button.is_visible_in_tree():
 		return
 
 	if event is InputEventScreenTouch:
