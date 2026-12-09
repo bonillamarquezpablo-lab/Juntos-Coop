@@ -283,4 +283,3 @@ func _create_synchronizer_before_tree_entry() -> void:
 	_synchronizer.replication_config = replication
 	# The authority is set in _enter_tree, before this child enters the scene tree.
 	add_child(_synchronizer)
-	add_child(_synchronizer)
