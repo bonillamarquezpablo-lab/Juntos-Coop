@@ -11,6 +11,7 @@ var move_vector: Vector2 = Vector2.ZERO
 var is_paused: bool = false
 var _jump_pending: bool = false
 var _jump_touch_index: int = -1
+var _move_touch_index: int = -1
 var _jump_mouse_active: bool = false
 var _status_label: Label
 var _metrics_label: Label
@@ -118,16 +119,31 @@ func _input(event: InputEvent) -> void:
 
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
-		if touch.index == _jump_touch_index:
+		if touch.index == _move_touch_index:
+			if not touch.pressed or touch.canceled:
+				_move_touch_index = -1
+				_joystick.call("_release_all_inputs")
+			else:
+				_joystick.call("_update_from_viewport_position", touch.position)
+			get_viewport().set_input_as_handled()
+		elif touch.index == _jump_touch_index:
 			if not touch.pressed or touch.canceled:
 				_release_jump_touch(touch.index)
 			get_viewport().set_input_as_handled()
-		elif touch.pressed and not touch.canceled and _jump_touch_index == -1:
-			var local_position := _jump_button.make_canvas_position_local(touch.position)
-			if Rect2(Vector2.ZERO, _jump_button.size).has_point(local_position):
-				_jump_touch_index = touch.index
-				_press_jump()
-				get_viewport().set_input_as_handled()
+		elif touch.pressed and not touch.canceled:
+			if _move_touch_index == -1 and is_instance_valid(_joystick):
+				var stick_position := _joystick.make_canvas_position_local(touch.position)
+				if Rect2(Vector2.ZERO, _joystick.size).has_point(stick_position):
+					_move_touch_index = touch.index
+					_joystick.call("_update_from_viewport_position", touch.position)
+					get_viewport().set_input_as_handled()
+					return
+			if _jump_touch_index == -1:
+				var local_position := _jump_button.make_canvas_position_local(touch.position)
+				if Rect2(Vector2.ZERO, _jump_button.size).has_point(local_position):
+					_jump_touch_index = touch.index
+					_press_jump()
+					get_viewport().set_input_as_handled()
 
 	elif event is InputEventMouseButton and OS.get_name() != "Android" and OS.get_name() != "iOS":
 		var mouse_button := event as InputEventMouseButton
