@@ -111,19 +111,19 @@ func update_motion(delta: float, horizontal_speed: float, state: StringName, fac
 	_pelvis.position.x = idle_weight_shift
 	_pelvis.rotation = Vector3(
 		0.0,
-		sin(_phase) * 0.038 * gait + turn_rate * 0.012,
+		sin(_phase) * 0.038 * gait + turn_weight * 0.035,
 		side_sway * 0.72
 	)
 	_torso.position.y = 0.20 + idle_breath * 0.45
 	_torso.rotation = Vector3(
 		-0.035 * speed_ratio - acceleration_lean - 0.065 * gait + air_pitch + 0.105 * _landing_amount,
-		-sin(_phase) * 0.026 * gait - turn_rate * 0.018,
+		-sin(_phase) * 0.026 * gait - turn_weight * 0.045,
 		-side_sway * 0.72 - turn_weight * 0.075
 	)
 	_torso.scale.y = 1.0 - 0.035 * _landing_amount
 	_head.rotation = Vector3(
 		-_torso.rotation.x * 0.28 + sin(_idle_clock * 1.65) * 0.006,
-		-clampf(turn_rate * 0.022, -0.12, 0.12),
+		-turn_weight * 0.12,
 		-_torso.rotation.z * 0.26
 	)
 	_visual_root.position.x = side_sway * 0.35
