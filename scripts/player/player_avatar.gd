@@ -20,10 +20,16 @@ var _visual_root: Node3D
 var _animation_player: AnimationPlayer
 var _synchronizer: MultiplayerSynchronizer
 
+func _init() -> void:
+	_create_synchronizer_before_tree_entry()
+
+func _enter_tree() -> void:
+	if is_instance_valid(_synchronizer):
+		_synchronizer.set_multiplayer_authority(get_multiplayer_authority())
+
 func _ready() -> void:
 	_build_character()
 	_build_animation_player()
-	_build_synchronizer()
 	add_to_group("players")
 
 func set_move_input(value: Vector2) -> void:
@@ -265,7 +271,7 @@ func _add_animation_track(animation: Animation, property_path: String, keys: Arr
 	for key: Array in keys:
 		animation.track_insert_key(track, float(key[0]), key[1])
 
-func _build_synchronizer() -> void:
+func _create_synchronizer_before_tree_entry() -> void:
 	_synchronizer = MultiplayerSynchronizer.new()
 	_synchronizer.name = "Synchronizer"
 	_synchronizer.root_path = NodePath("..")
@@ -275,5 +281,6 @@ func _build_synchronizer() -> void:
 	replication.add_property(NodePath(".:rotation"))
 	replication.add_property(NodePath(".:animation_state"))
 	_synchronizer.replication_config = replication
-	_synchronizer.set_multiplayer_authority(get_multiplayer_authority())
+	# The authority is set in _enter_tree, before this child enters the scene tree.
+	add_child(_synchronizer)
 	add_child(_synchronizer)
