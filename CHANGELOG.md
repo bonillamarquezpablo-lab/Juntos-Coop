@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.2-world-systems-and-posture — postura, pulsadores y meta funcionales
+- Eleva la pelvis y ajusta la cápsula de colisión y la posición del pie para alinear mejor la longitud de la pierna con el apoyo; reduce la flexión permanente de rodillas en reposo.
+- Reduce la elevación del pie y acorta el paso provisional para transiciones menos exageradas.
+- Los pulsadores ahora muestran claramente cuándo están pisados, con luz y movimiento propios.
+- La meta dispone de un área física de llegada; la victoria deja de depender solo de cruzar una coordenada global.
+- El obstáculo móvil sincroniza su transform con la física para mantener la colisión junto a la barra visible.
+- Añade pruebas de regresión para postura, pulsadores, obstáculo y zona de meta.
+- El personaje continúa siendo provisional; se mantiene pendiente la integración de un GLB humanoide con animaciones reales.
+
+
 ## 0.3.1-grounded-motion-camera-preview — zancada por distancia y cámara con colisión
 - Sincroniza la fase de marcha con la distancia realmente recorrida; evita que los pies ciclen a una cadencia fija al variar la presión del joystick.
 - Captura el punto de apoyo del pie con una consulta física únicamente al entrar en fase de apoyo, excluyendo el cuerpo del jugador; eleva el pivote del tobillo hasta la altura de la suela para evitar que el pie se hunda, sin añadir raycasts por fotograma.
