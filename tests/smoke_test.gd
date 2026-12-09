@@ -161,6 +161,15 @@ func _run_tests() -> void:
 	var quality_sun := world.get_node_or_null("Sun") as DirectionalLight3D
 	_expect(is_instance_valid(quality_sun) and quality_sun.shadow_enabled, "La luz solar direccional debe proyectar sombras.")
 	_expect(quality_sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS and quality_sun.directional_shadow_max_distance >= 40.0, "Las sombras deben conservar dos cascadas móviles con alcance útil.")
+	var moon_light := world.get_node_or_null("Moon") as DirectionalLight3D
+	_expect(is_instance_valid(moon_light) and not moon_light.shadow_enabled, "La luz lunar debe aportar relleno sin crear una segunda cascada de sombras.")
+	if is_instance_valid(quality_sun) and is_instance_valid(moon_light):
+		world.call("set_day_cycle_phase", 0.5)
+		_expect(quality_sun.light_energy > 1.0 and moon_light.light_energy < 0.01, "Al mediodía debe dominar el sol y apagarse el relleno lunar.")
+		world.call("set_day_cycle_phase", 0.0)
+		_expect(quality_sun.light_energy < 0.01 and moon_light.light_energy > 0.1, "A medianoche debe apagarse el sol y entrar la luz lunar.")
+		world.call("set_day_cycle_phase", 0.36)
+		_expect(absf(float(world.call("get_day_cycle_phase")) - 0.36) < 0.001, "El ciclo debe permitir fijar una fase reproducible.")
 
 	# The expanded world must remain one continuous, walkable space.
 	var world_ground := world.get_node_or_null("WorldGround") as StaticBody3D
