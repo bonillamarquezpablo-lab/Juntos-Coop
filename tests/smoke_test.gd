@@ -70,11 +70,11 @@ func _run_tests() -> void:
 	move_touch.index = 21
 	move_touch.pressed = true
 	move_touch.position = _viewport_position_for(joystick, joystick_center)
-	joystick.call("_input", move_touch)
+	hud.call("_input", move_touch)
 	var move_drag := InputEventScreenDrag.new()
 	move_drag.index = 21
 	move_drag.position = _viewport_position_for(joystick, joystick_center + Vector2(0.0, -joystick_radius * 1.15))
-	joystick.call("_input", move_drag)
+	hud.call("_input", move_drag)
 	_expect(hud.move_vector.y < -0.8, "El toque convertido desde coordenadas de pantalla debe enviar avance al HUD.")
 	for _move_frame in range(12):
 		await get_tree().physics_frame
@@ -84,12 +84,12 @@ func _run_tests() -> void:
 	second_finger.index = 23
 	second_finger.pressed = true
 	second_finger.position = _viewport_position_for(joystick, joystick_center + Vector2(joystick_radius, 0.0))
-	joystick.call("_input", second_finger)
+	hud.call("_input", second_finger)
 	_expect(int(joystick.get("_touch_index")) == 21, "Un segundo dedo no debe reemplazar la mano que controla el joystick.")
 	var second_finger_release := InputEventScreenTouch.new()
 	second_finger_release.index = 23
 	second_finger_release.pressed = false
-	joystick.call("_input", second_finger_release)
+	hud.call("_input", second_finger_release)
 	_expect(hud.move_vector.y < -0.8, "Liberar el segundo dedo no debe detener el joystick principal.")
 
 	var jump_touch := InputEventScreenTouch.new()
@@ -111,7 +111,7 @@ func _run_tests() -> void:
 	move_release.index = 21
 	move_release.pressed = false
 	move_release.position = _viewport_position_for(joystick, joystick_center)
-	joystick.call("_input", move_release)
+	hud.call("_input", move_release)
 	_expect(hud.move_vector.is_zero_approx(), "Soltar el joystick real debe cortar la entrada de movimiento.")
 
 	_expect(player.get_node_or_null("HumanoidLocomotion") != null, "El avatar debe cargar el controlador de locomoción procedural.")
