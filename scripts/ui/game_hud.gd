@@ -91,7 +91,7 @@ func _ready() -> void:
 	jump_button.add_theme_color_override("font_color", Color("#172934"))
 	jump_button.add_theme_stylebox_override("normal", _jump_style())
 	jump_button.add_theme_stylebox_override("hover", _jump_style(true))
-	jump_button.pressed.connect(_on_jump_pressed)
+	jump_button.button_down.connect(_on_jump_pressed)
 	_root.add_child(jump_button)
 
 	_build_pause_panel()
