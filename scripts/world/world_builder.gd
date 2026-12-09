@@ -12,6 +12,7 @@ var heart_nodes: Array[MeshInstance3D] = []
 var gate_open: bool = false
 var _obstacle_phase: float = 0.0
 var _materials: Dictionary = {}
+var _ground_texture: Texture2D
 
 func _ready() -> void:
 	_build_level()
@@ -30,8 +31,12 @@ func _physics_process(delta: float) -> void:
 		moving_bar.rotation.y = sin(_obstacle_phase) * 0.88
 
 func _build_level() -> void:
-	var ground_material := _material(Color("#477c6a"), 0.92)
-	var path_material := _material(Color("#7f9d83"), 0.9)
+	var ground_material := _material(Color("#b2c5a5"), 0.98)
+	ground_material.albedo_texture = _build_ground_texture()
+	ground_material.uv1_scale = Vector3(18.0, 18.0, 1.0)
+	var path_material := _material(Color("#b8a987"), 0.96)
+	path_material.albedo_texture = ground_material.albedo_texture
+	path_material.uv1_scale = Vector3(14.0, 14.0, 1.0)
 	var stone_material := _material(Color("#64747b"), 0.84)
 	var gold_material := _material(Color("#edbd55"), 0.48, 0.08)
 	var gate_material := _material(Color("#79523b"), 0.82)
@@ -246,20 +251,21 @@ func _material(color: Color, roughness: float, metallic: float = 0.0) -> Standar
 	return material
 
 func _build_forest_edges() -> void:
-	# La vegetación usa MultiMesh para mantener pocos draw calls en Android.
+	# Several overlapping low-poly crowns are submitted as one MultiMesh draw.
+	# That breaks the repeated lollipop silhouette without multiplying draw calls.
 	var trunk_mesh := CylinderMesh.new()
-	trunk_mesh.top_radius = 0.16
-	trunk_mesh.bottom_radius = 0.25
-	trunk_mesh.height = 2.6
-	trunk_mesh.radial_segments = 7
+	trunk_mesh.top_radius = 0.15
+	trunk_mesh.bottom_radius = 0.24
+	trunk_mesh.height = 2.65
+	trunk_mesh.radial_segments = 9
 	trunk_mesh.material = _material(Color("#76563f"), 0.94)
 
 	var canopy_mesh := SphereMesh.new()
 	canopy_mesh.radius = 1.0
 	canopy_mesh.height = 1.9
-	canopy_mesh.radial_segments = 8
-	canopy_mesh.rings = 5
-	canopy_mesh.material = _material(Color("#477b61"), 0.9)
+	canopy_mesh.radial_segments = 12
+	canopy_mesh.rings = 7
+	canopy_mesh.material = _material(Color("#477b61"), 0.92)
 
 	var trunks := MultiMesh.new()
 	trunks.transform_format = MultiMesh.TRANSFORM_3D
@@ -269,19 +275,35 @@ func _build_forest_edges() -> void:
 	var canopies := MultiMesh.new()
 	canopies.transform_format = MultiMesh.TRANSFORM_3D
 	canopies.mesh = canopy_mesh
-	canopies.instance_count = 28
+	canopies.instance_count = 84
+
+	var cluster_offsets: Array[Vector3] = [
+		Vector3(0.0, 3.05, 0.0),
+		Vector3(-0.56, 2.90, -0.16),
+		Vector3(0.52, 3.18, 0.12)
+	]
+	var cluster_scales: Array[Vector3] = [
+		Vector3(1.12, 1.16, 1.10),
+		Vector3(0.78, 0.84, 0.80),
+		Vector3(0.76, 0.88, 0.78)
+	]
 
 	for row: int in range(14):
-		var z_position := 8.0 - float(row) * 4.55
+		var z_position := 8.0 - float(row) * 4.55 + float((row * 7) % 3) * 0.26
 		for side_index: int in range(2):
 			var side := -1.0 if side_index == 0 else 1.0
-			var index := row * 2 + side_index
-			var scale_value := 0.92 + float((row * 3 + side_index) % 4) * 0.11
-			var x_position := side * (9.0 + float(row % 3) * 0.42)
+			var tree_index := row * 2 + side_index
+			var scale_value := 0.88 + float((row * 3 + side_index) % 5) * 0.10
+			var x_position := side * (8.9 + float((row * 5 + side_index) % 4) * 0.34)
 			var trunk_basis := Basis().scaled(Vector3(scale_value, scale_value, scale_value))
-			var canopy_basis := Basis().scaled(Vector3(scale_value * 1.12, scale_value * 1.18, scale_value * 1.12))
-			trunks.set_instance_transform(index, Transform3D(trunk_basis, Vector3(x_position, 1.3 * scale_value, z_position)))
-			canopies.set_instance_transform(index, Transform3D(canopy_basis, Vector3(x_position, 3.05 * scale_value, z_position)))
+			trunks.set_instance_transform(tree_index, Transform3D(trunk_basis, Vector3(x_position, 1.32 * scale_value, z_position)))
+
+			for cluster_index: int in range(3):
+				var instance_index := tree_index * 3 + cluster_index
+				var crown_scale: Vector3 = cluster_scales[cluster_index] * scale_value
+				var crown_basis := Basis().scaled(crown_scale)
+				var crown_position := Vector3(x_position, 0.0, z_position) + cluster_offsets[cluster_index] * scale_value
+				canopies.set_instance_transform(instance_index, Transform3D(crown_basis, crown_position))
 
 	var trunk_instance := MultiMeshInstance3D.new()
 	trunk_instance.name = "ForestTrunks"
@@ -296,8 +318,8 @@ func _build_forest_edges() -> void:
 	var rock_mesh := SphereMesh.new()
 	rock_mesh.radius = 0.7
 	rock_mesh.height = 0.65
-	rock_mesh.radial_segments = 7
-	rock_mesh.rings = 4
+	rock_mesh.radial_segments = 9
+	rock_mesh.rings = 5
 	rock_mesh.material = _material(Color("#68736f"), 0.98)
 
 	var rocks := MultiMesh.new()
@@ -317,3 +339,20 @@ func _build_forest_edges() -> void:
 	rock_instance.name = "PathsideRocks"
 	rock_instance.multimesh = rocks
 	add_child(rock_instance)
+
+func _build_ground_texture() -> Texture2D:
+	if is_instance_valid(_ground_texture):
+		return _ground_texture
+	var noise := FastNoiseLite.new()
+	noise.seed = 20261209
+	noise.frequency = 0.075
+	noise.fractal_octaves = 3
+	var noise_image := noise.get_seamless_image(128, 128, false, false, 0.18, true)
+	var image := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+	for y in range(128):
+		for x in range(128):
+			var noise_value := noise_image.get_pixel(x, y).r
+			var shade := lerpf(0.84, 1.12, noise_value)
+			image.set_pixel(x, y, Color(0.70, 0.89, 0.73, 1.0) * shade)
+	_ground_texture = ImageTexture.create_from_image(image)
+	return _ground_texture
