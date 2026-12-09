@@ -69,6 +69,7 @@ func _default_level_state() -> Dictionary:
 		"checkpoint_position": DEFAULT_CHECKPOINT_POSITION,
 		"collectibles": [],
 		"inventory": {},
+		"picked_items": [],
 		"last_time_seconds": 0.0,
 		"elapsed_seconds": 0.0,
 		"best_time_seconds": 0.0,
@@ -141,6 +142,26 @@ func record_collectible(collectible_id: int, level_id: String = DEFAULT_LEVEL_ID
 	values.sort()
 	state["collectibles"] = values
 	state["started"] = true
+	_levels[level_id] = state
+	save_profile()
+	return true
+
+func get_collected_pickup_ids(level_id: String = DEFAULT_LEVEL_ID) -> Array[int]:
+	var result: Array[int] = []
+	var values: Variant = _level_state(level_id).get("picked_items", [])
+	if typeof(values) == TYPE_ARRAY:
+		for value: Variant in values:
+			result.append(int(value))
+	return result
+
+func record_item_pickup(pickup_id: int, level_id: String = DEFAULT_LEVEL_ID) -> bool:
+	var state := _level_state(level_id)
+	var values: Array = state.get("picked_items", [])
+	if values.has(pickup_id):
+		return false
+	values.append(pickup_id)
+	values.sort()
+	state["picked_items"] = values
 	_levels[level_id] = state
 	save_profile()
 	return true
