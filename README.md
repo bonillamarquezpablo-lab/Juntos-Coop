@@ -1,6 +1,6 @@
 # Juntos
 
-Juntos es una aventura cooperativa 3D para dos personas, con Android como primera plataforma. La rama de desarrollo mantiene el modo práctica, la partida LAN y añade la base de conexión online mediante servidor dedicado WebSocket seguro.
+Juntos es una aventura cooperativa 3D para dos personas. Android es la plataforma de pruebas actual y el proyecto ya incluye la preparación de exportación nativa para iPhone mediante TestFlight. La rama de desarrollo mantiene el modo práctica, la partida LAN y añade la base de conexión online mediante servidor dedicado WebSocket seguro.
 
 ## Estado real de esta rama
 
@@ -14,9 +14,15 @@ Juntos es una aventura cooperativa 3D para dos personas, con Android como primer
 - Inventario de sesión extensible con definiciones de objetos, acumulación, consumo y reconstrucción desde el progreso guardado.
 - Gestor de objetivos con estados, progreso, restauración de sesión y orden distinto para práctica y cooperativo.
 - Métricas de FPS, percentiles de tiempo de fotograma, objetos, draw calls y memoria.
+- Preset de exportación iOS arm64, icono de aplicación y workflow macOS para producir una IPA firmada de TestFlight cuando se configuren los secretos de Apple. Todavía no hay una IPA firmada ni una build publicada en TestFlight.
 - Avatar provisional y escenario de maqueta con bancos de suelo, vegetación MultiMesh animada y atmósfera ligera; el arte PBR y los personajes de producción siguen pendientes.
 
 **Importante:** el transporte online y el servidor ya están preparados en el código, pero no existe todavía una dirección pública desplegada. La partida remota no puede utilizarse hasta configurar el VPS/dominio, el código privado y TLS descritos en `server/README.md`. El flujo de CI prueba el protocolo en localhost; no sustituye la prueba con dos móviles en redes externas.
+
+
+## iPhone / iOS
+
+La exportación nativa de iOS se prepara en `export_presets.cfg`. La firma y distribución requieren Apple Developer Program, Team ID, certificado Apple Distribution y perfil App Store. Consulta [`ios/README.md`](ios/README.md) para configurar los secretos y generar una IPA para TestFlight. El cooperativo Android-iPhone utilizará el mismo servidor `wss://` y código de sala; el servidor público todavía debe desplegarse para probar partidas entre redes.
 
 ## Abrir el proyecto
 
