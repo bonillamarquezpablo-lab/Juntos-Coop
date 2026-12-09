@@ -147,8 +147,8 @@ func _run_tests() -> void:
 	# When movement stops, both feet must settle back onto the support plane.
 	for _frame_index in range(24):
 		locomotion.call("update_motion", 0.05, 0.0, &"Idle", 0.8)
-	var left_contact_height := left_ankle.global_position.y - player.global_position.y
-	var right_contact_height := right_ankle.global_position.y - player.global_position.y
+	var left_contact_height: float = left_ankle.global_position.y - player.global_position.y
+	var right_contact_height: float = right_ankle.global_position.y - player.global_position.y
 	_expect(absf(left_contact_height - 0.13) < 0.04, "El pie izquierdo debe volver al plano del suelo al detenerse.")
 	_expect(absf(right_contact_height - 0.13) < 0.04, "El pie derecho debe volver al plano del suelo al detenerse.")
 
