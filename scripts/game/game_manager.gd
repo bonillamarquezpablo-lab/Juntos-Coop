@@ -177,6 +177,8 @@ func _start_solo_from_profile(resume_saved_run: bool) -> void:
 	if resume_saved_run:
 		for collectible_id: int in GameProfile.get_collected_ids(LEVEL_ID):
 			_collected_hearts[collectible_id] = true
+		for pickup_id: int in GameProfile.get_collected_pickup_ids(LEVEL_ID):
+			_collected_pickups[pickup_id] = true
 	InventoryService.clear()
 	if resume_saved_run:
 		InventoryService.restore(GameProfile.get_inventory_snapshot(LEVEL_ID))
@@ -186,7 +188,7 @@ func _start_solo_from_profile(resume_saved_run: bool) -> void:
 	world.reset_collectibles()
 	world.reset_item_pickups()
 	for collectible_id: Variant in _collected_hearts.keys():
-			world.set_heart_collected(int(collectible_id))
+		world.set_heart_collected(int(collectible_id))
 	for pickup_id: Variant in _collected_pickups.keys():
 		world.set_item_collected(int(pickup_id))
 	world.set_active_checkpoint(_current_checkpoint_id)
@@ -458,6 +460,7 @@ func apply_item_collected(item_id: StringName, pickup_id: int) -> void:
 	AudioManager.play_pickup()
 	if not _dedicated_server:
 		GameProfile.set_inventory_item_count(item_id, InventoryService.get_count(item_id), LEVEL_ID)
+		GameProfile.record_item_pickup(pickup_id, LEVEL_ID)
 	if is_instance_valid(hud):
 		hud.update_inventory(InventoryService.get_inventory())
 
