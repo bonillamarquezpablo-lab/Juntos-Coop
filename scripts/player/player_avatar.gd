@@ -14,8 +14,10 @@ const GRAVITY: float = 20.0
 const HUMANOID_LOCOMOTION_SCRIPT = preload("res://scripts/player/humanoid_locomotion.gd")
 
 var _move_input: Vector2 = Vector2.ZERO
-const JUMP_BUFFER_SECONDS: float = 0.22
+const JUMP_BUFFER_SECONDS: float = 0.24
+const COYOTE_SECONDS: float = 0.12
 var _jump_buffer_remaining: float = 0.0
+var _coyote_remaining: float = 0.0
 var _was_airborne: bool = false
 var _landing_timer: float = 0.0
 var _rendered_facing_yaw: float = 0.0
@@ -82,15 +84,20 @@ func _physics_process(delta: float) -> void:
 	velocity.x = move_toward(velocity.x, target_x, accel * delta)
 	velocity.z = move_toward(velocity.z, target_z, accel * delta)
 
-	var jump_pressed := _jump_buffer_remaining > 0.0 or Input.is_action_just_pressed("ui_accept")
-	if is_on_floor():
-		if jump_pressed:
-			velocity.y = JUMP_SPEED
-			_jump_buffer_remaining = 0.0
+	var grounded_before_move := is_on_floor()
+	if grounded_before_move:
+		_coyote_remaining = COYOTE_SECONDS
 	else:
+		_coyote_remaining = maxf(0.0, _coyote_remaining - delta)
 		velocity.y -= GRAVITY * delta
-		if _jump_buffer_remaining > 0.0:
-			_jump_buffer_remaining = maxf(0.0, _jump_buffer_remaining - delta)
+
+	if Input.is_action_just_pressed("ui_accept"):
+		_jump_buffer_remaining = JUMP_BUFFER_SECONDS
+	if _jump_buffer_remaining > 0.0 and (grounded_before_move or _coyote_remaining > 0.0):
+		velocity.y = JUMP_SPEED
+		_jump_buffer_remaining = 0.0
+	else:
+		_jump_buffer_remaining = maxf(0.0, _jump_buffer_remaining - delta)
 
 	if direction.length_squared() > 0.01:
 		var target_yaw := atan2(-direction.x, -direction.z)
@@ -129,6 +136,7 @@ func respawn(at_position: Vector3) -> void:
 	_was_airborne = false
 	_landing_timer = 0.0
 	_jump_buffer_remaining = 0.0
+	_coyote_remaining = 0.0
 	_set_animation(&"Idle")
 
 func _set_animation(animation_name: StringName) -> void:
