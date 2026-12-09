@@ -79,7 +79,8 @@ func _ready() -> void:
 
 	_add_section_label(column, "AVENTURA")
 	if GameProfile.has_saved_run(GameProfile.DEFAULT_LEVEL_ID):
-		_add_button(column, "CONTINUAR AVENTURA", Callable(self, "_emit_continue_solo"), true)
+		var continue_button := _add_button(column, "CONTINUAR AVENTURA", Callable(self, "_emit_continue_solo"), true)
+		continue_button.name = "ContinueAdventureButton"
 	_add_button(column, "NUEVA PARTIDA · PRÁCTICA", Callable(self, "_emit_play_solo"), true)
 	_add_button(column, "CREAR PARTIDA · MISMA WI-FI", Callable(self, "_emit_host"), false)
 
@@ -152,7 +153,7 @@ func _make_input(placeholder: String) -> LineEdit:
 	field.add_theme_stylebox_override("focus", _input_style(true))
 	return field
 
-func _add_button(parent: VBoxContainer, text_value: String, callback: Callable, primary: bool) -> void:
+func _add_button(parent: VBoxContainer, text_value: String, callback: Callable, primary: bool) -> Button:
 	var button := Button.new()
 	button.text = text_value
 	button.custom_minimum_size.y = 50.0
@@ -165,6 +166,7 @@ func _add_button(parent: VBoxContainer, text_value: String, callback: Callable, 
 	button.add_theme_stylebox_override("pressed", _button_style(primary, true))
 	button.pressed.connect(callback)
 	parent.add_child(button)
+	return button
 
 func _panel_style() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
