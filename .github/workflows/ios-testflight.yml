@@ -59,8 +59,8 @@ jobs:
           PROFILE_PATH="$SIGNING_DIR/app-store.mobileprovision"
           KEYCHAIN_PATH="$SIGNING_DIR/juntos-signing.keychain-db"
 
-          printf '%s' "$IOS_DISTRIBUTION_CERTIFICATE_BASE64" | base64 --decode > "$CERTIFICATE_PATH"
-          printf '%s' "$IOS_APP_STORE_PROFILE_BASE64" | base64 --decode > "$PROFILE_PATH"
+          printf '%s' "$IOS_DISTRIBUTION_CERTIFICATE_BASE64" | base64 -D > "$CERTIFICATE_PATH"
+          printf '%s' "$IOS_APP_STORE_PROFILE_BASE64" | base64 -D > "$PROFILE_PATH"
 
           security create-keychain -p "$IOS_KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
@@ -152,6 +152,11 @@ jobs:
       - name: Clean signing files
         if: always()
         shell: bash
+        env:
+          PROFILE_UUID: ${{ steps.signing.outputs.profile_uuid }}
         run: |
           security delete-keychain "$RUNNER_TEMP/juntos-ios-signing/juntos-signing.keychain-db" 2>/dev/null || true
+          if [ -n "$PROFILE_UUID" ]; then
+            rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
+          fi
           rm -rf "$RUNNER_TEMP/juntos-ios-signing"
