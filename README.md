@@ -43,11 +43,14 @@ La exportación nativa de iOS se prepara en `export_presets.cfg`. La firma y dis
 - `tests/`: pruebas de escena, mundo, telemetría y dos clientes online.
 - `main.gd`: prototipo monolítico anterior, conservado como referencia; no es la escena de arranque.
 
-## Controles Android — 0.2.4
+## Controles — 0.4.5
 
-- Joystick ampliado en la esquina inferior izquierda, con zona muerta configurable, respuesta progresiva y recorrido limitado.
-- Los toques del viewport se convierten a coordenadas locales del control; el mismo dedo conserva el mando aunque salga del círculo.
-- El botón de salto usa entrada táctil explícita y funciona a la vez que el joystick con dos dedos.
+- Joystick táctil con zona muerta más precisa y curva de respuesta para dosificar la marcha y alinear al personaje con precisión.
+- El movimiento se calcula en relación con la orientación de la cámara; el personaje no deriva en círculos cuando se mantiene una dirección lateral.
+- Botón CORRER independiente, con soporte equivalente para Shift y pulsación del stick izquierdo de un mando.
+- Deslizar en la zona derecha de la pantalla gira la cámara; el stick derecho del mando controla la misma cámara.
+- El stick izquierdo, la cruceta y WASD comparten la misma ruta de movimiento; salto y sprint usan acciones comunes.
+- El dedo del joystick conserva su control al pulsar salto o correr con otro dedo. Soltar el stick frena con más firmeza y no deja la entrada bloqueada.
 - La pulsación de salto queda almacenada brevemente hasta que el personaje está apoyado, para no perderla durante el aterrizaje.
 - Pausar, salir o perder el foco limpia cualquier entrada retenida.
 
