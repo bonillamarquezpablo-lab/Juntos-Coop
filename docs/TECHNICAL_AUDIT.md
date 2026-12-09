@@ -29,7 +29,7 @@ Esta es una revisión del código de la rama, no una certificación de publicaci
 
 ## Limitaciones importantes
 
-- **Visuales:** el personaje continúa siendo un rig geométrico provisional; el bosque y el escenario siguen siendo una maqueta low-poly. No es fotorrealista.
+- **Visuales:** el personaje continúa siendo un rig geométrico provisional. El bosque sigue siendo procedural/low-poly, pero añade suelo lateral, 2.800 briznas agrupadas, tintes variados y niebla ligera. No es fotorrealista.
 - **Animación:** la locomoción es procedural; no hay Skeleton3D/GLB final ni clips profesionales.
 - **Audio:** todavía no hay banda sonora ni banco de efectos de producción.
 - **Contenido:** solo existe un recorrido de prueba; no hay campaña ni selector de niveles múltiples.
