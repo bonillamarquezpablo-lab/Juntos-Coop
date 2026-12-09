@@ -200,7 +200,6 @@ func update_motion(
 	var pelvis_drop := 0.035 * double_support * gait
 	var side_sway := sin(_phase) * lerpf(0.010, 0.022, run_weight) * gait
 	var air_pitch := -0.19 if is_jumping else 0.15 if is_falling else 0.0
-	var acceleration_lean := clampf(acceleration / 18.0, -1.0, 1.0) * 0.075
 	var braking_counterbalance := braking_amount * 0.065
 	var turn_weight := _turn_blend
 	var turn_load := clampf(turn_weight * speed_ratio, -1.0, 1.0)
