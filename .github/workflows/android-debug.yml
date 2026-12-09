@@ -186,7 +186,7 @@ jobs:
           test "$APP_ID" = "com.juntoscoop.game.preview.motion"
           test "$MIN_SDK" = "24"
           test -n "$TARGET_SDK"
-          test "$VERSION" = "0.8.0-performance-physics"
+          test "$VERSION" = "0.8.1-dynamic-lighting"
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
