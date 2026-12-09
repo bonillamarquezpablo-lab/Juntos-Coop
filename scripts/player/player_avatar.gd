@@ -275,5 +275,5 @@ func _build_synchronizer() -> void:
 	replication.add_property(NodePath(".:rotation"))
 	replication.add_property(NodePath(".:animation_state"))
 	_synchronizer.replication_config = replication
-	add_child(_synchronizer)
 	_synchronizer.set_multiplayer_authority(get_multiplayer_authority())
+	add_child(_synchronizer)
