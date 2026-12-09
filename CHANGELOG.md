@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.2-inventory-objectives — inventario y objetivos conectados
+- Añade un servicio de inventario extensible con catálogo, acumulación, consumo, límites de stack y snapshot.
+- Reconstruye el inventario de recuerdos a partir de los coleccionables guardados y de los snapshots de sesión.
+- Añade un gestor de objetivos con progreso, finalización, restauración y orden cooperativo/individual.
+- Conecta recogidas, apertura de puerta, snapshots y victoria a los objetivos e inventario.
+- Añade pruebas de regresión para cantidades, consumo, progreso de misión y reconstrucción de estado.
+
 ## 0.4.1-modern-menu — menú principal rediseñado
 - Sustituye la pantalla inicial cargada de botones y campos técnicos por una portada visual con una acción principal JUGAR y accesos secundarios MULTIJUGADOR y AJUSTES.
 - Mueve continuar/nueva partida, conexión por Wi-Fi y conexión online a pasos separados y fáciles de entender.
