@@ -2,6 +2,7 @@ config_version=5
 
 [application]
 config/name="Juntos"
+config/icon="res://assets/juntos_app_icon.svg"
 run/main_scene="res://scenes/main.tscn"
 run/max_fps=60
 
