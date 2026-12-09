@@ -14,11 +14,19 @@ Esta es una revisión del código de la rama, no una certificación de publicaci
 - **Checkpoint/reaparición:** dos zonas físicas; los jugadores guardan el punto de reaparición y lo recuperan al caer.
 - **Resultado de nivel:** cronómetro autoritativo de sesión, mejor marca local, cantidad de recuerdos y rango mostrado en el HUD.
 - **Ajustes:** sensibilidad del joystick y respuesta de la cámara, persistentes.
-- **Control de jugador:** joystick, salto, aceleración, frenada, caída, orientación y locomoción procedural provisional.
+- **Control de jugador:** joystick, salto de altura variable, aceleración/frenada, gravedad, coyote time, buffer de salto, apoyo en pendientes y locomoción procedural; los avatares remotos también evalúan su animación a partir del movimiento replicado.
 - **Mundo:** escena continua de 1.200 × 1.200 m con campamento central y cuatro regiones; suelo único con colisión, rutas visuales, 480 árboles, 720 arbustos, roble antiguo, 38 cumbres, rocas de estribación, rampa/mirador, océano, espuma, faro, cueva y galería. El recorrido cooperativo conserva obstáculo móvil, dos pulsadores, puerta, tres recuerdos, checkpoints y meta.
 - **Cooperación:** anfitrión LAN, cliente LAN y transporte cliente/servidor WebSocket con código privado y sala de dos jugadores.
 - **Telemetría:** FPS, media/P50/P95/máximo de frame time, objetos, draw calls, primitivas y memoria.
 - **Android:** workflow de CI importa, prueba, exporta y valida APK arm64.
+
+## Mejoras de rendimiento y comportamiento — 0.8.0
+
+- Las transformaciones de jugadores se sincronizan a 30 Hz y el cliente remoto calcula localmente la animación procedural según la distancia y estado replicados; evita que el avatar remoto quede estático.
+- La cámara reutiliza su exclusión de jugador en el raycast y actualiza la obstrucción a intervalos, interpolando hacia un objetivo actualizado cada fotograma.
+- Movimiento con aceleración/frenada más progresiva, control aéreo moderado, salto de altura variable y apoyo constante en pendientes.
+- Iluminación móvil calibrada con luz direccional y dos cascadas de sombra; relleno ambiental contrastado y tonemapping filmic. Se evita GI/SSAO/niebla volumétrica por coste y compatibilidad.
+- El monitor presenta media, P95, P99 y máximo de frame time; no expone tiempo GPU por no disponer de una medida fiable en esta ruta CI.
 
 ## Mejoras de rendimiento en esta fase
 
@@ -34,7 +42,7 @@ Esta es una revisión del código de la rama, no una certificación de publicaci
 - **Audio:** todavía no hay banda sonora ni banco de efectos de producción.
 - **Contenido:** solo existe un recorrido de prueba; no hay campaña ni selector de niveles múltiples.
 - **Online:** el protocolo pasa pruebas locales de CI, pero falta VPS/dominio/TLS público, lobby y prueba entre redes reales.
-- **Móviles:** CI no mide GPU, temperatura, consumo, latencia real ni estabilidad de 15 minutos en Android físico.
+- **Móviles:** CI no mide GPU, temperatura, consumo, latencia real ni estabilidad de 15 minutos en Android físico. La iluminación calibrada con filmic y sombras en dos cascadas debe revisarse visualmente en pantalla real.
 
 ## Criterio de aceptación
 
