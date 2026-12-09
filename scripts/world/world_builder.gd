@@ -608,7 +608,8 @@ func _build_forest_edges() -> void:
 	broadleaf_material.vertex_color_use_as_albedo = true
 	broadleaf_mesh.material = broadleaf_material
 
-	var pine_mesh := ConeMesh.new()
+	var pine_mesh := CylinderMesh.new()
+	pine_mesh.top_radius = 0.0
 	pine_mesh.bottom_radius = 0.95
 	pine_mesh.height = 2.25
 	pine_mesh.radial_segments = 11
