@@ -1,0 +1,4 @@
+juegos.tu-dominio-real.es {
+	@juntos path /game*
+	reverse_proxy @juntos 127.0.0.1:7778
+}
