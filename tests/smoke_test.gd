@@ -9,6 +9,12 @@ func _ready() -> void:
 	call_deferred("_run_tests")
 
 func _run_tests() -> void:
+	_expect(NetworkSession.join_host("esto-no-es-una-ip") == ERR_INVALID_PARAMETER, "La sesión debe rechazar IP inválidas antes de intentar conectar.")
+	_expect(NetworkSession.start_host() == OK, "La sesión LAN debe poder abrir un anfitrión ENet.")
+	_expect(NetworkSession.is_active() and NetworkSession.is_host(), "El anfitrión debe quedar marcado como sesión activa.")
+	NetworkSession.shutdown(false)
+	_expect(not NetworkSession.is_active(), "Cerrar la sesión debe liberar el peer de red.")
+
 	var main := MAIN_SCENE.instantiate()
 	get_tree().root.add_child(main)
 
