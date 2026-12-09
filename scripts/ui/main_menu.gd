@@ -140,7 +140,7 @@ func _build_interface() -> void:
 	var logo := Label.new()
 	logo.name = "GameLogo"
 	logo.text = "JUNTOS"
-	logo.add_theme_font_size_override("font_size", 68)
+	logo.add_theme_font_size_override("font_size", 56 if compact_vertical else 68)
 	logo.add_theme_color_override("font_color", COLOR_TEXT)
 	logo.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.24))
 	logo.add_theme_constant_override("shadow_offset_x", 2)
@@ -153,14 +153,14 @@ func _build_interface() -> void:
 	brand.add_child(accent)
 
 	var tagline := Label.new()
-	tagline.text = "Dos jugadores.\nUn mismo objetivo."
-	tagline.add_theme_font_size_override("font_size", 23)
+	tagline.text = "Una aventura. Dos jugadores."
+	tagline.add_theme_font_size_override("font_size", 18 if compact_vertical else 23)
 	tagline.add_theme_color_override("font_color", COLOR_TEXT)
 	tagline.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	brand.add_child(tagline)
 
 	var brand_note := Label.new()
-	brand_note.text = "EXPLORA  ·  SUPERA  ·  COOPERA"
+	brand_note.text = "EXPLORA · COOPERA · AVANZA"
 	brand_note.add_theme_font_size_override("font_size", 10)
 	brand_note.add_theme_color_override("font_color", COLOR_MUTED)
 	brand.add_child(brand_note)
@@ -200,6 +200,8 @@ func _add_page_heading(title_text: String, hint: String) -> void:
 	title.add_theme_color_override("font_color", COLOR_TEXT)
 	_page.add_child(title)
 
+	if hint.is_empty():
+		return
 	var subtitle := Label.new()
 	subtitle.text = hint
 	subtitle.add_theme_font_size_override("font_size", 12)
@@ -225,12 +227,25 @@ func _add_status() -> void:
 func _show_home() -> void:
 	_active_page = "home"
 	_clear_page()
-	_add_page_heading("TU AVENTURA", "Elige cómo quieres jugar.")
-	_add_action_button(_page, "JUGAR", _show_play_options, "primary", "PlayButton")
-	_add_action_button(_page, "MULTIJUGADOR", _show_multiplayer_options, "secondary", "MultiplayerButton")
-	_add_action_button(_page, "AJUSTES", _show_settings, "quiet", "SettingsButton")
+	_add_page_heading("TU AVENTURA", "")
+	var saved_run := GameProfile.has_saved_run(GameProfile.DEFAULT_LEVEL_ID)
+	if saved_run:
+		_add_action_button(_page, "CONTINUAR", _emit_continue_solo, "primary", "ContinueAdventureButton", 58.0, 17)
+	else:
+		_add_action_button(_page, "JUGAR", _show_play_options, "primary", "PlayButton", 58.0, 17)
+
+	var quick_actions := HBoxContainer.new()
+	quick_actions.name = "QuickActions"
+	quick_actions.add_theme_constant_override("separation", 10)
+	quick_actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_page.add_child(quick_actions)
+	_add_action_button(quick_actions, "COOPERATIVO", _show_multiplayer_options, "secondary", "MultiplayerButton", 44.0, 12)
+	var settings_button := _add_action_button(quick_actions, "⚙", _show_settings, "quiet", "SettingsButton", 44.0, 18)
+	settings_button.custom_minimum_size.x = 54.0
+	settings_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+	settings_button.tooltip_text = "Ajustes"
 	_add_status()
-	_add_footer("PREVIEW  ·  ANDROID / PC")
+	_add_footer("ANDROID  ·  PC")
 
 func _show_play_options() -> void:
 	_active_page = "play"
@@ -305,14 +320,14 @@ func _add_setting_slider(label_text: String, setting_key: String, minimum: float
 	slider.value_changed.connect(func(value: float) -> void: GameProfile.set_setting(setting_key, value))
 	_page.add_child(slider)
 
-func _add_action_button(parent: VBoxContainer, title_text: String, callback: Callable, style_name: String, control_name: String) -> Button:
+func _add_action_button(parent: Container, title_text: String, callback: Callable, style_name: String, control_name: String, button_height: float = 52.0, font_size: int = 15) -> Button:
 	var button := Button.new()
 	button.name = control_name
 	button.text = title_text
-	button.custom_minimum_size.y = 52.0
+	button.custom_minimum_size.y = button_height
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.focus_mode = Control.FOCUS_ALL
-	button.add_theme_font_size_override("font_size", 15)
+	button.add_theme_font_size_override("font_size", font_size)
 	button.add_theme_color_override("font_color", COLOR_BACKGROUND if style_name == "primary" else COLOR_TEXT)
 	button.add_theme_color_override("font_hover_color", COLOR_BACKGROUND if style_name == "primary" else COLOR_TEXT)
 	button.add_theme_color_override("font_pressed_color", COLOR_BACKGROUND)
@@ -382,11 +397,11 @@ func _button_style(style_name: String, hovered: bool) -> StyleBoxFlat:
 			style.bg_color = COLOR_AMBER.lightened(0.08) if hovered else COLOR_AMBER
 			style.border_color = Color("#ffe0a6")
 		"secondary":
-			style.bg_color = Color("#247d79") if hovered else Color("#1b605f")
-			style.border_color = Color("#54b9a7")
+			style.bg_color = Color("#26998b") if hovered else Color("#18776f")
+			style.border_color = Color("#75ddc3")
 		_:
-			style.bg_color = Color("#173849") if hovered else Color("#132f40")
-			style.border_color = Color("#315563")
+			style.bg_color = Color("#23465a") if hovered else Color("#19394b")
+			style.border_color = Color("#47798a")
 	style.set_border_width_all(1)
 	style.set_corner_radius_all(13)
 	style.content_margin_left = 18.0
