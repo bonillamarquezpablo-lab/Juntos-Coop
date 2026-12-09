@@ -8,6 +8,7 @@ const WALK_SWING_FRACTION: float = 0.62
 const RUN_SWING_FRACTION: float = 0.72
 const HIP_LENGTH: float = 0.46
 const KNEE_LENGTH: float = 0.42
+const FOOT_SOLE_OFFSET: float = 0.13
 
 var _visual_root: Node3D
 var _pelvis: Node3D
@@ -247,7 +248,7 @@ func _capture_ground_contact(ankle: Node3D) -> Vector3:
 		return fallback
 	var support_point: Vector3 = hit.position
 	var support_normal: Vector3 = hit.normal
-	return support_point + support_normal * 0.035
+	return support_point + support_normal * FOOT_SOLE_OFFSET
 
 func _apply_leg_pose(
 	target_from_hip: Vector3,
