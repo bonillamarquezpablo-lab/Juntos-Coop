@@ -966,24 +966,24 @@ func _build_forest_grove() -> void:
 	crown_material.vertex_color_use_as_albedo = true
 	crown_mesh.material = crown_material
 
-	const TREE_COUNT: int = 320
+	var tree_count: int = 320
 	var trunks := MultiMesh.new()
 	trunks.transform_format = MultiMesh.TRANSFORM_3D
 	trunks.use_colors = true
 	trunks.mesh = trunk_mesh
-	trunks.instance_count = TREE_COUNT
+	trunks.instance_count = tree_count
 
 	var crowns := MultiMesh.new()
 	crowns.transform_format = MultiMesh.TRANSFORM_3D
 	crowns.use_colors = true
 	crowns.mesh = crown_mesh
-	crowns.instance_count = TREE_COUNT
+	crowns.instance_count = tree_count
 
 	var route_start := Vector2(-38.0, -24.0)
 	var route_end := Vector2(-230.0, -170.0)
 	var route_delta := route_end - route_start
 	var index := 0
-	while index < TREE_COUNT:
+	while index < tree_count:
 		var angle := rng.randf_range(0.0, TAU)
 		var radius := rng.randf_range(76.0, 152.0)
 		var x_position := FOREST_CENTER.x + cos(angle) * radius
@@ -1233,7 +1233,7 @@ func _build_depths_entrance(stone_material: Material) -> void:
 	# The cave extends far beyond its entrance. One opening in the west wall
 	# leads into a side gallery, all within the same continuous world scene.
 	_add_box(Vector3(-321.0, 4.2, 255.0), Vector3(1.6, 8.4, 150.0), stone_material, true, "DepthsLeftWall")
-	_add_box(Vector3(-321.0, 4.2, 405.0), Vector3(1.6, 8.4, 110.0), stone_material, true, "DepthsLeftWallSouth")
+	_add_box(Vector3(-321.0, 4.2, 418.0), Vector3(1.6, 8.4, 100.0), stone_material, true, "DepthsLeftWallSouth")
 	_add_box(Vector3(-259.0, 4.2, 325.0), Vector3(1.6, 8.4, 290.0), stone_material, true, "DepthsRightWall")
 	_add_box(Vector3(-290.0, 8.55, 325.0), Vector3(64.0, 1.3, 290.0), wall_material, true, "DepthsRoof")
 	_add_box(Vector3(-290.0, 4.2, 472.0), Vector3(64.0, 8.4, 1.6), wall_material, true, "DepthsBackWall")
