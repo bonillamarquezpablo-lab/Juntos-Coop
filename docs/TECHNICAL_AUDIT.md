@@ -37,3 +37,8 @@ Esta es una revisión del código de la rama, no una certificación de publicaci
 ## Criterio de aceptación
 
 La CI debe pasar importación, smoke tests, progresión, checkpoints, guardado, ajustes, red de dos clientes, exportación y firma del APK. Después se necesita prueba en dos Android reales. La calidad visual requiere una revisión artística con los recursos de producción, no solo pruebas de código.
+
+
+## Plan de producción ampliado
+
+Consultar docs/PRODUCTION_FOUNDATION.md para el inventario de sistemas, arquitectura objetivo, pipeline de arte PBR y presupuestos de rendimiento. La presencia de un sistema en el documento no significa que ya esté implementado.
