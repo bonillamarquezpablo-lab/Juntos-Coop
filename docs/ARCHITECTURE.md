@@ -1,25 +1,51 @@
-# Arquitectura de la primera base Android
+# Arquitectura de Juntos
 
-## Escena principal
-`scenes/main.tscn` contiene el GameManager, el WorldBuilder y el MultiplayerSpawner. El prototipo monolítico recibido se conserva como `main.gd` en la historia original; la escena de arranque ya no lo ejecuta.
+## Escena y autoridad
 
-## Módulos
-- `scripts/game/game_manager.gd`: ciclo de partida, cámara, spawner, objetivos y transición de menú/HUD.
-- `scripts/core/network_session.gd`: ciclo de vida ENet, anfitrión, unión, direcciones locales y señales de desconexión.
-- `scripts/player/player_avatar.gd`: avatar temporal, autoridad de movimiento, colisiones y clips de prototipo.
-- `scripts/world/world_builder.gd`: construcción del nivel, materiales compartidos, obstáculos, puerta y coleccionables.
-- `scripts/ui/main_menu.gd`: menú y opciones de práctica/LAN.
-- `scripts/ui/game_hud.gd` y `virtual_joystick.gd`: interfaz táctil, pausa y métricas ligeras.
+`scenes/main.tscn` contiene el GameManager, el WorldBuilder y el MultiplayerSpawner. El prototipo monolítico original se conserva como referencia y no es la escena de arranque.
 
-## Modelo de red inicial
-El jugador controla únicamente el avatar cuya autoridad le pertenece. `MultiplayerSynchronizer` replica transform y estado de animación. El anfitrión gestiona la apertura de la puerta, coleccionables y victoria y replica esos eventos como RPC fiables.
+- `GameManager`: ciclo de partida, spawner, objetivos, HUD y modo servidor dedicado.
+- `NetworkSession`: transportes LAN y online, timeouts, autenticación de sala y ciclo de conexión.
+- `PlayerAvatar`: movimiento y autoridad del jugador propietario.
+- `WorldBuilder`: mundo de prueba, obstáculos, pulsadores, puerta y coleccionables.
+- `MainMenu` / `GameHUD`: interfaz, controles táctiles, pausa y telemetría.
 
-Esto es una base para una prueba LAN, no un sistema antitrampas ni un backend de Internet. Hay que probarlo en dos teléfonos reales antes de considerar estable la sesión.
+## LAN local
+
+El jugador anfitrión crea un servidor ENet UDP en el puerto 7777 y genera su avatar. El segundo dispositivo se conecta mediante la IP privada del anfitrión. La sesión LAN admite un anfitrión y un cliente.
+
+## Online
+
+Se utiliza `WebSocketMultiplayerPeer`, compatible con la MultiplayerAPI de alto nivel de Godot. Los clientes usan `wss://`; el servidor Godot dedicado puede quedar detrás de Caddy u otro proxy inverso que termine TLS.
+
+El servidor dedicado se inicia con:
+
+```bash
+godot --headless --path /opt/juntos -- --juntos-server
+```
+
+Variables de entorno:
+- `JUNTOS_ROOM_CODE`: código compartido de 6 a 32 caracteres; obligatorio.
+- `JUNTOS_PORT`: puerto WebSocket interno; por defecto 7778.
+- `JUNTOS_BIND_ADDRESS`: dirección de escucha; por defecto `0.0.0.0`.
+
+El servidor valida el código antes de crear el avatar del cliente. El proceso admite como máximo dos clientes autenticados; no representa un tercer jugador. La instancia es una sala privada única. La asignación dinámica de salas y el matchmaking requieren un servicio de lobby posterior.
+
+El servidor tiene autoridad sobre la puerta, coleccionables y condición de victoria. La posición y animación de cada avatar se replican mediante MultiplayerSynchronizer desde la autoridad del propio jugador.
+
+El cliente exige TLS para URL online públicas y no desactiva la validación del certificado. El servidor no debe exponerse directamente con WebSocket sin TLS.
 
 ## Rendimiento
+
 - Renderizador Mobile.
-- 60 FPS como objetivo, no como rendimiento medido.
-- Materiales StandardMaterial3D reutilizados dentro del generador de mundo.
-- Escenario de geometría simple y conjunto acotado de cuerpos físicos.
-- Métricas HUD actualizadas cada 250 ms para no medir/renderizar texto cada frame.
-- No se declaran resultados de FPS sin mediciones en dispositivos físicos.
+- Tope de ejecución cliente de 60 FPS.
+- Materiales StandardMaterial3D compartidos.
+- Vegetación estática instanciada con MultiMesh.
+- HUD de métricas actualizado cada 500 ms, no cada fotograma.
+- Telemetría de media, P50, P95 y máximo de frame time, objetos, draw calls, primitivas y memoria.
+- No se reduce la calidad gráfica automáticamente. Las optimizaciones se aplican tras identificar un coste real.
+- 60 FPS es un objetivo; la validación final requiere pruebas de 15 minutos en dispositivos físicos y durante una sesión online.
+
+## Límites de validación
+
+Las pruebas headless y la CI demuestran que el código arranca y que los clientes pueden intercambiar datos dentro del entorno de pruebas. No prueban por sí solas redes de trabajo, NAT, restricciones de proxy, latencia real, temperatura ni estabilidad en teléfonos.
