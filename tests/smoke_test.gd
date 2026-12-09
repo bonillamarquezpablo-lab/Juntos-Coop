@@ -9,6 +9,31 @@ func _ready() -> void:
 	call_deferred("_run_tests")
 
 func _run_tests() -> void:
+	# Persistent profile lifecycle: new run, checkpoint, collectible, elapsed time,
+	# completion record and bounded settings must all survive ConfigFile saves.
+	const PROFILE_TEST_ID := "ci_profile_lifecycle"
+	GameProfile.clear_level_progress(PROFILE_TEST_ID)
+	GameProfile.begin_new_run(PROFILE_TEST_ID)
+	_expect(GameProfile.has_saved_run(PROFILE_TEST_ID), "El perfil debe permitir continuar una partida iniciada.")
+	var saved_checkpoint := Vector3(1.0, 0.0, -18.0)
+	_expect(GameProfile.record_checkpoint(1, saved_checkpoint, PROFILE_TEST_ID), "El perfil debe guardar el primer punto de control.")
+	_expect(not GameProfile.record_checkpoint(1, saved_checkpoint, PROFILE_TEST_ID), "El mismo punto de control no debe guardarse repetidamente.")
+	_expect(GameProfile.get_checkpoint_position(PROFILE_TEST_ID) == saved_checkpoint, "El perfil debe recuperar la posición del punto de control.")
+	_expect(GameProfile.record_collectible(2, PROFILE_TEST_ID), "El perfil debe guardar un coleccionable.")
+	_expect(not GameProfile.record_collectible(2, PROFILE_TEST_ID), "El perfil no debe duplicar coleccionables.")
+	GameProfile.save_elapsed_seconds(45.0, PROFILE_TEST_ID)
+	_expect(absf(GameProfile.get_elapsed_seconds(PROFILE_TEST_ID) - 45.0) < 0.01, "El tiempo de una partida debe poder recuperarse.")
+	var completion: Dictionary = GameProfile.complete_level(38.0, 1, PROFILE_TEST_ID)
+	_expect(bool(completion.get("completed", false)), "Completar el nivel debe cerrar la partida guardada.")
+	_expect(absf(float(completion.get("best_time_seconds", 0.0)) - 38.0) < 0.01, "El perfil debe conservar el mejor tiempo del nivel.")
+	_expect(not GameProfile.has_saved_run(PROFILE_TEST_ID), "Una partida completada no debe ofrecerse como partida pendiente.")
+	GameProfile.clear_level_progress(PROFILE_TEST_ID)
+	GameProfile.set_setting("movement_sensitivity", 2.0)
+	GameProfile.set_setting("camera_response", 20.0)
+	_expect(absf(float(GameProfile.get_setting("movement_sensitivity")) - 1.25) < 0.001, "La sensibilidad debe limitarse a un intervalo seguro.")
+	_expect(absf(float(GameProfile.get_setting("camera_response")) - 14.0) < 0.001, "La respuesta de cámara debe limitarse a un intervalo seguro.")
+	GameProfile.set_setting("movement_sensitivity", 1.0)
+	GameProfile.set_setting("camera_response", 9.0)
 	_expect(NetworkSession.join_host("esto-no-es-una-ip") == ERR_INVALID_PARAMETER, "La sesión debe rechazar IP inválidas antes de intentar conectar.")
 	_expect(NetworkSession.join_host("999.0.0.1") == ERR_INVALID_PARAMETER, "La sesión debe rechazar octetos IPv4 fuera de rango.")
 	_expect(NetworkSession.join_host("192.168.1") == ERR_INVALID_PARAMETER, "La sesión debe exigir cuatro octetos IPv4.")
@@ -49,6 +74,12 @@ func _run_tests() -> void:
 		_expect(absf(sun.directional_shadow_max_distance - 42.0) < 0.1, "Las sombras lejanas deben limitarse al espacio de juego.")
 	_expect(is_instance_valid(world.get("gate_body")), "La puerta cooperativa debe existir.")
 	_expect(world.get_node_or_null("FinishTrigger") is Area3D, "La meta debe tener una zona física de llegada, no solo una línea decorativa.")
+	var checkpoint_areas: Array = world.get("checkpoint_areas")
+	_expect(checkpoint_areas.size() == 2, "El recorrido debe crear dos puntos de control físicos.")
+	world.call("set_active_checkpoint", 2)
+	_expect(int(world.call("get_active_checkpoint_id")) == 2, "El mundo debe activar el último punto de control alcanzado.")
+	world.call("set_active_checkpoint", 0)
+	_expect(int(world.call("get_active_checkpoint_id")) == 0, "El mundo debe poder reiniciar la señalización de puntos de control.")
 	var pad_visual_list: Array = world.get("pad_visuals")
 	_expect(pad_visual_list.size() == 2, "Los dos pulsadores deben tener indicadores visuales propios.")
 	world.call("set_pad_active", 0, true)
@@ -66,6 +97,8 @@ func _run_tests() -> void:
 	_expect(bool(main.get("_game_started")), "El modo práctica debe iniciar la partida.")
 	_expect(is_instance_valid(main.get("local_player")), "El modo práctica debe crear el jugador local.")
 	_expect(is_instance_valid(main.get("hud")), "El modo práctica debe crear el HUD.")
+	_expect(hud.find_child("MovementSensitivity", true, false) is HSlider, "La pausa debe exponer el ajuste real de sensibilidad del joystick.")
+	_expect(hud.find_child("CameraResponse", true, false) is HSlider, "La pausa debe exponer el ajuste real de respuesta de cámara.")
 	_expect(is_instance_valid(main.get("main_camera")), "La cámara de juego debe estar disponible.")
 	_expect(is_instance_valid(main.get("_camera_raycast")), "La cámara debe tener detección de obstáculos para evitar atravesar paredes.")
 	if is_instance_valid(main.get("main_camera")):
@@ -232,6 +265,10 @@ func _run_tests() -> void:
 	for _finish_frame in range(3):
 		await get_tree().physics_frame
 	_expect(world.call("is_player_at_finish", player), "La zona física de meta debe detectar al jugador que llega dentro de los límites.")
+	var test_respawn_position := Vector3(0.0, 0.0, -32.0)
+	player.set_checkpoint(test_respawn_position)
+	player.respawn(test_respawn_position)
+	_expect(player.global_position.distance_to(test_respawn_position) < 0.01, "El jugador debe reaparecer en el último punto de control guardado.")
 
 	var monitor = PERFORMANCE_MONITOR_SCRIPT.new()
 	monitor.record_frame(0.010)
