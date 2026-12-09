@@ -48,6 +48,14 @@ func _run_tests() -> void:
 		_expect(sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "Las sombras deben usar dos cascadas para reducir trabajo en móviles.")
 		_expect(absf(sun.directional_shadow_max_distance - 42.0) < 0.1, "Las sombras lejanas deben limitarse al espacio de juego.")
 	_expect(is_instance_valid(world.get("gate_body")), "La puerta cooperativa debe existir.")
+	_expect(world.get_node_or_null("FinishTrigger") is Area3D, "La meta debe tener una zona física de llegada, no solo una línea decorativa.")
+	_expect((world.get("pad_visuals") as Array).size() == 2, "Los dos pulsadores deben tener indicadores visuales propios.")
+	world.call("set_pad_active", 0, true)
+	var first_pad: MeshInstance3D = (world.get("pad_visuals") as Array)[0] as MeshInstance3D
+	_expect((first_pad.material_override as StandardMaterial3D).emission.length() > 0.5, "El pulsador debe iluminarse cuando se activa.")
+	world.call("set_pad_active", 0, false)
+	_expect(bool(world.get("moving_bar").get("sync_to_physics")), "La barra móvil debe sincronizar su movimiento con la física.")
+
 	_expect(main.get_node_or_null("World/ForestTrunks") != null, "El escenario debe crear troncos instanciados.")
 	_expect(main.get_node_or_null("World/ForestCanopies") != null, "El escenario debe crear copas de árboles instanciadas.")
 	_expect(main.get_node_or_null("World/PathsideRocks") != null, "El escenario debe crear rocas decorativas.")
@@ -70,6 +78,11 @@ func _run_tests() -> void:
 	for _settle_frame in range(12):
 		await get_tree().physics_frame
 	_expect(player.is_on_floor(), "El jugador de práctica debe quedar apoyado en el suelo al iniciar.")
+	var left_knee_rest: Node3D = player.get_node("VisualRoot/Pelvis/LeftHip/LeftKnee")
+	var right_knee_rest: Node3D = player.get_node("VisualRoot/Pelvis/RightHip/RightKnee")
+	_expect(absf(left_knee_rest.rotation.x) < 0.70, "La rodilla izquierda debe quedar casi extendida al estar quieto, sin la flexión exagerada anterior.")
+	_expect(absf(right_knee_rest.rotation.x) < 0.70, "La rodilla derecha debe quedar casi extendida al estar quieto, sin la flexión exagerada anterior.")
+
 
 	var joystick: Control = hud.get("_joystick") as Control
 	var joystick_center := joystick.size * 0.5
@@ -211,7 +224,13 @@ func _run_tests() -> void:
 	locomotion.call("notify_landing")
 	locomotion.call("update_motion", 0.1, 0.0, &"Land", 0.8)
 	var pelvis: Node3D = player.get_node("VisualRoot/Pelvis")
-	_expect(pelvis.position.y < 0.92, "El aterrizaje debe producir una compresión corporal amortiguada.")
+	_expect(pelvis.position.y < 1.10, "El aterrizaje debe producir una compresión corporal amortiguada.")
+
+	# Enter the physical finish zone with the actual player body.
+	player.global_position = Vector3(0.0, 0.0, -54.0)
+	for _finish_frame in range(3):
+		await get_tree().physics_frame
+	_expect(world.call("is_player_at_finish", player), "La zona física de meta debe detectar al jugador que llega dentro de los límites.")
 
 	var monitor = PERFORMANCE_MONITOR_SCRIPT.new()
 	monitor.record_frame(0.010)
