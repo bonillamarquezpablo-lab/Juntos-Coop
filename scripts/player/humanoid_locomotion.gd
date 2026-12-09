@@ -199,11 +199,11 @@ func _apply_leg_pose(
 	)
 	var ground_hip_angle := direction_angle + acos(hip_cosine)
 	var ground_knee_angle := -(PI - acos(knee_cosine))
-	var ground_ankle_angle := -ground_hip_angle - ground_knee_angle + foot_pitch
 
 	# Preserve controlled knee loading under braking and the existing airborne pose.
 	ground_knee_angle -= 0.10 * stance_load * braking_amount
 	ground_knee_angle -= 0.24 * _landing_amount
+	var ground_ankle_angle := -ground_hip_angle - ground_knee_angle + foot_pitch
 	hip.rotation = Vector3(lerpf(ground_hip_angle, 0.15, air_amount), 0.0, side_roll * gait)
 	knee.rotation = Vector3(lerpf(ground_knee_angle, -0.46, air_amount), 0.0, 0.0)
 	ankle.position.y = lerpf(-0.42, -0.385, air_amount)
