@@ -81,7 +81,8 @@ func get_objectives() -> Array:
 	var result: Array = []
 	for objective_id: StringName in _objective_order:
 		if _objectives.has(String(objective_id)):
-			result.append((_objectives[String(objective_id)] as Dictionary).duplicate(true))
+			var state: Dictionary = _objectives[String(objective_id)]
+			result.append(state.duplicate(true))
 	return result
 
 func get_active_objective() -> Dictionary:
