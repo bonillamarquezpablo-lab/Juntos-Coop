@@ -34,6 +34,16 @@ Juntos es una aventura cooperativa 3D para dos personas, con Android como primer
 - `tests/`: pruebas de escena, mundo, telemetría y dos clientes online.
 - `main.gd`: prototipo monolítico anterior, conservado como referencia; no es la escena de arranque.
 
+## Controles Android — 0.2.4
+
+- Joystick ampliado en la esquina inferior izquierda, con zona muerta configurable, respuesta progresiva y recorrido limitado.
+- Los toques del viewport se convierten a coordenadas locales del control; el mismo dedo conserva el mando aunque salga del círculo.
+- El botón de salto usa entrada táctil explícita y funciona a la vez que el joystick con dos dedos.
+- La pulsación de salto queda almacenada brevemente hasta que el personaje está apoyado, para no perderla durante el aterrizaje.
+- Pausar, salir o perder el foco limpia cualquier entrada retenida.
+
+La CI incluye una prueba de integración que inyecta toques en el HUD, confirma que el personaje se desplaza en el mundo y verifica que el botón produce velocidad vertical positiva. La prueba automatizada no reemplaza la comprobación táctil final en un dispositivo Android físico.
+
 ## Cómo jugar
 
 - **Práctica:** recorre el nivel sin compañero.
