@@ -9,6 +9,8 @@ const PAD_POSITIONS: Array[Vector3] = [Vector3(-3.1, 0.0, -11.2), Vector3(3.1, 0
 const HEART_POSITIONS: Array[Vector3] = [Vector3(4.0, 0.85, -4.5), Vector3(-4.0, 0.85, -28.0), Vector3(4.2, 0.85, -42.0)]
 
 const MAP_WORLD_SIZE: float = 1200.0
+const DAY_CYCLE_SECONDS: float = 1800.0
+const INITIAL_DAY_PHASE: float = 0.36
 const FOREST_CENTER: Vector2 = Vector2(-270.0, -220.0)
 const MOUNTAIN_CENTER: Vector2 = Vector2(270.0, -300.0)
 const COAST_CENTER: Vector2 = Vector2(320.0, 220.0)
@@ -33,6 +35,12 @@ var _materials: Dictionary = {}
 var _ground_texture: Texture2D
 var _path_texture: Texture2D
 var item_pickups: Dictionary = {}
+var _day_cycle_elapsed: float = 0.0
+var _environment_update_remaining: float = 0.0
+var _sun_light: DirectionalLight3D
+var _moon_light: DirectionalLight3D
+var _sky_material: ProceduralSkyMaterial
+var _environment: Environment
 
 func _ready() -> void:
 	_build_level()
@@ -48,6 +56,14 @@ func _process(delta: float) -> void:
 			var visual := pickup.get_node_or_null("Visual") as Node3D
 			if is_instance_valid(visual):
 				visual.rotate_y(delta * 1.35)
+
+	# Refresh sun, moon and sky at 10 Hz; the renderer still updates the
+	# directional shadow maps every frame, without adding per-frame script work.
+	_day_cycle_elapsed = fposmod(_day_cycle_elapsed + delta, DAY_CYCLE_SECONDS)
+	_environment_update_remaining -= delta
+	if _environment_update_remaining <= 0.0:
+		_environment_update_remaining = 0.10
+		_update_day_night()
 
 func _physics_process(delta: float) -> void:
 	# The swinging obstacle has a collider, so update it on the physics tick
@@ -207,6 +223,7 @@ func _build_environment() -> void:
 	light.shadow_enabled = true
 	light.shadow_blur = 1.45
 	light.shadow_bias = 0.040
+	_sun_light = light
 	# Keep the mobile-friendly two-cascade shadow setup, concentrating the
 	# useful range around the playable route and softening its far transition.
 	light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
@@ -214,6 +231,17 @@ func _build_environment() -> void:
 	light.directional_shadow_split_1 = 0.28
 	light.directional_shadow_fade_start = 0.80
 	add_child(light)
+
+	# The moon is a low-energy fill light. It deliberately casts no shadows,
+	# keeping the mobile renderer to one dynamic shadowed directional light.
+	var moon := DirectionalLight3D.new()
+	moon.name = "Moon"
+	moon.light_color = Color("#9cb8e6")
+	moon.light_energy = 0.12
+	moon.shadow_enabled = false
+	moon.rotation_degrees = Vector3(38.0, 152.0, 0.0)
+	add_child(moon)
+	_moon_light = moon
 
 	var world_environment := WorldEnvironment.new()
 	world_environment.name = "WorldEnvironment"
@@ -248,8 +276,62 @@ func _build_environment() -> void:
 	environment.fog_sky_affect = 0.06
 	world_environment.environment = environment
 	add_child(world_environment)
+	_sky_material = sky_material
+	_environment = environment
+	_update_day_night()
 	_build_forest_edges()
 	_build_grass_banks()
+
+func get_day_cycle_phase() -> float:
+	return fposmod(_day_cycle_elapsed / DAY_CYCLE_SECONDS + INITIAL_DAY_PHASE, 1.0)
+
+func set_day_cycle_phase(normalized_phase: float) -> void:
+	# Deterministic phase control supports scripted sequences and regression tests.
+	var phase := fposmod(normalized_phase, 1.0)
+	_day_cycle_elapsed = fposmod(phase - INITIAL_DAY_PHASE, 1.0) * DAY_CYCLE_SECONDS
+	_update_day_night()
+
+func _update_day_night() -> void:
+	if not is_instance_valid(_sun_light) or not is_instance_valid(_moon_light):
+		return
+	if not is_instance_valid(_sky_material) or not is_instance_valid(_environment):
+		return
+
+	# Phase 0.25 is sunrise, 0.50 noon, 0.75 sunset and 0.0 midnight.
+	var phase := get_day_cycle_phase()
+	var solar_angle := (phase - 0.25) * TAU
+	var sun_height := sin(solar_angle)
+	var sun_altitude := asin(clampf(sun_height, -1.0, 1.0))
+	var sun_azimuth := phase * TAU - PI * 0.5
+	_sun_light.rotation = Vector3(-sun_altitude, sun_azimuth, 0.0)
+	_moon_light.rotation = _sun_light.rotation + Vector3(PI, PI, 0.0)
+
+	var daylight := _smooth_transition(-0.16, 0.20, sun_height)
+	var night := 1.0 - daylight
+	var dusk := 1.0 - _smooth_transition(0.04, 0.48, absf(sun_height))
+	_sun_light.light_color = Color("#fff1d9").lerp(Color("#ffad78"), dusk)
+	_sun_light.light_energy = 1.18 * daylight
+	_sun_light.visible = daylight > 0.005
+	_moon_light.light_energy = 0.17 * night
+	_moon_light.visible = night > 0.08
+
+	var sky_top := Color("#101d33").lerp(Color("#527d91"), daylight)
+	var sky_horizon := Color("#101a2b").lerp(Color("#d7c8aa"), daylight)
+	var ground_bottom := Color("#090f19").lerp(Color("#303c32"), daylight)
+	var ground_horizon := Color("#202d3b").lerp(Color("#899a78"), daylight)
+	var dusk_mix := dusk * 0.72
+	_sky_material.sky_top_color = sky_top.lerp(Color("#46546d"), dusk_mix)
+	_sky_material.sky_horizon_color = sky_horizon.lerp(Color("#df875b"), dusk_mix)
+	_sky_material.ground_bottom_color = ground_bottom
+	_sky_material.ground_horizon_color = ground_horizon.lerp(Color("#765447"), dusk_mix)
+	_environment.ambient_light_color = Color("#52627a").lerp(Color("#c2cbd4"), daylight).lerp(Color("#e1ad87"), dusk_mix)
+	_environment.ambient_light_energy = lerpf(0.28, 0.72, daylight)
+	_environment.fog_light_color = _sky_material.sky_horizon_color
+
+func _smooth_transition(edge_start: float, edge_end: float, value: float) -> float:
+	var t := clampf((value - edge_start) / (edge_end - edge_start), 0.0, 1.0)
+	return t * t * (3.0 - 2.0 * t)
+
 func _build_grass_banks() -> void:
 	# Thousands of small blades share a single MultiMesh draw call. A minimal
 	# vertex wind keeps the banks alive while avoiding per-blade scene nodes.
