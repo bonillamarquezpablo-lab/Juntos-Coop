@@ -43,7 +43,7 @@ La exportación nativa de iOS se prepara en `export_presets.cfg`. La firma y dis
 - `tests/`: pruebas de escena, mundo, telemetría y dos clientes online.
 - `main.gd`: prototipo monolítico anterior, conservado como referencia; no es la escena de arranque.
 
-## Controles — 0.4.5
+## Controles — 0.4.6
 
 - Joystick táctil con zona muerta más precisa y curva de respuesta para dosificar la marcha y alinear al personaje con precisión.
 - El movimiento se calcula en relación con la orientación de la cámara; el personaje no deriva en círculos cuando se mantiene una dirección lateral.
@@ -52,6 +52,9 @@ La exportación nativa de iOS se prepara en `export_presets.cfg`. La firma y dis
 - El stick izquierdo, la cruceta, WASD y las teclas de cursor comparten la misma ruta de movimiento; salto y sprint usan acciones comunes.
 - El dedo del joystick conserva su control al pulsar salto o correr con otro dedo. Soltar el stick frena con más firmeza y no deja la entrada bloqueada.
 - La pulsación de salto queda almacenada brevemente hasta que el personaje está apoyado, para no perderla durante el aterrizaje.
+- Las zancadas siguen el desplazamiento físico real, con pies anclados al suelo mediante IK de dos articulaciones.
+- El peso corporal se desplaza al acelerar, frenar y girar; pelvis, torso y brazos reaccionan de forma coordinada.
+- El personaje comprime la pelvis al saltar y amortigua el aterrizaje sin perder el contacto del pie con el suelo.
 - Pausar, salir o perder el foco limpia cualquier entrada retenida.
 
 La CI incluye una prueba de integración que inyecta toques en el HUD, confirma que el personaje se desplaza en el mundo y verifica que el botón produce velocidad vertical positiva. La prueba automatizada no reemplaza la comprobación táctil final en un dispositivo Android físico.
