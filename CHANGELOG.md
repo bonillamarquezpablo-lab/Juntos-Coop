@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.8.1 — Ciclo día/noche y luz dinámica
+- Añade un ciclo solar continuo de 30 minutos por día de juego, con salida, cenit y puesta de sol graduales.
+- Actualiza la dirección y energía del sol, el cielo procedural, la iluminación ambiental y la niebla; mantiene sombras dinámicas en dos cascadas.
+- Añade relleno lunar nocturno sin sombras para evitar un segundo mapa de sombras en móviles.
+- Actualiza Android/iOS a 0.8.1 (build 20), sin retirar contenido ni reducir la densidad visual.
+
 ## 0.8.0 — Rendimiento, animación, física e iluminación
 - Corrige un fallo de presentación cooperativa: los avatares remotos ahora actualizan su locomoción procedural a partir de la posición, velocidad y estado replicados; antes el controlador de animación solo avanzaba en el jugador propietario.
 - Aumenta la frecuencia de sincronización de transformaciones de 20 a 30 Hz para reducir el salto visible entre actualizaciones de red.
