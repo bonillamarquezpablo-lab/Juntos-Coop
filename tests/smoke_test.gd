@@ -56,11 +56,13 @@ func _run_tests() -> void:
 	var joystick_center := joystick.size * 0.5
 	var joystick_radius := minf(joystick.size.x, joystick.size.y) * 0.36
 	joystick.call("_update_from_position", joystick_center)
-	_expect((joystick.get("value") as Vector2).is_zero_approx(), "El centro del joystick no debe generar movimiento.")
-	joystick.call("_update_from_position", joystick_center + Vector2(joystick_radius * 0.05, 0.0))
-	_expect((joystick.get("value") as Vector2).is_zero_approx(), "La zona muerta debe filtrar pequeños movimientos involuntarios.")
-	joystick.call("_update_from_position", joystick_center + Vector2(joystick_radius * 0.60, 0.0))
 	var joystick_value: Vector2 = joystick.get("value")
+	_expect(joystick_value.is_zero_approx(), "El centro del joystick no debe generar movimiento.")
+	joystick.call("_update_from_position", joystick_center + Vector2(joystick_radius * 0.05, 0.0))
+	joystick_value = joystick.get("value")
+	_expect(joystick_value.is_zero_approx(), "La zona muerta debe filtrar pequeños movimientos involuntarios.")
+	joystick.call("_update_from_position", joystick_center + Vector2(joystick_radius * 0.60, 0.0))
+	joystick_value = joystick.get("value")
 	_expect(joystick_value.x > 0.45 and absf(joystick_value.y) < 0.01, "El joystick debe conservar la dirección y dosificar el recorrido.")
 	joystick.call("_update_from_position", joystick_center + Vector2(joystick_radius * 2.0, 0.0))
 	joystick_value = joystick.get("value")
@@ -96,7 +98,8 @@ func _run_tests() -> void:
 	touch_release.index = 4
 	touch_release.pressed = false
 	joystick.call("_gui_input", touch_release)
-	_expect(int(joystick.get("_touch_index")) == -1 and (joystick.get("value") as Vector2).is_zero_approx(), "Al levantar el dedo el joystick debe volver inmediatamente al centro.")
+	joystick_value = joystick.get("value")
+	_expect(int(joystick.get("_touch_index")) == -1 and joystick_value.is_zero_approx(), "Al levantar el dedo el joystick debe volver inmediatamente al centro.")
 	var canceled_touch := InputEventScreenTouch.new()
 	canceled_touch.index = 9
 	canceled_touch.pressed = true
@@ -105,7 +108,8 @@ func _run_tests() -> void:
 	canceled_touch.pressed = false
 	canceled_touch.canceled = true
 	joystick.call("_gui_input", canceled_touch)
-	_expect(int(joystick.get("_touch_index")) == -1 and (joystick.get("value") as Vector2).is_zero_approx(), "Un toque cancelado debe liberar la dirección para evitar movimiento atascado.")
+	joystick_value = joystick.get("value")
+	_expect(int(joystick.get("_touch_index")) == -1 and joystick_value.is_zero_approx(), "Un toque cancelado debe liberar la dirección para evitar movimiento atascado.")
 	joystick.call("_release_all_inputs")
 	joystick_layer.queue_free()
 
