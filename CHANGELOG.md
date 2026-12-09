@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.1-grounded-motion-camera-preview — zancada por distancia y cámara con colisión
+- Sincroniza la fase de marcha con la distancia realmente recorrida; evita que los pies ciclen a una cadencia fija al variar la presión del joystick.
+- Captura el punto de apoyo del pie con una consulta física únicamente al entrar en fase de apoyo, excluyendo el cuerpo del jugador; mejora el contacto con escalones y superficies irregulares sin añadir raycasts por fotograma.
+- Añade resolución de obstáculos para la cámara de tercera persona: acerca suavemente la cámara cuando una pared, puerta u objeto se interpone entre cámara y personaje.
+- Mantiene la cámara amortiguada y el objetivo adelantado por velocidad.
+
+
 ## 0.3.0-natural-movement-preview — física y movimiento más naturales
 - Cambia la marcha y la carrera a una cadencia que responde a la velocidad real y acorta el apoyo del pie al correr.
 - Mantiene cada pie apoyado en su posición mundial durante la fase de contacto y lo libera al comenzar el siguiente paso.
