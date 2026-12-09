@@ -22,7 +22,9 @@ func _run_tests() -> void:
 	_expect(GameProfile.record_collectible(2, profile_test_id), "El perfil debe guardar un coleccionable.")
 	_expect(not GameProfile.record_collectible(2, profile_test_id), "El perfil no debe duplicar coleccionables.")
 	GameProfile.save_elapsed_seconds(45.0, profile_test_id)
-	_expect(absf(GameProfile.get_elapsed_seconds(profile_test_id) - 45.0) < 0.01, "El tiempo de una partida debe poder recuperarse.")
+	GameProfile.save_profile()
+	GameProfile.load_profile()
+	_expect(absf(GameProfile.get_elapsed_seconds(profile_test_id) - 45.0) < 0.01, "El tiempo de una partida debe recuperarse al volver a cargar el archivo de perfil.")
 	var completion: Dictionary = GameProfile.complete_level(38.0, 1, profile_test_id)
 	_expect(bool(completion.get("completed", false)), "Completar el nivel debe cerrar la partida guardada.")
 	_expect(absf(float(completion.get("best_time_seconds", 0.0)) - 38.0) < 0.01, "El perfil debe conservar el mejor tiempo del nivel.")
@@ -123,6 +125,12 @@ func _run_tests() -> void:
 	for _settle_frame in range(12):
 		await get_tree().physics_frame
 	_expect(player.is_on_floor(), "El jugador de práctica debe quedar apoyado en el suelo al iniciar.")
+	var integrated_checkpoint := Vector3(0.0, 0.0, -32.0)
+	world.call("_on_checkpoint_body_entered", player, 1, integrated_checkpoint)
+	_expect(int(main.get("_current_checkpoint_id")) == 1, "El evento físico del checkpoint debe llegar al GameManager.")
+	_expect(player.checkpoint_position == integrated_checkpoint, "El checkpoint debe actualizar la posición real de reaparición del jugador.")
+	_expect(GameProfile.get_checkpoint_position() == integrated_checkpoint, "El checkpoint alcanzado debe guardarse en el perfil local.")
+
 	var left_knee_rest: Node3D = player.get_node("VisualRoot/Pelvis/LeftHip/LeftKnee")
 	var right_knee_rest: Node3D = player.get_node("VisualRoot/Pelvis/RightHip/RightKnee")
 	_expect(absf(left_knee_rest.rotation.x) < 0.70, "La rodilla izquierda debe quedar casi extendida al estar quieto, sin la flexión exagerada anterior.")
