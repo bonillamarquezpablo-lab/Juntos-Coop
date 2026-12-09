@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.5-mobile-controls-fix — seguimiento táctil unificado
+## Ajuste posterior a 0.2.4 — seguimiento táctil unificado
 - Centraliza en el HUD la captura de ambos dedos: joystick y SALTAR ya no compiten por el mismo evento táctil.
 - El dedo del joystick se sigue durante todo el arrastre aunque salga del área del mando; soltar el segundo dedo no corta el movimiento.
 - Restablece el joystick y los índices táctiles al pausar, perder el foco o volver al menú.
