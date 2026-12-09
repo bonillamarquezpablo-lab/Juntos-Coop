@@ -74,6 +74,9 @@ func _run_tests() -> void:
 	_expect(main.get_node_or_null("World") != null, "La escena principal debe crear el mundo.")
 	_expect(main.get_node_or_null("PlayerSpawner") != null, "La escena principal debe crear el spawner.")
 	_expect(is_instance_valid(main.get("menu")), "El menú principal debe estar disponible.")
+	_expect(AudioManager != null, "El gestor de sonido debe estar disponible como servicio global.")
+	AudioManager.play_ui()
+	_expect(AudioManager.get_node_or_null("GameSFX").stream is AudioStreamWAV, "La interfaz debe generar un sonido de confirmación ligero sin depender de recursos externos.")
 
 	var world: Node = main.get_node("World")
 	main.call("apply_game_snapshot", true, PackedInt32Array([0, 2]), false, 1, Vector3(0.0, 0.0, -32.0), 47.5)
