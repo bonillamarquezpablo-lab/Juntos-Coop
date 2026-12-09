@@ -8,7 +8,7 @@ Juntos es una aventura cooperativa 3D para dos personas, con Android como primer
 - Partida LAN por ENet/UDP 7777 cuando ambos móviles están en la misma Wi-Fi.
 - Cliente online por WebSocket seguro `wss://`, con código privado.
 - Servidor dedicado Godot para una sala privada de hasta dos jugadores.
-- Menú con entradas separadas para práctica, LAN y conexión online.
+- Menú principal simplificado con una acción clara para jugar; práctica/continuar, LAN, online y ajustes aparecen en pantallas secundarias.
 - Nivel de prueba con dos pulsadores, puerta cooperativa, obstáculo móvil y tres coleccionables.
 - Perfil local y progresión de nivel: nueva partida/continuar, checkpoints, reaparición, recuerdos persistentes, cronómetro, récord y rango final.
 - Métricas de FPS, percentiles de tiempo de fotograma, objetos, draw calls y memoria.
@@ -48,6 +48,10 @@ La CI incluye una prueba de integración que inyecta toques en el HUD, confirma 
 ## Progreso local
 
 En práctica individual puedes iniciar una partida nueva o continuar una partida pendiente. El perfil guarda el último checkpoint, los recuerdos recogidos y el tiempo acumulado; al alcanzar la meta registra el tiempo, el récord y el rango. El progreso se almacena en `user://juntos_profile.cfg` en cada dispositivo. El guardado local no constituye todavía sincronización de partidas entre dispositivos.
+
+## Menú y navegación
+
+La portada presenta solo tres accesos: **Jugar**, **Multijugador** y **Ajustes**. Continuar o iniciar una partida nueva aparecen al entrar en Jugar. Las opciones de Wi-Fi e Internet y sus campos de conexión se muestran únicamente dentro de Multijugador. El menú adapta su disposición a pantallas horizontales y verticales.
 
 ## Cómo jugar
 
