@@ -229,12 +229,6 @@ func _run_tests() -> void:
 	var pelvis: Node3D = player.get_node("VisualRoot/Pelvis")
 	_expect(pelvis.position.y < 1.10, "El aterrizaje debe producir una compresión corporal amortiguada.")
 
-	# Enter the physical finish zone with the actual player body.
-	player.global_position = Vector3(0.0, 0.0, -54.0)
-	for _finish_frame in range(3):
-		await get_tree().physics_frame
-	_expect(world.call("is_player_at_finish", player), "La zona física de meta debe detectar al jugador que llega dentro de los límites.")
-
 	# Persistent gameplay systems: checkpoints, collectibles, elapsed time and resume.
 	main.call("apply_checkpoint", 1, Vector3(0.0, 0.0, -32.0))
 	_expect(int(world.call("get_active_checkpoint_id")) == 1, "El checkpoint activado debe quedar marcado en el mundo.")
@@ -252,6 +246,12 @@ func _run_tests() -> void:
 	_expect(is_instance_valid(player), "Continuar debe volver a crear el jugador.")
 	_expect(player.global_position.distance_to(Vector3(0.0, 0.0, -32.0)) < 0.05, "Continuar debe iniciar desde el último checkpoint.")
 	_expect(GameProfile.get_collected_ids().has(0) and not world.get("heart_nodes")[0].visible, "Continuar debe restaurar los coleccionables ya encontrados.")
+
+	# Enter the physical finish zone with the actual player body.
+	player.global_position = Vector3(0.0, 0.0, -54.0)
+	for _finish_frame in range(3):
+		await get_tree().physics_frame
+	_expect(world.call("is_player_at_finish", player), "La zona física de meta debe detectar al jugador que llega dentro de los límites.")
 
 	var monitor = PERFORMANCE_MONITOR_SCRIPT.new()
 	monitor.record_frame(0.010)
