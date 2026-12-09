@@ -1,12 +1,19 @@
 # Juntos
 
-Juntos es una aventura cooperativa 3D para dos personas, con Android como primera plataforma. Esta rama construye una base jugable de prueba: menú, práctica individual, partida local por Wi-Fi, escenario corto, puzle de dos pulsadores, obstáculos, coleccionables y HUD táctil.
+Juntos es una aventura cooperativa 3D para dos personas, con Android como primera plataforma. La rama de desarrollo mantiene el modo práctica, la partida LAN y añade la base de conexión online mediante servidor dedicado WebSocket seguro.
 
 ## Estado real de esta rama
 
-Se ha dividido el prototipo en módulos de juego, red, mundo, jugador e interfaz. El avatar es provisional y se ha creado para probar controles y sincronización; los personajes finales se incorporarán más adelante.
+- Modo práctica individual.
+- Partida LAN por ENet/UDP 7777 cuando ambos móviles están en la misma Wi-Fi.
+- Cliente online por WebSocket seguro `wss://`, con código privado.
+- Servidor dedicado Godot para una sala privada de hasta dos jugadores.
+- Menú con entradas separadas para práctica, LAN y conexión online.
+- Nivel de prueba con dos pulsadores, puerta cooperativa, obstáculo móvil y tres coleccionables.
+- Métricas de FPS, percentiles de tiempo de fotograma, objetos, draw calls y memoria.
+- Avatar provisional; los personajes finales se incorporarán más adelante.
 
-**Importante:** el APK se considera disponible solo cuando el workflow de GitHub Actions termine correctamente y publique el artefacto `Juntos-Android-debug`. No se afirma todavía que la compilación haya pasado ni que el juego esté probado en dos móviles.
+**Importante:** el transporte online y el servidor ya están preparados en el código, pero no existe todavía una dirección pública desplegada. La partida remota no puede utilizarse hasta configurar el VPS/dominio, el código privado y TLS descritos en `server/README.md`. El flujo de CI prueba el protocolo en localhost; no sustituye la prueba con dos móviles en redes externas.
 
 ## Abrir el proyecto
 
@@ -18,43 +25,33 @@ Se ha dividido el prototipo en módulos de juego, red, mundo, jugador e interfaz
 
 - `scenes/main.tscn`: escena de entrada.
 - `scenes/player/player_avatar.tscn`: avatar temporal.
-- `scripts/game/game_manager.gd`: ciclo de partida, cámara, spawner y objetivos.
-- `scripts/core/network_session.gd`: anfitrión/unirse por ENet en LAN (UDP 7777).
+- `scripts/game/game_manager.gd`: ciclo de partida, cámara, spawner, objetivos y servidor dedicado.
+- `scripts/core/network_session.gd`: LAN ENet, cliente WebSocket seguro, validación de código y servidor dedicado.
 - `scripts/player/player_avatar.gd`: movimiento, salto, autoridad local y animaciones temporales.
 - `scripts/world/world_builder.gd`: escenario y lógica de puerta/pulsadores/coleccionables.
 - `scripts/ui`: menú, HUD táctil y joystick virtual.
+- `server/`: guía para VPS, proxy TLS Caddy y unidad systemd de ejemplo.
+- `tests/`: pruebas de escena, mundo, telemetría y dos clientes online.
 - `main.gd`: prototipo monolítico anterior, conservado como referencia; no es la escena de arranque.
-- `.github/workflows/android-debug.yml`: importación, smoke test headless y exportación/subida del APK de depuración.
 
-## Controles
+## Cómo jugar
 
-- Android: joystick virtual a la izquierda y botón SALTAR a la derecha.
-- PC: flechas o WASD; espacio para saltar.
-- Botón II: pausa y vuelta al menú.
+- **Práctica:** recorre el nivel sin compañero.
+- **Wi-Fi local:** un jugador crea la partida y comparte la IP local y el puerto 7777; el segundo se une desde la misma red.
+- **Online:** los dos jugadores introducen la misma dirección `wss://` y el mismo código privado configurado en el servidor. No depende de la Wi-Fi doméstica ni de abrir puertos en los routers de los jugadores.
 
-## Modo de prueba
+El primer servidor online es una sala privada única por instancia, no un sistema de matchmaking. No permite todavía crear múltiples salas dinámicas.
 
-- Práctica: permite recorrer el nivel sin el requisito de abrir la puerta con otra persona.
-- Crear partida local: muestra las direcciones IPv4 del teléfono anfitrión.
-- Unirse: introduce la IP del anfitrión. Ambos teléfonos deben estar inicialmente en la misma Wi-Fi y permitir tráfico local.
-- Cooperativo: dos jugadores distintos deben permanecer a la vez en los dos pulsadores; el anfitrión procesa puerta, recuerdos y victoria.
+## Compilación y pruebas
 
-La sesión LAN inicial es experimental. No incluye salas por código, relay, matchmaking ni Internet/NAT traversal. Desconexión/reconexión necesita validación en teléfonos.
+El workflow de GitHub Actions importa el proyecto con Godot 4.7.2, ejecuta las pruebas de escena, levanta un servidor WebSocket local, conecta dos clientes de prueba, comprueba los dos avatares replicados y exporta un APK Android arm64 de depuración.
 
-## Compilación Android
-
-El workflow se ejecuta en Pull Requests hacia `main` y manualmente desde Actions. Si termina correctamente, descarga el artefacto `Juntos-Android-debug`. Es un APK de depuración, no una versión de publicación para Google Play.
-
-No se incluyen keystores, contraseñas ni tokens. No subas esos archivos al repositorio.
+El APK sigue siendo de desarrollo, no una publicación para Google Play. La CI no sustituye las pruebas físicas de Android, temperatura y rendimiento prolongado.
 
 ## Rendimiento
 
-Objetivo de diseño: 60 FPS en móviles compatibles. No se declaran FPS reales hasta medir tiempo de frame, memoria y temperatura en móviles. La compilación correcta no demuestra el rendimiento.
+El renderizador Mobile, materiales compartidos y MultiMesh para vegetación se conservan. Se priorizan optimizaciones basadas en mediciones, sin bajar densidad, resolución o calidad visual por defecto. El objetivo sigue siendo 60 FPS en dispositivos compatibles; no se declara conseguido en todos los móviles sin mediciones reales.
 
-## Próximos hitos
+## Seguridad
 
-1. Conseguir que CI importe, pruebe y exporte el APK.
-2. Probar LAN entre dos Android reales y corregir los fallos detectados.
-3. Medir en gama media y baja y optimizar a partir de perfiles.
-4. Añadir checkpoints, tutorial, audio, opciones y niveles.
-5. Sustituir avatar temporal por personajes definitivos al estabilizar la base.
+No subas contraseñas, códigos de sala, keystores, tokens ni archivos `.env` al repositorio. El código privado de producción solo debe estar en el entorno del servidor.
