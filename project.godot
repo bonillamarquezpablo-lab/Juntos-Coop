@@ -10,6 +10,7 @@ NetworkSession="*res://scripts/core/network_session.gd"
 GameProfile="*res://scripts/core/game_profile.gd"
 InventoryService="*res://scripts/core/inventory_service.gd"
 ObjectiveTracker="*res://scripts/core/objective_tracker.gd"
+AudioManager="*res://scripts/core/audio_manager.gd"
 
 [display]
 window/size/viewport_width=1280
