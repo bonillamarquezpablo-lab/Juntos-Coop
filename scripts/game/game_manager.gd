@@ -462,8 +462,9 @@ func _on_hazard_contact(body: Node3D, damage: int) -> void:
 func _use_healing_item() -> void:
 	if not is_instance_valid(local_player) or local_player.health >= PlayerAvatar.MAX_HEALTH:
 		return
-	if InventoryService.remove_item(&"healing_herb", 1) <= 0:
+	if InventoryService.get_count(&"healing_herb") <= 0:
 		return
+	InventoryService.remove_item(&"healing_herb", 1)
 	local_player.heal(40)
 	if is_instance_valid(hud):
 		hud.update_inventory(InventoryService.get_inventory())
