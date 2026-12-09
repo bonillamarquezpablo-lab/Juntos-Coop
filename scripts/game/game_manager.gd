@@ -23,6 +23,8 @@ var _victory_reached: bool = false
 var _metric_timer: float = 0.0
 var _pad_visual_state: Array[bool] = [false, false]
 var _camera_look_target: Vector3 = Vector3.ZERO
+var _checkpoint_position: Vector3 = Vector3(0.0, 0.0, 2.0)
+var _run_elapsed_seconds: float = 0.0
 
 func _ready() -> void:
 	_dedicated_server = NetworkSession.is_dedicated_server_requested()
@@ -32,6 +34,7 @@ func _ready() -> void:
 		add_child(performance_monitor)
 	player_spawner.spawn_function = Callable(self, "_spawn_player")
 	_connect_network_signals()
+	world.checkpoint_activated.connect(_on_checkpoint_activated)
 
 	if _dedicated_server:
 		var result := NetworkSession.start_online_server(
@@ -53,6 +56,8 @@ func _process(delta: float) -> void:
 		performance_monitor.record_frame(delta)
 	if not _game_started:
 		return
+	if not _victory_reached:
+		_run_elapsed_seconds += delta
 	if not _dedicated_server and not is_instance_valid(local_player):
 		local_player = players.get(_get_local_peer_id())
 	if not _dedicated_server and is_instance_valid(local_player) and is_instance_valid(main_camera):
@@ -110,6 +115,7 @@ func _build_menu() -> void:
 	menu = MainMenu.new()
 	add_child(menu)
 	menu.play_solo_requested.connect(_start_solo)
+	menu.continue_solo_requested.connect(_continue_solo)
 	menu.host_requested.connect(_start_host)
 	menu.join_requested.connect(_join_host)
 	menu.online_join_requested.connect(_join_online)
@@ -124,16 +130,46 @@ func _connect_network_signals() -> void:
 
 func _start_solo() -> void:
 	NetworkSession.shutdown(false)
-	is_solo_mode = true
-	players.clear()
+	GameProfile.begin_new_run()
+	_run_elapsed_seconds = 0.0
+	_checkpoint_position = GameProfile.DEFAULT_CHECKPOINT_POSITION
+	world.set_active_checkpoint(0)
+	world.reset_collectibles()
 	_collected_hearts.clear()
 	_gate_open = true
 	_victory_reached = false
+	is_solo_mode = true
+	players.clear()
 	world.set_gate_open(true)
 	var player := _spawn_player(1)
 	add_child(player)
 	local_player = player
-	_start_game_ui("Modo práctica · Puedes recorrer el nivel sin compañero.")
+	_start_game_ui("Nueva partida · Explora, encuentra los recuerdos y llega a la meta.")
+
+func _continue_solo() -> void:
+	if not GameProfile.has_saved_run():
+		menu.show_status("No hay ninguna partida guardada para continuar.")
+		return
+	NetworkSession.shutdown(false)
+	_run_elapsed_seconds = GameProfile.get_elapsed_seconds()
+	_checkpoint_position = GameProfile.get_checkpoint_position()
+	_collected_hearts.clear()
+	for heart_id: int in GameProfile.get_collected_ids():
+		_collected_hearts[heart_id] = true
+	world.reset_collectibles()
+	for heart_id: int in _collected_hearts:
+		world.set_heart_collected(heart_id)
+	world.set_active_checkpoint(GameProfile.get_checkpoint_id())
+	_gate_open = true
+	_victory_reached = false
+	is_solo_mode = true
+	players.clear()
+	world.set_gate_open(true)
+	var player := _spawn_player(1)
+	player.position = _checkpoint_position
+	add_child(player)
+	local_player = player
+	_start_game_ui("Partida recuperada · Continúa desde tu último punto de control.")
 
 func _start_host() -> void:
 	var result: Error = NetworkSession.start_host()
@@ -189,17 +225,26 @@ func _send_game_snapshot(peer_id: int) -> void:
 	var collected := PackedInt32Array()
 	for heart_id: Variant in _collected_hearts.keys():
 		collected.append(int(heart_id))
-	rpc_id(peer_id, "apply_game_snapshot", _gate_open, collected, _victory_reached)
+	rpc_id(peer_id, "apply_game_snapshot", _gate_open, collected, _victory_reached, world.get_active_checkpoint_id(), _checkpoint_position)
 
 @rpc("authority", "call_remote", "reliable")
-func apply_game_snapshot(gate_is_open: bool, collected_hearts: PackedInt32Array, victory_reached: bool) -> void:
+func apply_game_snapshot(gate_is_open: bool, collected_hearts: PackedInt32Array, victory_reached: bool, checkpoint_id: int = 0, checkpoint_position: Vector3 = Vector3(0.0, 0.0, 2.0)) -> void:
 	_gate_open = gate_is_open
+	_checkpoint_position = checkpoint_position
+	world.set_active_checkpoint(checkpoint_id)
+	if checkpoint_id > 0 and not _dedicated_server:
+		GameProfile.record_checkpoint(checkpoint_id, checkpoint_position)
+	for player_value in players.values():
+		if is_instance_valid(player_value):
+			player_value.checkpoint_position = checkpoint_position
 	world.set_gate_open(gate_is_open)
 	world.reset_collectibles()
 	_collected_hearts.clear()
 	for heart_id: int in collected_hearts:
 		_collected_hearts[heart_id] = true
 		world.set_heart_collected(heart_id)
+		if not _dedicated_server:
+			GameProfile.record_collectible(heart_id)
 	if is_instance_valid(hud):
 		if victory_reached:
 			hud.show_victory()
@@ -265,7 +310,8 @@ func _spawn_player(data: Variant) -> Node:
 	player.name = "Player_%d" % peer_id
 	player.set_multiplayer_authority(peer_id)
 	player.player_color = Color("#f08d78") if first_player else Color("#62c8ca")
-	player.position = Vector3(-2.2 if first_player else 2.2, 0.0, 2.0)
+	player.position = _checkpoint_position + Vector3(-2.2 if first_player else 2.2, 0.0, 0.0)
+	player.checkpoint_position = _checkpoint_position
 	players[peer_id] = player
 	if peer_id == _get_local_peer_id():
 		local_player = player
@@ -322,6 +368,27 @@ func _update_objectives() -> void:
 			else:
 				apply_victory()
 
+func _on_checkpoint_activated(checkpoint_id: int, respawn_position: Vector3) -> void:
+	# The host/server owns checkpoint progression. Clients only apply the replicated result.
+	if NetworkSession.is_active() and not multiplayer.is_server():
+		return
+	if NetworkSession.is_active():
+		rpc("apply_checkpoint", checkpoint_id, respawn_position)
+	else:
+		apply_checkpoint(checkpoint_id, respawn_position)
+
+@rpc("authority", "call_local", "reliable")
+func apply_checkpoint(checkpoint_id: int, respawn_position: Vector3) -> void:
+	world.set_active_checkpoint(checkpoint_id)
+	_checkpoint_position = respawn_position
+	for player_value in players.values():
+		if is_instance_valid(player_value):
+			player_value.checkpoint_position = respawn_position
+	if not _dedicated_server:
+		GameProfile.record_checkpoint(checkpoint_id, respawn_position)
+	if is_instance_valid(hud):
+		hud.set_objective("Punto de control guardado · Reaparecerás aquí si caes.")
+
 func _set_pad_feedback(pad_index: int, active: bool) -> void:
 	if pad_index < 0 or pad_index >= _pad_visual_state.size():
 		return
@@ -355,6 +422,8 @@ func apply_heart_collected(heart_index: int) -> void:
 		return
 	_collected_hearts[heart_index] = true
 	world.set_heart_collected(heart_index)
+	if not _dedicated_server:
+		GameProfile.record_collectible(heart_index)
 	if is_instance_valid(hud):
 		hud.set_objective("Recuerdos encontrados: %d/3" % _collected_hearts.size())
 
@@ -363,11 +432,15 @@ func apply_victory() -> void:
 	if _victory_reached:
 		return
 	_victory_reached = true
+	if not _dedicated_server:
+		GameProfile.complete_level(_run_elapsed_seconds, _collected_hearts.size())
 	if is_instance_valid(hud):
 		hud.show_victory()
 
 func _restore_menu(message: String) -> void:
 	get_tree().paused = false
+	if is_solo_mode and not _victory_reached:
+		GameProfile.save_elapsed_seconds(_run_elapsed_seconds)
 	NetworkSession.shutdown(false)
 	for player_value in players.values():
 		if is_instance_valid(player_value):
