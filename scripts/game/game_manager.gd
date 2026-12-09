@@ -10,6 +10,7 @@ const MAX_PLAYERS: int = 2
 var players: Dictionary = {}
 var local_player: PlayerAvatar
 var main_camera: Camera3D
+var _camera_raycast: RayCast3D
 var menu: MainMenu
 var hud: GameHUD
 var performance_monitor: PerformanceMonitor
@@ -57,9 +58,20 @@ func _process(delta: float) -> void:
 		# Closer shoulder camera: the character remains readable on a phone and
 		# velocity look-ahead gives the player room to see where they are heading.
 		var horizontal_velocity := Vector3(local_player.velocity.x, 0.0, local_player.velocity.z)
-		var target_position := local_player.global_position + Vector3(0.0, 5.8, 8.4)
+		var desired_camera_position := local_player.global_position + Vector3(0.0, 5.8, 8.4)
 		_camera_look_target = local_player.global_position + Vector3(0.0, 1.08, 0.0) + horizontal_velocity * 0.14
-		main_camera.global_position = main_camera.global_position.lerp(target_position, 1.0 - exp(-delta * 7.5))
+		var resolved_camera_position := desired_camera_position
+		if is_instance_valid(_camera_raycast):
+			_camera_raycast.global_transform = Transform3D(Basis.IDENTITY, _camera_look_target)
+			_camera_raycast.target_position = desired_camera_position - _camera_look_target
+			_camera_raycast.clear_exceptions()
+			_camera_raycast.add_exception(local_player)
+			_camera_raycast.force_raycast_update()
+			if _camera_raycast.is_colliding():
+				var collision_point := _camera_raycast.get_collision_point()
+				var collision_normal := _camera_raycast.get_collision_normal()
+				resolved_camera_position = collision_point + collision_normal * 0.30
+		main_camera.global_position = main_camera.global_position.lerp(resolved_camera_position, 1.0 - exp(-delta * 9.0))
 		main_camera.look_at(_camera_look_target, Vector3.UP)
 	if is_instance_valid(hud):
 		_metric_timer += delta
@@ -85,6 +97,13 @@ func _build_camera() -> void:
 	main_camera.current = true
 	main_camera.fov = 62.0
 	add_child(main_camera)
+	_camera_raycast = RayCast3D.new()
+	_camera_raycast.name = "CameraObstructionRay"
+	_camera_raycast.collision_mask = 1
+	_camera_raycast.collide_with_areas = false
+	_camera_raycast.collide_with_bodies = true
+	_camera_raycast.enabled = true
+	add_child(_camera_raycast)
 
 func _build_menu() -> void:
 	menu = MainMenu.new()
