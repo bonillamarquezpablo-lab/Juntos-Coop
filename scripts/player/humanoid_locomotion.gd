@@ -162,7 +162,7 @@ func update_motion(
 	var turn_weight := _turn_blend
 
 	# The pelvis carries the gait; the chest and head counter-rotate to stay stable.
-	_pelvis.position.y = 0.92 + run_bob + idle_breath - pelvis_drop - 0.085 * _landing_amount
+	_pelvis.position.y = 1.10 + run_bob + idle_breath - pelvis_drop - 0.085 * _landing_amount
 	_pelvis.position.x = idle_weight_shift + side_sway * 0.18
 	_pelvis.rotation = Vector3(
 		0.018 * acceleration_lean,
@@ -192,14 +192,14 @@ func update_motion(
 	_visual_root.rotation.x = lerpf(_visual_root.rotation.x, slope_pitch, 1.0 - exp(-delta * 8.0))
 	_visual_root.rotation.z = lerpf(_visual_root.rotation.z, slope_roll, 1.0 - exp(-delta * 8.0))
 
-	var stride := lerpf(0.40, 0.54, run_weight)
+	var stride := lerpf(0.30, 0.36, run_weight)
 	var left_pose := _foot_pose_for_phase(left_cycle, stride, run_weight, swing_fraction)
 	var right_pose := _foot_pose_for_phase(right_cycle, stride, run_weight, swing_fraction)
 	# Blend the whole foot trajectory back to a neutral support pose as gait
 	# fades out. Otherwise a stopped character can keep a foot suspended at
 	# whichever swing phase happened to be active when input was released.
-	var left_target := Vector3(0.0, -0.67 + left_pose.y * gait, left_pose.x * gait)
-	var right_target := Vector3(0.0, -0.67 + right_pose.y * gait, right_pose.x * gait)
+	var left_target := Vector3(0.0, -0.85 + left_pose.y * gait, left_pose.x * gait)
+	var right_target := Vector3(0.0, -0.85 + right_pose.y * gait, right_pose.x * gait)
 	if _left_planted:
 		var left_anchor_local := _pelvis.to_local(_left_plant_world)
 		left_target = left_anchor_local - Vector3(-0.16, -0.12, 0.0)
@@ -298,7 +298,7 @@ func _foot_pose_for_phase(cycle: float, stride: float, run_weight: float, swing_
 	if cycle < swing_fraction:
 		var swing_progress := _smooth_step_01(cycle / swing_fraction)
 		var foot_z := lerpf(stride, -stride, swing_progress)
-		var foot_lift := sin(PI * swing_progress) * lerpf(0.17, 0.24, run_weight)
+		var foot_lift := sin(PI * swing_progress) * lerpf(0.12, 0.19, run_weight)
 		var foot_pitch := lerpf(-0.20, 0.16, swing_progress)
 		return Vector3(foot_z, foot_lift, foot_pitch)
 
