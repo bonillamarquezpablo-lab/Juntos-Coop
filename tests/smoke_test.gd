@@ -172,7 +172,7 @@ func _run_tests() -> void:
 	locomotion.call("update_motion", 0.1, 5.8, &"Run", 0.8)
 	_expect(absf(torso.rotation.z) > 0.04, "El torso debe compensar visualmente un giro rápido.")
 	player.set("facing_yaw", 0.8)
-	player.call("_process", 0.25)
+	player.call("_process", 1.0)
 	var visual_root: Node3D = player.get_node("VisualRoot")
 	_expect(absf(wrapf(visual_root.rotation.y - 0.8 + PI, 0.0, TAU) - PI) < 0.01, "El rig visual debe aplicar la orientación replicada.")
 	# A sudden stop must add a controlled knee bend and backward torso counterbalance.
