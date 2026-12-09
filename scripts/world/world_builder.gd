@@ -8,11 +8,11 @@ signal hazard_contact(body: Node3D, damage: int)
 const PAD_POSITIONS: Array[Vector3] = [Vector3(-3.1, 0.0, -11.2), Vector3(3.1, 0.0, -11.2)]
 const HEART_POSITIONS: Array[Vector3] = [Vector3(4.0, 0.85, -4.5), Vector3(-4.0, 0.85, -28.0), Vector3(4.2, 0.85, -42.0)]
 
-const MAP_WORLD_SIZE: float = 520.0
-const FOREST_CENTER: Vector2 = Vector2(-137.0, -112.0)
-const MOUNTAIN_CENTER: Vector2 = Vector2(132.0, -150.0)
-const COAST_CENTER: Vector2 = Vector2(155.0, 100.0)
-const DEPTHS_CENTER: Vector2 = Vector2(-145.0, 135.0)
+const MAP_WORLD_SIZE: float = 1200.0
+const FOREST_CENTER: Vector2 = Vector2(-270.0, -220.0)
+const MOUNTAIN_CENTER: Vector2 = Vector2(270.0, -300.0)
+const COAST_CENTER: Vector2 = Vector2(320.0, 220.0)
+const DEPTHS_CENTER: Vector2 = Vector2(-290.0, 275.0)
 
 var gate_body: StaticBody3D
 var gate_visual: MeshInstance3D
@@ -240,9 +240,9 @@ func _build_environment() -> void:
 	environment.fog_enabled = true
 	environment.fog_mode = Environment.FOG_MODE_DEPTH
 	environment.fog_light_color = sky_material.sky_horizon_color
-	environment.fog_density = 0.0018
-	environment.fog_depth_begin = 58.0
-	environment.fog_depth_end = 500.0
+	environment.fog_density = 0.0011
+	environment.fog_depth_begin = 130.0
+	environment.fog_depth_end = 1120.0
 	environment.fog_sky_affect = 0.06
 	world_environment.environment = environment
 	add_child(world_environment)
@@ -812,8 +812,8 @@ func get_region_centers() -> Dictionary:
 	}
 
 func _build_open_world(ground_material: StandardMaterial3D, path_material: StandardMaterial3D, forest_material: StandardMaterial3D, stone_material: StandardMaterial3D) -> void:
-	# One shared collision floor keeps the world continuous and avoids creating
-	# hundreds of terrain bodies. Biome surfaces and trails are visual overlays.
+	# One shared collision floor keeps the 1.2 km world continuous. Biome
+	# overlays stay visual; only genuine paths, platforms and cave walls collide.
 	_add_box(
 		Vector3(0.0, -0.62, 0.0),
 		Vector3(MAP_WORLD_SIZE, 1.14, MAP_WORLD_SIZE),
@@ -829,24 +829,24 @@ func _build_open_world(ground_material: StandardMaterial3D, path_material: Stand
 	var shore_material := _material(Color("#d7c49b"), 0.98)
 	var depths_floor := _material(Color("#4b5553"), 0.98)
 
-	_add_box(Vector3(0.0, -0.038, 0.0), Vector3(92.0, 0.024, 88.0), camp_material, false, "CampClearing")
-	_add_box(Vector3(FOREST_CENTER.x, -0.038, FOREST_CENTER.y), Vector3(152.0, 0.024, 154.0), forest_material, false, "ForestRegion")
-	_add_box(Vector3(MOUNTAIN_CENTER.x, -0.038, MOUNTAIN_CENTER.y), Vector3(158.0, 0.024, 154.0), mountain_floor, false, "MountainRegion")
-	_add_box(Vector3(COAST_CENTER.x, -0.038, COAST_CENTER.y), Vector3(154.0, 0.024, 138.0), shore_material, false, "CoastRegion")
-	_add_box(Vector3(DEPTHS_CENTER.x, -0.038, DEPTHS_CENTER.y), Vector3(154.0, 0.024, 142.0), depths_floor, false, "DepthsRegion")
+	_add_box(Vector3(0.0, -0.038, 0.0), Vector3(104.0, 0.024, 100.0), camp_material, false, "CampClearing")
+	_add_box(Vector3(FOREST_CENTER.x, -0.038, FOREST_CENTER.y), Vector3(310.0, 0.024, 320.0), forest_material, false, "ForestRegion")
+	_add_box(Vector3(MOUNTAIN_CENTER.x, -0.038, MOUNTAIN_CENTER.y), Vector3(310.0, 0.024, 320.0), mountain_floor, false, "MountainRegion")
+	_add_box(Vector3(COAST_CENTER.x, -0.038, COAST_CENTER.y), Vector3(320.0, 0.024, 290.0), shore_material, false, "CoastRegion")
+	_add_box(Vector3(DEPTHS_CENTER.x, -0.038, DEPTHS_CENTER.y), Vector3(320.0, 0.024, 330.0), depths_floor, false, "DepthsRegion")
 
-	# Four broad, physical routes fan out from the camp. The continuous ground
-	# beneath them remains walkable even where the decorative trail ends.
-	_add_world_route(Vector3(-35.0, 0.0, -22.0), Vector3(-111.0, 0.0, -82.0), 16.0, path_material, "RouteToForest")
-	_add_world_route(Vector3(35.0, 0.0, -22.0), Vector3(105.0, 0.0, -96.0), 16.0, path_material, "RouteToMountains")
-	_add_world_route(Vector3(35.0, 0.0, 22.0), Vector3(118.0, 0.0, 72.0), 16.0, path_material, "RouteToCoast")
-	_add_world_route(Vector3(-35.0, 0.0, 22.0), Vector3(-118.0, 0.0, 86.0), 16.0, path_material, "RouteToDepths")
+	# The four routes are long, broad bearings from the camp. The shared floor
+	# stays walkable between the visible trail segments and all biome boundaries.
+	_add_world_route(Vector3(-38.0, 0.0, -24.0), Vector3(-230.0, 0.0, -170.0), 22.0, path_material, "RouteToForest")
+	_add_world_route(Vector3(38.0, 0.0, -24.0), Vector3(225.0, 0.0, -205.0), 22.0, path_material, "RouteToMountains")
+	_add_world_route(Vector3(38.0, 0.0, 24.0), Vector3(255.0, 0.0, 165.0), 22.0, path_material, "RouteToCoast")
+	_add_world_route(Vector3(-38.0, 0.0, 24.0), Vector3(-250.0, 0.0, 190.0), 22.0, path_material, "RouteToDepths")
 
-	_add_label("CAMPAMENTO CENTRAL", Vector3(0.0, 4.4, -35.0), 0.90, Color("#fff0c8"))
-	_add_label("EL BOSQUE", Vector3(FOREST_CENTER.x, 5.0, FOREST_CENTER.y), 0.95, Color("#e8f0d7"))
-	_add_label("LAS MONTAÑAS", Vector3(MOUNTAIN_CENTER.x, 5.0, MOUNTAIN_CENTER.y), 0.95, Color("#f0eee8"))
-	_add_label("LA COSTA", Vector3(COAST_CENTER.x, 4.0, COAST_CENTER.y), 0.95, Color("#fff0d6"))
-	_add_label("LAS PROFUNDIDADES", Vector3(DEPTHS_CENTER.x, 4.0, DEPTHS_CENTER.y - 42.0), 0.82, Color("#d6e6e2"))
+	_add_label("CAMPAMENTO CENTRAL", Vector3(0.0, 4.4, -40.0), 0.90, Color("#fff0c8"))
+	_add_label("EL BOSQUE", Vector3(FOREST_CENTER.x, 8.0, FOREST_CENTER.y), 1.15, Color("#e8f0d7"))
+	_add_label("LAS MONTAÑAS", Vector3(MOUNTAIN_CENTER.x, 8.0, MOUNTAIN_CENTER.y), 1.15, Color("#f0eee8"))
+	_add_label("LA COSTA", Vector3(COAST_CENTER.x, 6.0, COAST_CENTER.y), 1.15, Color("#fff0d6"))
+	_add_label("LAS PROFUNDIDADES", Vector3(DEPTHS_CENTER.x, 7.0, DEPTHS_CENTER.y - 70.0), 1.0, Color("#d6e6e2"))
 
 	_build_central_camp()
 	_build_forest_grove()
@@ -966,41 +966,48 @@ func _build_forest_grove() -> void:
 	crown_material.vertex_color_use_as_albedo = true
 	crown_mesh.material = crown_material
 
+	const TREE_COUNT: int = 320
 	var trunks := MultiMesh.new()
 	trunks.transform_format = MultiMesh.TRANSFORM_3D
 	trunks.use_colors = true
 	trunks.mesh = trunk_mesh
-	trunks.instance_count = 128
+	trunks.instance_count = TREE_COUNT
 
 	var crowns := MultiMesh.new()
 	crowns.transform_format = MultiMesh.TRANSFORM_3D
 	crowns.use_colors = true
 	crowns.mesh = crown_mesh
-	crowns.instance_count = 128
+	crowns.instance_count = TREE_COUNT
 
+	var route_start := Vector2(-38.0, -24.0)
+	var route_end := Vector2(-230.0, -170.0)
+	var route_delta := route_end - route_start
 	var index := 0
-	while index < 128:
+	while index < TREE_COUNT:
 		var angle := rng.randf_range(0.0, TAU)
-		var radius := rng.randf_range(34.0, 70.0)
+		var radius := rng.randf_range(76.0, 152.0)
 		var x_position := FOREST_CENTER.x + cos(angle) * radius
 		var z_position := FOREST_CENTER.y + sin(angle) * radius
-		# Leave the approach trail and a small clearing around the grove open.
-		if Vector2(x_position + 111.0, z_position + 82.0).length() < 18.0:
+		# Preserve a navigable corridor from camp and a clear grove around the landmark.
+		var tree_point := Vector2(x_position, z_position)
+		var route_t := clampf((tree_point - route_start).dot(route_delta) / route_delta.length_squared(), 0.0, 1.0)
+		var nearest_route_point := route_start + route_delta * route_t
+		if tree_point.distance_to(nearest_route_point) < 15.0:
 			continue
-		var scale_value := rng.randf_range(0.82, 1.30)
+		var scale_value := rng.randf_range(0.82, 1.38)
 		var tree_position := Vector3(x_position, 0.0, z_position)
 		var trunk_basis := Basis().scaled(Vector3.ONE * scale_value)
 		trunks.set_instance_transform(index, Transform3D(trunk_basis, tree_position + Vector3(0.0, 2.0 * scale_value, 0.0)))
 		crowns.set_instance_transform(
 			index,
 			Transform3D(
-				Basis().scaled(Vector3(3.4, 2.7, 3.4) * scale_value),
+				Basis().scaled(Vector3(3.7, 2.9, 3.7) * scale_value),
 				tree_position + Vector3(0.0, 4.85 * scale_value, 0.0)
 			)
 		)
-		var bark_tint := rng.randf_range(0.86, 1.08)
+		var bark_tint := rng.randf_range(0.84, 1.10)
 		trunks.set_instance_color(index, Color(0.78, 0.63, 0.46, 1.0) * bark_tint)
-		var leaf_tint := rng.randf_range(0.82, 1.14)
+		var leaf_tint := rng.randf_range(0.80, 1.16)
 		crowns.set_instance_color(index, Color(0.28, 0.47, 0.26, 1.0) * leaf_tint)
 		index += 1
 
@@ -1013,6 +1020,33 @@ func _build_forest_grove() -> void:
 	crown_instance.name = "ForestRegionCanopies"
 	crown_instance.multimesh = crowns
 	add_child(crown_instance)
+
+	# One oversized ancient oak gives the region a readable destination.
+	var landmark := Node3D.new()
+	landmark.name = "ForestAncientOak"
+	landmark.position = Vector3(FOREST_CENTER.x, 0.0, FOREST_CENTER.y)
+	add_child(landmark)
+	var oak_trunk_mesh := CylinderMesh.new()
+	oak_trunk_mesh.top_radius = 0.85
+	oak_trunk_mesh.bottom_radius = 1.8
+	oak_trunk_mesh.height = 15.0
+	oak_trunk_mesh.radial_segments = 12
+	var oak_trunk := MeshInstance3D.new()
+	oak_trunk.mesh = oak_trunk_mesh
+	oak_trunk.material_override = _material(Color("#67513b"), 0.98)
+	oak_trunk.position.y = 7.5
+	landmark.add_child(oak_trunk)
+	var oak_crown_mesh := SphereMesh.new()
+	oak_crown_mesh.radius = 10.0
+	oak_crown_mesh.height = 15.0
+	oak_crown_mesh.radial_segments = 16
+	oak_crown_mesh.rings = 9
+	var oak_crown := MeshInstance3D.new()
+	oak_crown.mesh = oak_crown_mesh
+	oak_crown.material_override = _material(Color("#3d6740"), 0.96)
+	oak_crown.position.y = 16.0
+	landmark.add_child(oak_crown)
+	_add_label("ROBLE ANTIGUO", Vector3(FOREST_CENTER.x, 30.0, FOREST_CENTER.y - 12.0), 0.72, Color("#eff4d9"))
 
 func _build_mountain_range(stone_material: Material) -> void:
 	var rng := RandomNumberGenerator.new()
@@ -1030,13 +1064,13 @@ func _build_mountain_range(stone_material: Material) -> void:
 	peaks.transform_format = MultiMesh.TRANSFORM_3D
 	peaks.mesh = peak_mesh
 	peaks.use_colors = true
-	peaks.instance_count = 18
+	peaks.instance_count = 38
 
 	for index in range(peaks.instance_count):
-		var angle := TAU * float(index) / float(peaks.instance_count) + rng.randf_range(-0.15, 0.15)
-		var radius := rng.randf_range(42.0, 76.0)
-		var height := rng.randf_range(24.0, 58.0)
-		var width := rng.randf_range(15.0, 27.0)
+		var angle := TAU * float(index) / float(peaks.instance_count) + rng.randf_range(-0.13, 0.13)
+		var radius := rng.randf_range(68.0, 152.0)
+		var height := rng.randf_range(40.0, 104.0)
+		var width := rng.randf_range(20.0, 36.0)
 		var depth := width * rng.randf_range(0.82, 1.22)
 		var position_value := Vector3(
 			MOUNTAIN_CENTER.x + cos(angle) * radius,
@@ -1045,13 +1079,57 @@ func _build_mountain_range(stone_material: Material) -> void:
 		)
 		var basis := Basis().scaled(Vector3(width, height, depth))
 		peaks.set_instance_transform(index, Transform3D(basis, position_value))
-		var variation := rng.randf_range(0.78, 1.12)
+		var variation := rng.randf_range(0.76, 1.14)
 		peaks.set_instance_color(index, Color(0.65, 0.67, 0.66, 1.0) * variation)
 
 	var peak_instance := MultiMeshInstance3D.new()
 	peak_instance.name = "MountainPeaks"
 	peak_instance.multimesh = peaks
 	add_child(peak_instance)
+
+	# A single broad, sloped collision ramp makes the summit route traversable
+	# without adding one collider for every decorative peak.
+	var climbing_path := _material(Color("#aaa697"), 0.94)
+	var summit_ramp := _add_box(Vector3(MOUNTAIN_CENTER.x, 24.4, MOUNTAIN_CENTER.y - 110.0), Vector3(11.0, 1.1, 220.0), climbing_path, true, "MountainClimbRamp")
+	summit_ramp.rotation.x = 0.22
+	var summit_platform := _add_box(Vector3(MOUNTAIN_CENTER.x, 48.9, MOUNTAIN_CENTER.y - 220.0), Vector3(24.0, 1.2, 24.0), stone_material, true, "MountainSummitPlatform")
+	var tower := Node3D.new()
+	tower.name = "MountainWatchtower"
+	tower.position = Vector3(MOUNTAIN_CENTER.x, 49.5, MOUNTAIN_CENTER.y - 220.0)
+	add_child(tower)
+	var tower_base := MeshInstance3D.new()
+	var tower_base_mesh := CylinderMesh.new()
+	tower_base_mesh.top_radius = 3.8
+	tower_base_mesh.bottom_radius = 4.5
+	tower_base_mesh.height = 2.0
+	tower_base.mesh = tower_base_mesh
+	tower_base.material_override = _material(Color("#77766f"), 0.9)
+	tower_base.position.y = 1.4
+	tower.add_child(tower_base)
+	var beacon_mesh := SphereMesh.new()
+	beacon_mesh.radius = 1.8
+	beacon_mesh.height = 3.6
+	beacon_mesh.radial_segments = 10
+	var beacon_material := _material(Color("#f2c56b"), 0.28, 0.2)
+	beacon_material.emission_enabled = true
+	beacon_material.emission = Color("#ffb84d") * 0.72
+	var beacon := MeshInstance3D.new()
+	beacon.mesh = beacon_mesh
+	beacon.material_override = beacon_material
+	beacon.position.y = 5.0
+	tower.add_child(beacon)
+	var beacon_light := OmniLight3D.new()
+	beacon_light.name = "SummitBeaconLight"
+	beacon_light.position.y = 5.0
+	beacon_light.light_color = Color("#ffc66b")
+	beacon_light.light_energy = 1.1
+	beacon_light.omni_range = 36.0
+	beacon_light.shadow_enabled = false
+	tower.add_child(beacon_light)
+	_add_label("MIRADOR DE LA CUMBRE", Vector3(MOUNTAIN_CENTER.x, 57.0, MOUNTAIN_CENTER.y - 220.0), 0.72, Color("#f0eee8"))
+	# Keep a reference to the platform local so static analysis catches accidental
+	# removal of its collision surface during later world-art passes.
+	summit_platform.name = "MountainSummitPlatform"
 
 func _build_coastline() -> void:
 	var water_shader := Shader.new()
@@ -1074,15 +1152,15 @@ void fragment() {
 	var water_material := ShaderMaterial.new()
 	water_material.shader = water_shader
 	var water_mesh := PlaneMesh.new()
-	water_mesh.size = Vector2(118.0, 154.0)
-	water_mesh.subdivide_width = 48
-	water_mesh.subdivide_depth = 48
+	water_mesh.size = Vector2(270.0, 300.0)
+	water_mesh.subdivide_width = 56
+	water_mesh.subdivide_depth = 56
 	var water := MeshInstance3D.new()
 	water.name = "OceanSurface"
 	water.mesh = water_mesh
 	water.material_override = water_material
 	water.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
-	water.position = Vector3(236.0, -0.025, 104.0)
+	water.position = Vector3(490.0, -0.025, 220.0)
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(water)
 
@@ -1097,31 +1175,77 @@ void fragment() {
 	shore_rocks.transform_format = MultiMesh.TRANSFORM_3D
 	shore_rocks.use_colors = true
 	shore_rocks.mesh = shore_rock_mesh
-	shore_rocks.instance_count = 28
+	shore_rocks.instance_count = 64
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261214
 	for index in range(shore_rocks.instance_count):
-		var z_position := COAST_CENTER.y - 58.0 + float(index) * 4.2
-		var x_position := 185.0 + rng.randf_range(-4.0, 4.0)
-		var scale_value := rng.randf_range(0.7, 2.2)
-		var basis := Basis().scaled(Vector3(scale_value * 1.4, scale_value, scale_value))
+		var z_position := COAST_CENTER.y - 122.0 + float(index) * 3.9
+		var x_position := 365.0 + rng.randf_range(-7.0, 7.0)
+		var scale_value := rng.randf_range(0.8, 3.0)
+		var basis := Basis().scaled(Vector3(scale_value * 1.5, scale_value, scale_value))
 		shore_rocks.set_instance_transform(index, Transform3D(basis, Vector3(x_position, 0.55 * scale_value, z_position)))
-		shore_rocks.set_instance_color(index, Color(0.48, 0.52, 0.51, 1.0) * rng.randf_range(0.8, 1.15))
+		shore_rocks.set_instance_color(index, Color(0.48, 0.52, 0.51, 1.0) * rng.randf_range(0.78, 1.18))
 	var shore_instance := MultiMeshInstance3D.new()
 	shore_instance.name = "CoastShoreRocks"
 	shore_instance.multimesh = shore_rocks
 	add_child(shore_instance)
 
+	# A lighthouse marks the far edge of the coast and is visible from the sea.
+	var lighthouse := Node3D.new()
+	lighthouse.name = "CoastLighthouse"
+	lighthouse.position = Vector3(338.0, 0.0, 220.0)
+	add_child(lighthouse)
+	var tower_mesh := CylinderMesh.new()
+	tower_mesh.top_radius = 2.0
+	tower_mesh.bottom_radius = 3.3
+	tower_mesh.height = 18.0
+	tower_mesh.radial_segments = 12
+	var tower := MeshInstance3D.new()
+	tower.mesh = tower_mesh
+	tower.material_override = _material(Color("#e8dfc9"), 0.82)
+	tower.position.y = 9.0
+	lighthouse.add_child(tower)
+	var lantern_mesh := CylinderMesh.new()
+	lantern_mesh.top_radius = 2.3
+	lantern_mesh.bottom_radius = 2.3
+	lantern_mesh.height = 2.8
+	lantern_mesh.radial_segments = 12
+	var lantern_material := _material(Color("#d39b55"), 0.32, 0.18)
+	lantern_material.emission_enabled = true
+	lantern_material.emission = Color("#ffbd67") * 0.55
+	var lantern := MeshInstance3D.new()
+	lantern.mesh = lantern_mesh
+	lantern.material_override = lantern_material
+	lantern.position.y = 18.8
+	lighthouse.add_child(lantern)
+	var beacon := OmniLight3D.new()
+	beacon.name = "CoastBeacon"
+	beacon.position.y = 19.0
+	beacon.light_color = Color("#ffd08a")
+	beacon.light_energy = 1.25
+	beacon.omni_range = 70.0
+	beacon.shadow_enabled = false
+	lighthouse.add_child(beacon)
+
 func _build_depths_entrance(stone_material: Material) -> void:
 	var wall_material := _material(Color("#303b3d"), 0.96)
 	var inner_material := _material(Color("#222d32"), 1.0)
-	# A broad cave hall is part of the same world: it has an open mouth, a
-	# walkable floor from WorldGround, collision on its sides and a solid roof.
-	_add_box(Vector3(-159.0, 4.2, 143.0), Vector3(1.6, 8.4, 88.0), stone_material, true, "DepthsLeftWall")
-	_add_box(Vector3(-131.0, 4.2, 143.0), Vector3(1.6, 8.4, 88.0), stone_material, true, "DepthsRightWall")
-	_add_box(Vector3(-145.0, 8.55, 143.0), Vector3(29.0, 1.3, 88.0), wall_material, true, "DepthsRoof")
-	_add_box(Vector3(-145.0, 4.2, 188.0), Vector3(29.0, 8.4, 1.6), wall_material, true, "DepthsBackWall")
-	_add_box(Vector3(-145.0, -0.035, 143.0), Vector3(27.5, 0.03, 86.0), inner_material, false, "DepthsInteriorFloor")
+	# The cave extends far beyond its entrance. One opening in the west wall
+	# leads into a side gallery, all within the same continuous world scene.
+	_add_box(Vector3(-321.0, 4.2, 255.0), Vector3(1.6, 8.4, 150.0), stone_material, true, "DepthsLeftWall")
+	_add_box(Vector3(-321.0, 4.2, 405.0), Vector3(1.6, 8.4, 110.0), stone_material, true, "DepthsLeftWallSouth")
+	_add_box(Vector3(-259.0, 4.2, 325.0), Vector3(1.6, 8.4, 290.0), stone_material, true, "DepthsRightWall")
+	_add_box(Vector3(-290.0, 8.55, 325.0), Vector3(64.0, 1.3, 290.0), wall_material, true, "DepthsRoof")
+	_add_box(Vector3(-290.0, 4.2, 472.0), Vector3(64.0, 8.4, 1.6), wall_material, true, "DepthsBackWall")
+	_add_box(Vector3(-290.0, -0.035, 325.0), Vector3(60.0, 0.03, 286.0), inner_material, false, "DepthsInteriorFloor")
+
+	# Side gallery: a second route branches west from the main passage.
+	_add_box(Vector3(-360.0, -0.035, 350.0), Vector3(140.0, 0.03, 34.0), inner_material, false, "DepthsBranchFloor")
+	_add_box(Vector3(-360.0, 4.2, 331.0), Vector3(140.0, 8.4, 1.6), stone_material, true, "DepthsBranchNorthWall")
+	_add_box(Vector3(-360.0, 4.2, 369.0), Vector3(140.0, 8.4, 1.6), stone_material, true, "DepthsBranchSouthWall")
+	_add_box(Vector3(-431.0, 4.2, 350.0), Vector3(1.6, 8.4, 39.0), stone_material, true, "DepthsBranchEndWall")
+	_add_box(Vector3(-360.0, 8.55, 350.0), Vector3(140.0, 1.3, 38.0), wall_material, true, "DepthsBranchRoof")
+	_add_box(Vector3(-390.0, -0.02, 350.0), Vector3(40.0, 0.02, 31.0), _material(Color("#3a484a"), 0.98), false, "DepthsLowerHall")
 
 	var arch_mesh := TorusMesh.new()
 	arch_mesh.inner_radius = 0.82
@@ -1132,13 +1256,13 @@ func _build_depths_entrance(stone_material: Material) -> void:
 	arch.name = "DepthsEntranceArch"
 	arch.mesh = arch_mesh
 	arch.material_override = _material(Color("#63777a"), 0.82, 0.08)
-	arch.scale = Vector3(15.5, 9.5, 2.0)
-	arch.position = Vector3(-145.0, 4.5, 99.0)
+	arch.scale = Vector3(18.0, 11.0, 2.0)
+	arch.position = Vector3(-290.0, 5.0, 178.0)
 	add_child(arch)
 
 	var crystal_mesh := SphereMesh.new()
-	crystal_mesh.radius = 0.78
-	crystal_mesh.height = 1.8
+	crystal_mesh.radius = 0.95
+	crystal_mesh.height = 2.2
 	crystal_mesh.radial_segments = 7
 	crystal_mesh.rings = 4
 	var crystal_material := _material(Color("#6dc9c6"), 0.28, 0.28)
@@ -1146,24 +1270,28 @@ func _build_depths_entrance(stone_material: Material) -> void:
 	crystal_material.emission = Color("#2f9caa") * 0.45
 	crystal_mesh.material = crystal_material
 	var crystal_positions: Array[Vector3] = [
-		Vector3(-155.0, 2.0, 120.0),
-		Vector3(-135.0, 2.6, 145.0),
-		Vector3(-155.0, 2.2, 164.0),
-		Vector3(-135.0, 2.4, 178.0)
+		Vector3(-310.0, 2.1, 215.0),
+		Vector3(-270.0, 2.6, 255.0),
+		Vector3(-310.0, 2.2, 300.0),
+		Vector3(-270.0, 2.4, 342.0),
+		Vector3(-374.0, 2.0, 350.0),
+		Vector3(-410.0, 2.3, 350.0),
+		Vector3(-374.0, 2.2, 360.0)
 	]
 	for index in range(crystal_positions.size()):
 		var crystal := MeshInstance3D.new()
 		crystal.name = "DepthCrystal%d" % index
 		crystal.mesh = crystal_mesh
 		crystal.position = crystal_positions[index]
-		crystal.scale = Vector3(0.75, 1.15, 0.75)
+		crystal.scale = Vector3(0.85, 1.25, 0.85)
 		add_child(crystal)
 
 	var crystal_light := OmniLight3D.new()
 	crystal_light.name = "DepthCrystalLight"
-	crystal_light.position = Vector3(-145.0, 3.0, 143.0)
+	crystal_light.position = Vector3(-290.0, 3.0, 325.0)
 	crystal_light.light_color = Color("#63c7d0")
-	crystal_light.light_energy = 0.58
-	crystal_light.omni_range = 24.0
+	crystal_light.light_energy = 0.65
+	crystal_light.omni_range = 42.0
 	crystal_light.shadow_enabled = false
 	add_child(crystal_light)
+	_add_label("GALERÍA DE CRISTALES", Vector3(-390.0, 11.0, 350.0), 0.66, Color("#d6e6e2"))
