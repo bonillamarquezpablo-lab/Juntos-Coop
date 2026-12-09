@@ -10,6 +10,13 @@
 - [ ] Un código inválido o corto se rechaza antes de intentar conectar.
 - [ ] El APK Android arm64 se exporta, firma y alinea correctamente.
 
+## Joystick táctil
+- [ ] Centro y zona muerta sin movimiento accidental.
+- [ ] Direcciones cardinales y diagonales con recorrido limitado.
+- [ ] Arrastrar y soltar el dedo sin pérdida del control ni movimiento residual.
+- [ ] Un segundo dedo no roba el joystick y el botón de salto sigue siendo independiente.
+- [ ] Cancelación del toque y pérdida de foco devuelven el joystick al centro.
+
 ## Práctica individual
 - [ ] Menú visible en horizontal y adaptable.
 - [ ] Iniciar práctica y entrar en nivel.
