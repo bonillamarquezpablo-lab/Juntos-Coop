@@ -194,8 +194,11 @@ func update_motion(
 	var stride := lerpf(0.40, 0.54, run_weight)
 	var left_pose := _foot_pose_for_phase(left_cycle, stride, run_weight, swing_fraction)
 	var right_pose := _foot_pose_for_phase(right_cycle, stride, run_weight, swing_fraction)
-	var left_target := Vector3(0.0, -0.67 + left_pose.y, left_pose.x)
-	var right_target := Vector3(0.0, -0.67 + right_pose.y, right_pose.x)
+	# Blend the whole foot trajectory back to a neutral support pose as gait
+	# fades out. Otherwise a stopped character can keep a foot suspended at
+	# whichever swing phase happened to be active when input was released.
+	var left_target := Vector3(0.0, -0.67 + left_pose.y * gait, left_pose.x * gait)
+	var right_target := Vector3(0.0, -0.67 + right_pose.y * gait, right_pose.x * gait)
 	if _left_planted:
 		var left_anchor_local := _pelvis.to_local(_left_plant_world)
 		left_target = left_anchor_local - Vector3(-0.16, -0.12, 0.0)
