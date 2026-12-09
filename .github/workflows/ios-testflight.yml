@@ -144,8 +144,8 @@ jobs:
           BUILD_VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP_PATH/Info.plist")
           printf 'bundle_id=%s\nversion=%s\nbuild=%s\n' "$BUNDLE_ID" "$SHORT_VERSION" "$BUILD_VERSION" | tee build/ios-metadata.txt
           test "$BUNDLE_ID" = "$IOS_BUNDLE_ID"
-          test "$SHORT_VERSION" = "0.4.5"
-          test "$BUILD_VERSION" = "14"
+          test "$SHORT_VERSION" = "0.4.6"
+          test "$BUILD_VERSION" = "15"
 
       - name: Upload signed iOS IPA
         uses: actions/upload-artifact@v4
