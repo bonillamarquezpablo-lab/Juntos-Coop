@@ -85,7 +85,7 @@ func _build_level() -> void:
 	_add_box(Vector3(0.0, -0.18, -50.5), Vector3(17.0, 0.28, 8.0), path_material, true, "FinishPlaza")
 
 	for side: float in [-1.0, 1.0]:
-		_add_box(Vector3(side * 7.3, 0.55, -22.0), Vector3(0.32, 1.1, 56.0), trim_material, true, "SideRail")
+		_add_box(Vector3(side * 7.3, 0.55, -22.0), Vector3(0.32, 1.1, 56.0), trim_material, false, "SideRail")
 	_build_lantern_caps(gold_material)
 
 	_add_label("JUNTOS", Vector3(0.0, 2.5, 5.2), 1.25, Color("#fff0c8"))
