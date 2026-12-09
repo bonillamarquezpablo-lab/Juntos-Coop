@@ -58,7 +58,7 @@ func _physics_process(delta: float) -> void:
 	# A missing peer must never disable local/solo physics. In an active network
 	# session only the authority simulates this avatar.
 	var active_peer: MultiplayerPeer = get_multiplayer().multiplayer_peer
-	if active_peer != null and not is_multiplayer_authority():
+	if NetworkSession.is_active() and active_peer != null and not is_multiplayer_authority():
 		return
 
 	var direction_input := _move_input
@@ -121,7 +121,7 @@ func _physics_process(delta: float) -> void:
 
 func respawn(at_position: Vector3) -> void:
 	var active_peer: MultiplayerPeer = get_multiplayer().multiplayer_peer
-	if active_peer != null and not is_multiplayer_authority():
+	if NetworkSession.is_active() and active_peer != null and not is_multiplayer_authority():
 		return
 	global_position = at_position
 	velocity = Vector3.ZERO
