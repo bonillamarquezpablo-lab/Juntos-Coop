@@ -116,6 +116,25 @@ func _run_tests() -> void:
 	move_release.position = _viewport_position_for(joystick, joystick_center)
 	hud.call("_input", move_release)
 	_expect(hud.move_vector.is_zero_approx(), "Soltar el joystick real debe cortar la entrada de movimiento.")
+	# Let the jump finish, then verify analog walking, full-stick running and natural braking.
+	for _air_frame in range(65):
+		await get_tree().physics_frame
+	_expect(player.is_on_floor(), "El jugador debe completar el salto y volver al suelo.")
+	hud.move_vector = Vector2(0.0, -0.45)
+	for _walk_frame in range(36):
+		await get_tree().physics_frame
+	_expect(player.locomotion_speed > 1.0 and player.locomotion_speed < 4.15, "Una inclinación parcial del joystick debe producir una marcha controlada.")
+	_expect(player.animation_state == &"Walk", "La velocidad intermedia debe utilizar la animación de caminar.")
+	hud.move_vector = Vector2(0.0, -1.0)
+	for _run_frame in range(36):
+		await get_tree().physics_frame
+	_expect(player.locomotion_speed > 4.15, "El joystick a fondo debe llevar al personaje a correr.")
+	_expect(player.animation_state == &"Run", "La velocidad máxima debe utilizar la animación de carrera.")
+	hud.move_vector = Vector2.ZERO
+	for _brake_frame in range(45):
+		await get_tree().physics_frame
+	_expect(player.locomotion_speed < 0.55, "Soltar el joystick debe frenar el cuerpo sin dejarlo deslizar indefinidamente.")
+
 
 	_expect(player.get_node_or_null("HumanoidLocomotion") != null, "El avatar debe cargar el controlador de locomoción procedural.")
 	_expect(player.get_node_or_null("VisualRoot/Pelvis/LeftHip/LeftKnee/LeftAnkle") != null, "La pierna debe contener cadera, rodilla y tobillo articulados.")
