@@ -17,12 +17,17 @@ func _ready() -> void:
 	_build_level()
 
 func _process(delta: float) -> void:
-	_obstacle_phase += delta * 1.55
-	if is_instance_valid(moving_bar):
-		moving_bar.rotation.y = sin(_obstacle_phase) * 0.88
+	# Decorative collectibles do not participate in physics; animate them at render rate.
 	for heart in heart_nodes:
 		if is_instance_valid(heart) and heart.visible:
 			heart.rotate_y(delta * 1.8)
+
+func _physics_process(delta: float) -> void:
+	# The swinging obstacle has a collider, so update it on the physics tick
+	# instead of writing its transform every rendered frame.
+	_obstacle_phase += delta * 1.55
+	if is_instance_valid(moving_bar):
+		moving_bar.rotation.y = sin(_obstacle_phase) * 0.88
 
 func _build_level() -> void:
 	var ground_material := _material(Color("#477c6a"), 0.92)
