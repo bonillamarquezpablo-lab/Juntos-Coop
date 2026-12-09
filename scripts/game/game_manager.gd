@@ -46,7 +46,7 @@ func _ready() -> void:
 	_build_menu()
 
 func _process(delta: float) -> void:
-	if is_instance_valid(performance_monitor):
+	if _game_started and is_instance_valid(performance_monitor):
 		performance_monitor.record_frame(delta)
 	if not _game_started:
 		return
@@ -180,6 +180,9 @@ func _on_network_status_changed(message: String) -> void:
 		menu.show_status(message)
 
 func _start_game_ui(status: String) -> void:
+	if is_instance_valid(performance_monitor):
+		performance_monitor.reset()
+	_metric_timer = 0.0
 	_game_started = true
 	if is_instance_valid(menu):
 		menu.queue_free()
