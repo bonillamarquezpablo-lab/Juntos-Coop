@@ -45,6 +45,7 @@ func _run_tests() -> void:
 	_expect(main.get_node_or_null("World/ForestTrunks") != null, "El escenario debe crear troncos instanciados.")
 	_expect(main.get_node_or_null("World/ForestCanopies") != null, "El escenario debe crear copas de árboles instanciadas.")
 	_expect(main.get_node_or_null("World/PathsideRocks") != null, "El escenario debe crear rocas decorativas.")
+	_expect(main.get_node_or_null("World/LanternCaps") != null, "Los faroles deben usar una instancia agrupada para reducir draw calls.")
 
 	main.call("_start_solo")
 	_expect(bool(main.get("_game_started")), "El modo práctica debe iniciar la partida.")
