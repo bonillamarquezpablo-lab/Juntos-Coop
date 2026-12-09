@@ -146,6 +146,8 @@ func _physics_process(delta: float) -> void:
 		velocity.y = JUMP_SPEED
 		_jump_buffer_remaining = 0.0
 		_coyote_remaining = 0.0
+		if is_instance_valid(_locomotion):
+			_locomotion.notify_takeoff()
 	else:
 		_jump_buffer_remaining = maxf(_jump_buffer_remaining - delta, 0.0)
 
@@ -155,13 +157,14 @@ func _physics_process(delta: float) -> void:
 		facing_yaw = lerp_angle(facing_yaw, target_yaw, 1.0 - exp(-turn_response * delta))
 
 	var impact_velocity := velocity.y
+	var previous_position := global_position
 	move_and_slide()
 
 	locomotion_speed = Vector2(velocity.x, velocity.z).length()
-	if is_instance_valid(_locomotion):
-		var visual_grounded := is_on_floor()
-		var visual_support_normal := get_floor_normal() if visual_grounded else Vector3.UP
-		_locomotion.update_motion(delta, locomotion_speed, animation_state, facing_yaw, visual_support_normal, visual_grounded)
+	var travelled_distance := Vector2(
+		global_position.x - previous_position.x,
+		global_position.z - previous_position.z
+	).length()
 	var grounded := is_on_floor()
 	if not grounded:
 		_set_animation(&"Jump" if velocity.y > 0.0 else &"Fall")
@@ -180,6 +183,20 @@ func _physics_process(delta: float) -> void:
 		else:
 			_set_animation(&"Idle")
 	_was_airborne = not grounded
+
+	# Update the rig only after resolving this frame's physical state. The old
+	# order made animation one physics tick late at takeoff and touchdown.
+	if is_instance_valid(_locomotion):
+		var visual_support_normal := get_floor_normal() if grounded else Vector3.UP
+		_locomotion.update_motion(
+			delta,
+			locomotion_speed,
+			animation_state,
+			facing_yaw,
+			visual_support_normal,
+			grounded,
+			travelled_distance
+		)
 
 	if global_position.y < -8.0:
 		respawn(checkpoint_position)
