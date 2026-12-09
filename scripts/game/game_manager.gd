@@ -174,6 +174,10 @@ func _start_solo_from_profile(resume_saved_run: bool) -> void:
 	if resume_saved_run:
 		for collectible_id: int in GameProfile.get_collected_ids(LEVEL_ID):
 			_collected_hearts[collectible_id] = true
+	InventoryService.clear()
+	InventoryService.set_count(&"memory_fragment", _collected_hearts.size())
+	ObjectiveTracker.begin_level(false, world.HEART_POSITIONS.size())
+	ObjectiveTracker.restore_progress(_collected_hearts.size(), true, false)
 	world.reset_collectibles()
 	for collectible_id: Variant in _collected_hearts.keys():
 		world.set_heart_collected(int(collectible_id))
@@ -201,6 +205,8 @@ func _start_host() -> void:
 	_run_elapsed_seconds = 0.0
 	_elapsed_save_timer = 0.0
 	_run_timer_started = true
+	InventoryService.clear()
+	ObjectiveTracker.begin_level(true, world.HEART_POSITIONS.size())
 	world.set_active_checkpoint(0)
 	_gate_open = false
 	_victory_reached = false
@@ -233,6 +239,8 @@ func _on_connected_to_server() -> void:
 	_run_elapsed_seconds = 0.0
 	_elapsed_save_timer = 0.0
 	_run_timer_started = true
+	InventoryService.clear()
+	ObjectiveTracker.begin_level(true, world.HEART_POSITIONS.size())
 	is_solo_mode = false
 	_start_game_ui("Conectado. Esperando a que aparezca el otro jugador…")
 	call_deferred("_find_local_player")
@@ -243,6 +251,8 @@ func _on_peer_connected(peer_id: int) -> void:
 	if _dedicated_server and not _run_timer_started:
 		_run_elapsed_seconds = 0.0
 		_run_timer_started = true
+		InventoryService.clear()
+		ObjectiveTracker.begin_level(true, world.HEART_POSITIONS.size())
 	player_spawner.spawn(peer_id)
 	_send_game_snapshot(peer_id)
 	if is_instance_valid(hud):
@@ -269,6 +279,8 @@ func apply_game_snapshot(
 	elapsed_seconds: float = 0.0
 ) -> void:
 	_gate_open = gate_is_open
+	if ObjectiveTracker.get_objectives().is_empty():
+		ObjectiveTracker.begin_level(not is_solo_mode, world.HEART_POSITIONS.size())
 	_current_checkpoint_id = checkpoint_id
 	_current_checkpoint_position = checkpoint_position
 	_run_elapsed_seconds = maxf(elapsed_seconds, 0.0)
@@ -285,6 +297,9 @@ func apply_game_snapshot(
 		world.set_heart_collected(heart_id)
 		if not _dedicated_server:
 			GameProfile.record_collectible(heart_id, LEVEL_ID)
+	InventoryService.clear()
+	InventoryService.set_count(&"memory_fragment", _collected_hearts.size())
+	ObjectiveTracker.restore_progress(_collected_hearts.size(), gate_is_open, victory_reached)
 	for player_value in players.values():
 		if is_instance_valid(player_value):
 			(player_value as PlayerAvatar).set_checkpoint(checkpoint_position)
@@ -295,10 +310,8 @@ func apply_game_snapshot(
 			var collected_count := _collected_hearts.size()
 			var rank := "ORO" if collected_count >= 3 and _run_elapsed_seconds <= 180.0 else "PLATA" if collected_count >= 2 else "BRONCE"
 			hud.show_victory(_run_elapsed_seconds, collected_count, world.HEART_POSITIONS.size(), best_time, rank)
-		elif gate_is_open:
-			hud.set_objective("¡Puerta abierta! Avanzad juntos.")
-		elif not collected_hearts.is_empty():
-			hud.set_objective("Recuerdos encontrados: %d/3" % collected_hearts.size())
+		else:
+			hud.set_objective(ObjectiveTracker.get_active_summary())
 
 func _on_peer_disconnected(peer_id: int) -> void:
 	var disconnected_player: Node = players.get(peer_id)
@@ -466,6 +479,7 @@ func apply_pad_feedback(pad_index: int, active: bool) -> void:
 func apply_gate_open(open: bool) -> void:
 	_gate_open = open
 	world.set_gate_open(open)
+	ObjectiveTracker.set_completed(&"activate_gate", open)
 	_pad_visual_state[0] = open
 	_pad_visual_state[1] = open
 	if open:
@@ -480,16 +494,19 @@ func apply_heart_collected(heart_index: int) -> void:
 		return
 	_collected_hearts[heart_index] = true
 	world.set_heart_collected(heart_index)
+	InventoryService.add_item(&"memory_fragment", 1)
+	ObjectiveTracker.set_progress(&"collect_memories", _collected_hearts.size())
 	if not _dedicated_server:
 		GameProfile.record_collectible(heart_index, LEVEL_ID)
 	if is_instance_valid(hud):
-		hud.set_objective("Recuerdos encontrados: %d/3" % _collected_hearts.size())
+		hud.set_objective(ObjectiveTracker.get_active_summary())
 
 @rpc("authority", "call_local", "reliable")
 func apply_victory(elapsed_seconds: float = -1.0, collected_count: int = -1) -> void:
 	if _victory_reached:
 		return
 	_victory_reached = true
+	ObjectiveTracker.set_completed(&"reach_finish", true)
 	var final_time := _run_elapsed_seconds if elapsed_seconds < 0.0 else elapsed_seconds
 	var final_collectibles := _collected_hearts.size() if collected_count < 0 else collected_count
 	var best_time := final_time
@@ -520,6 +537,8 @@ func _restore_menu(message: String) -> void:
 	_collected_hearts.clear()
 	_victory_reached = false
 	_pad_visual_state = [false, false]
+	InventoryService.clear()
+	ObjectiveTracker.reset()
 	world.set_active_checkpoint(_current_checkpoint_id)
 	world.set_gate_open(false)
 	world.reset_collectibles()
