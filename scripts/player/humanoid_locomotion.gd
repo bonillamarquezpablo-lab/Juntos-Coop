@@ -110,12 +110,13 @@ func update_motion(
 	var target_turn_blend := clampf(turn_rate / 6.0, -1.0, 1.0)
 	_turn_blend = lerpf(_turn_blend, target_turn_blend, 1.0 - exp(-delta * 10.0))
 
-	# The cycle advances by travelled distance, not by a fixed animation clock.
-	# This keeps foot cadence matched to the player's actual speed.
-	var cadence := lerpf(1.25, 1.85, run_weight)
+	# Advance the gait by actual distance travelled. The old fixed cadence
+	# made the feet cycle at almost the same rate at every joystick pressure,
+	# which caused visible skating during slow walks and acceleration.
+	var cycle_distance := lerpf(1.45, 2.85, run_weight)
 	var swing_fraction := lerpf(WALK_SWING_FRACTION, RUN_SWING_FRACTION, run_weight)
 	if is_walking and grounded and _smoothed_speed > 0.08:
-		_phase = fposmod(_phase + delta * TAU_VALUE * cadence, TAU_VALUE)
+		_phase = fposmod(_phase + (_smoothed_speed * delta * TAU_VALUE / cycle_distance), TAU_VALUE)
 
 	var left_phase := _phase
 	var right_phase := fposmod(_phase + PI, TAU_VALUE)
@@ -136,13 +137,13 @@ func update_motion(
 	else:
 		if left_cycle >= swing_fraction:
 			if not _left_planted:
-				_left_plant_world = _left_ankle.global_position
+				_left_plant_world = _capture_ground_contact(_left_ankle)
 			_left_planted = true
 		else:
 			_left_planted = false
 		if right_cycle >= swing_fraction:
 			if not _right_planted:
-				_right_plant_world = _right_ankle.global_position
+				_right_plant_world = _capture_ground_contact(_right_ankle)
 			_right_planted = true
 		else:
 			_right_planted = false
@@ -222,6 +223,28 @@ func update_motion(
 
 	_previous_speed = _smoothed_speed
 	_previous_facing_yaw = facing_yaw
+
+
+func _capture_ground_contact(ankle: Node3D) -> Vector3:
+	# Sample the support surface only when a foot enters stance, not every frame.
+	# This keeps the IK grounded on ramps and small steps at negligible CPU cost.
+	var fallback := ankle.global_position
+	var body := get_parent() as CollisionObject3D
+	if not is_instance_valid(body) or not is_inside_tree():
+		return fallback
+	var query := PhysicsRayQueryParameters3D.create(
+		fallback + Vector3.UP * 0.48,
+		fallback - Vector3.UP * 0.82
+	)
+	query.collision_mask = 1
+	query.collide_with_areas = false
+	query.exclude = [body.get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return fallback
+	var support_point: Vector3 = hit.position
+	var support_normal: Vector3 = hit.normal
+	return support_point + support_normal * 0.035
 
 func _apply_leg_pose(
 	target_from_hip: Vector3,
