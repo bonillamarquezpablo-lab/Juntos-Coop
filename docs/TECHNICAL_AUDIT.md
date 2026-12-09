@@ -1,6 +1,6 @@
 # Auditoría técnica actual de Juntos
 
-Rama: `feat/android-foundation-v1`.
+Rama auditada: `feat/persistent-gameplay-foundation` (PR #5).
 Fecha de actualización: 9 de diciembre de 2026.
 Esta es una revisión del código de la rama, no una certificación de publicación.
 
@@ -15,7 +15,7 @@ Esta es una revisión del código de la rama, no una certificación de publicaci
 - **Resultado de nivel:** cronómetro autoritativo de sesión, mejor marca local, cantidad de recuerdos y rango mostrado en el HUD.
 - **Ajustes:** sensibilidad del joystick y respuesta de la cámara, persistentes.
 - **Control de jugador:** joystick, salto, aceleración, frenada, caída, orientación y locomoción procedural provisional.
-- **Mundo:** colisiones, escalones, obstáculo móvil, dos pulsadores, puerta, tres recuerdos y trigger de meta.
+- **Mundo:** escena continua de 1.200 × 1.200 m con campamento central y cuatro regiones; suelo único con colisión, rutas visuales, 480 árboles, 720 arbustos, roble antiguo, 38 cumbres, rocas de estribación, rampa/mirador, océano, espuma, faro, cueva y galería. El recorrido cooperativo conserva obstáculo móvil, dos pulsadores, puerta, tres recuerdos, checkpoints y meta.
 - **Cooperación:** anfitrión LAN, cliente LAN y transporte cliente/servidor WebSocket con código privado y sala de dos jugadores.
 - **Telemetría:** FPS, media/P50/P95/máximo de frame time, objetos, draw calls, primitivas y memoria.
 - **Android:** workflow de CI importa, prueba, exporta y valida APK arm64.
@@ -29,7 +29,7 @@ Esta es una revisión del código de la rama, no una certificación de publicaci
 
 ## Limitaciones importantes
 
-- **Visuales:** el personaje continúa siendo un rig geométrico provisional. El bosque sigue siendo procedural/low-poly, pero añade suelo lateral, 2.800 briznas agrupadas, tintes variados y niebla ligera. No es fotorrealista.
+- **Visuales:** el personaje continúa siendo un rig geométrico provisional. El mundo es procedural/low-poly: el bosque usa 480 troncos con copas compuestas, 720 arbustos y 32 troncos caídos; las estribaciones agrupan 160 rocas, la costa 104 parches de espuma y la cueva 34 formaciones superiores y 34 inferiores. No es fotorrealista.
 - **Animación:** la locomoción es procedural; no hay Skeleton3D/GLB final ni clips profesionales.
 - **Audio:** todavía no hay banda sonora ni banco de efectos de producción.
 - **Contenido:** solo existe un recorrido de prueba; no hay campaña ni selector de niveles múltiples.
