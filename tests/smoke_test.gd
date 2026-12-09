@@ -167,6 +167,9 @@ func _run_tests() -> void:
 	_expect(bool(main.get("_game_started")), "El modo práctica debe iniciar la partida.")
 	_expect(is_instance_valid(main.get("local_player")), "El modo práctica debe crear el jugador local.")
 	_expect(is_instance_valid(main.get("hud")), "El modo práctica debe crear el HUD.")
+	var gameplay_hud: GameHUD = main.get("hud") as GameHUD
+	_expect(gameplay_hud.find_child("HealthBar", true, false) is ProgressBar, "El HUD debe mostrar la vida del personaje.")
+	_expect(gameplay_hud.find_child("UseHerbButton", true, false) is Button, "El inventario debe ofrecer el uso de hierbas medicinales cuando estén disponibles.")
 	_expect(InventoryService.get_count(&"memory_fragment") == 0, "Una partida nueva debe empezar con el inventario vacío.")
 	_expect(ObjectiveTracker.get_active_objective().get("id") == &"collect_memories", "La práctica individual debe iniciar con el objetivo de recuperar recuerdos.")
 	var run_hud: GameHUD = main.get("hud") as GameHUD
