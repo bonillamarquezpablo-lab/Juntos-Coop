@@ -29,6 +29,12 @@ func _run_tests() -> void:
 	_expect(is_instance_valid(main.get("menu")), "El menú principal debe estar disponible.")
 
 	var world: Node = main.get_node("World")
+	main.call("apply_game_snapshot", true, PackedInt32Array([0, 2]), false)
+	_expect(bool(main.get("_gate_open")), "El snapshot debe restaurar el estado de la puerta.")
+	_expect(int(world.call("get_visible_hearts")) == 1, "El snapshot debe restaurar los coleccionables ya encontrados.")
+	main.call("apply_game_snapshot", false, PackedInt32Array(), false)
+	_expect(not bool(main.get("_gate_open")), "Un snapshot nuevo debe poder cerrar la puerta.")
+	_expect(int(world.call("get_visible_hearts")) == 3, "Un snapshot vacío debe restaurar los tres coleccionables.")
 	var hearts: Array = world.get("heart_nodes")
 	_expect(hearts.size() == 3, "El recorrido debe crear los tres coleccionables.")
 	world.call("set_heart_collected", 0)
