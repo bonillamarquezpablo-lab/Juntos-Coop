@@ -130,6 +130,10 @@ jobs:
           cat "$CLIENT_ONE_LOG"
           cat "$CLIENT_TWO_LOG"
           cat "$SERVER_LOG"
+          if grep -Eq 'SCRIPT ERROR:|ERROR:' "$CLIENT_ONE_LOG" "$CLIENT_TWO_LOG" "$SERVER_LOG"; then
+            echo "Godot reported a runtime error during the online multiplayer test."
+            exit 1
+          fi
           test "$CLIENT_ONE_STATUS" -eq 0
           test "$CLIENT_TWO_STATUS" -eq 0
           grep -q "JUNTOS_ONLINE_TEST: PASS" "$CLIENT_ONE_LOG"
