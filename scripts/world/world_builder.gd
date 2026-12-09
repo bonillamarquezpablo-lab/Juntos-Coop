@@ -194,7 +194,7 @@ func _build_environment() -> void:
 
 func _build_checkpoints() -> void:
 	_build_checkpoint(1, -30.5, -32.0)
-	_build_checkpoint(2, -43.5, -45.0)
+	_build_checkpoint(2, -41.0, -42.8)
 
 func _build_checkpoint(checkpoint_id: int, trigger_z: float, spawn_z: float) -> void:
 	var area := Area3D.new()
