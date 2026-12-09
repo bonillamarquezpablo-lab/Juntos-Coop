@@ -121,8 +121,8 @@ func update_motion(
 	var right_phase := fposmod(_phase + PI, TAU_VALUE)
 	var left_cycle := fposmod(left_phase / TAU_VALUE, 1.0)
 	var right_cycle := fposmod(right_phase / TAU_VALUE, 1.0)
-	var left_lift := _swing_lift(left_cycle)
-	var right_lift := _swing_lift(right_cycle)
+	var left_lift := _swing_lift(left_cycle, swing_fraction)
+	var right_lift := _swing_lift(right_cycle, swing_fraction)
 	var left_step := sin(left_phase)
 	var right_step := sin(right_phase)
 	var left_stance_load := maxf(0.0, -left_step)
@@ -278,6 +278,11 @@ func _foot_pose_for_phase(cycle: float, stride: float, run_weight: float, swing_
 	var stance_progress := _smooth_step_01((cycle - swing_fraction) / (1.0 - swing_fraction))
 	var stance_pitch := lerpf(0.15, -0.18, stance_progress)
 	return Vector3(lerpf(-stride, stride, stance_progress), 0.0, stance_pitch)
+
+func _swing_lift(cycle: float, swing_fraction: float) -> float:
+	if cycle >= swing_fraction:
+		return 0.0
+	return sin(PI * _smooth_step_01(cycle / swing_fraction))
 
 func _smooth_step_01(value: float) -> float:
 	var t := clampf(value, 0.0, 1.0)
