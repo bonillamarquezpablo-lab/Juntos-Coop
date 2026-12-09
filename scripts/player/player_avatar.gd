@@ -4,6 +4,7 @@ class_name PlayerAvatar
 @export var player_color: Color = Color("#55c9d8")
 @export_range(0.0, 10.0, 0.01) var locomotion_speed: float = 0.0
 @export var animation_state: StringName = &"Idle"
+@export_range(-PI, PI, 0.001) var facing_yaw: float = 0.0
 
 const MOVE_SPEED: float = 6.2
 const JUMP_SPEED: float = 8.2
@@ -32,8 +33,12 @@ func _ready() -> void:
 	add_to_group("players")
 
 func _process(delta: float) -> void:
+	if not is_instance_valid(_visual_root):
+		return
+	# Facing is replicated as one scalar; remote peers rotate the visual rig locally.
+	_visual_root.rotation.y = facing_yaw
 	if is_instance_valid(_locomotion):
-		_locomotion.update_motion(delta, locomotion_speed, animation_state)
+		_locomotion.update_motion(delta, locomotion_speed, animation_state, facing_yaw)
 
 func set_move_input(value: Vector2) -> void:
 	_move_input = value.limit_length(1.0)
@@ -73,7 +78,8 @@ func _physics_process(delta: float) -> void:
 	_jump_requested = false
 
 	if direction.length_squared() > 0.01:
-		_visual_root.rotation.y = lerp_angle(_visual_root.rotation.y, atan2(-direction.x, -direction.z), 12.0 * delta)
+		var target_yaw := atan2(-direction.x, -direction.z)
+		facing_yaw = lerp_angle(facing_yaw, target_yaw, 1.0 - exp(-12.0 * delta))
 	move_and_slide()
 
 	locomotion_speed = Vector2(velocity.x, velocity.z).length()
@@ -286,6 +292,7 @@ func _create_synchronizer_before_tree_entry() -> void:
 	replication.add_property(NodePath(".:rotation"))
 	replication.add_property(NodePath(".:animation_state"))
 	replication.add_property(NodePath(".:locomotion_speed"))
+	replication.add_property(NodePath(".:facing_yaw"))
 	_synchronizer.replication_config = replication
 	# Authority is assigned in _enter_tree, before this child enters the scene tree.
 	add_child(_synchronizer)
