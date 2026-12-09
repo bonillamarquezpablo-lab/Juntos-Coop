@@ -24,6 +24,8 @@
 - [ ] El segundo teléfono se une.
 - [ ] Ambos ven dos avatares y controlan solo el suyo.
 - [ ] Movimiento, salto y animación se reflejan.
+- [ ] El personaje remoto gira hacia la dirección en la que se desplaza.
+- [ ] El cambio de orientación y velocidad se interpola sin tirones visibles.
 - [ ] Los dos pulsadores abren la puerta solo con dos jugadores.
 - [ ] Coleccionables y victoria coinciden en ambos dispositivos.
 - [ ] Desconectar un teléfono no congela el otro.
@@ -39,6 +41,15 @@
 - [ ] Pulsadores, puerta, coleccionables y victoria sincronizados.
 - [ ] Desconexión y cierre del servidor tratados sin bloquear el cliente.
 - [ ] Repetir desde una red corporativa real para detectar restricciones de proxy.
+
+## Locomoción procedural provisional
+- [ ] Reposo, marcha y carrera con transición de velocidad.
+- [ ] Ambos pies alternan la fase de elevación y apoyo aproximado.
+- [ ] Balanceo contrario de brazos y compensación de torso/cabeza.
+- [ ] Aceleración, frenada y giro no producen saltos de pose.
+- [ ] Salto, caída y aterrizaje recuperan correctamente el estado de reposo.
+- [ ] Los dos clientes ven orientación y estado de locomoción del compañero.
+- [ ] El movimiento mantiene estabilidad durante una sesión prolongada.
 
 ## Rendimiento
 - [ ] Medir FPS medio, P50, P95 y máximo de frame time.
