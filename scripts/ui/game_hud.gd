@@ -124,7 +124,7 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif touch.pressed and not touch.canceled and _jump_touch_index == -1:
 			var local_position := _jump_button.make_canvas_position_local(touch.position)
-			if _jump_button.get_rect().has_point(local_position):
+			if Rect2(Vector2.ZERO, _jump_button.size).has_point(local_position):
 				_jump_touch_index = touch.index
 				_press_jump()
 				get_viewport().set_input_as_handled()
