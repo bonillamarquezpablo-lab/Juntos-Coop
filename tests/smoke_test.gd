@@ -151,6 +151,7 @@ func _run_tests() -> void:
 	_expect(world.get_node_or_null("ForestBankLeft") != null and world.get_node_or_null("ForestBankRight") != null, "El camino debe integrarse visualmente con suelo de bosque a ambos lados.")
 	var natural_environment := world.get_node_or_null("WorldEnvironment") as WorldEnvironment
 	_expect(is_instance_valid(natural_environment) and natural_environment.environment.fog_enabled, "El entorno debe añadir profundidad atmosférica ligera.")
+	_expect(natural_environment.environment.ambient_light_sky_contribution < 1.0, "La luz ambiental debe mezclar cielo y relleno de color sin aplanar las sombras.")
 
 	var initial_menu: MainMenu = main.get("menu") as MainMenu
 	_expect(initial_menu.find_child("PlayButton", true, false) is Button, "El menú inicial debe presentar una única acción principal para empezar.")
