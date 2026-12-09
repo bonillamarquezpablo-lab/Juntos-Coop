@@ -185,7 +185,7 @@ func apply_game_snapshot(gate_is_open: bool, collected_hearts: PackedInt32Array,
 func _on_peer_disconnected(peer_id: int) -> void:
 	var disconnected_player: Node = players.get(peer_id)
 	if is_instance_valid(disconnected_player) and multiplayer.is_server():
-		player_spawner.despawn(disconnected_player)
+		disconnected_player.queue_free()
 	players.erase(peer_id)
 	if is_instance_valid(hud):
 		hud.set_network_status("Tu compañero se ha desconectado. La sesión sigue abierta.")
