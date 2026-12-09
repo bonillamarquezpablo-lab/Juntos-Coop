@@ -1,0 +1,486 @@
+extends CharacterBody3D
+class_name PlayerAvatar
+
+signal health_changed(current_health: int, maximum_health: int)
+
+@export var player_color: Color = Color("#55c9d8")
+@export_range(0.0, 10.0, 0.01) var locomotion_speed: float = 0.0
+@export var animation_state: StringName = &"Idle"
+@export_range(-PI, PI, 0.001) var facing_yaw: float = 0.0
+
+const WALK_SPEED: float = 3.8
+const RUN_SPEED: float = 6.7
+const JUMP_SPEED: float = 7.9
+const JUMP_RELEASE_SPEED_RATIO: float = 0.42
+const JUMP_HOLD_GRAVITY_SCALE: float = 0.56
+const MAX_JUMP_HOLD_SECONDS: float = 0.18
+const GROUND_ACCELERATION: float = 18.0
+const GROUND_DECELERATION: float = 22.0
+const GROUND_TURN_ACCELERATION: float = 24.0
+const AIR_ACCELERATION: float = 5.8
+const GRAVITY: float = 22.5
+const MAX_FALL_SPEED: float = 25.0
+const MAX_HEALTH: int = 100
+const HUMANOID_LOCOMOTION_SCRIPT = preload("res://scripts/player/humanoid_locomotion.gd")
+
+const JUMP_BUFFER_SECONDS: float = 0.24
+const COYOTE_SECONDS: float = 0.12
+
+var health: int = MAX_HEALTH
+var _damage_cooldown: float = 0.0
+var _move_input: Vector2 = Vector2.ZERO
+var _move_camera_yaw: float = 0.0
+var _sprint_input: bool = false
+var checkpoint_position: Vector3 = Vector3(0.0, 0.0, 2.0)
+var _jump_buffer_remaining: float = 0.0
+var _jump_held: bool = false
+var _jump_was_held: bool = false
+var _jump_hold_remaining: float = 0.0
+var _coyote_remaining: float = 0.0
+var _was_airborne: bool = false
+var _landing_timer: float = 0.0
+var _rendered_facing_yaw: float = 0.0
+var _facing_initialized: bool = false
+var _visual_root: Node3D
+var _locomotion: HumanoidLocomotion
+var _synchronizer: MultiplayerSynchronizer
+var _visual_sample_position: Vector3 = Vector3.ZERO
+var _visual_sample_initialized: bool = false
+
+func _init() -> void:
+	_create_synchronizer_before_tree_entry()
+
+func _enter_tree() -> void:
+	if is_instance_valid(_synchronizer):
+		_synchronizer.set_multiplayer_authority(get_multiplayer_authority())
+
+func _ready() -> void:
+	health = MAX_HEALTH
+	floor_snap_length = 0.32
+	floor_max_angle = deg_to_rad(42.0)
+	floor_constant_speed = true
+	floor_stop_on_slope = true
+	floor_block_on_wall = true
+	_build_character()
+	_visual_sample_position = global_position
+	_visual_sample_initialized = true
+	add_to_group("players")
+
+func _process(delta: float) -> void:
+	if not is_instance_valid(_visual_root):
+		return
+	if not _facing_initialized:
+		_rendered_facing_yaw = facing_yaw
+		_facing_initialized = true
+	else:
+		_rendered_facing_yaw = lerp_angle(_rendered_facing_yaw, facing_yaw, 1.0 - exp(-delta * 13.0))
+	_visual_root.rotation.y = _rendered_facing_yaw
+
+func set_move_input(value: Vector2, camera_yaw: float = 0.0) -> void:
+	_move_input = value.limit_length(1.0)
+	_move_camera_yaw = wrapf(camera_yaw, -PI, PI)
+
+func set_sprint_input(enabled: bool) -> void:
+	_sprint_input = enabled
+
+func set_jump_hold(held: bool) -> void:
+	_jump_held = held
+
+func camera_relative_direction(input_value: Vector2, camera_yaw: float) -> Vector3:
+	var stick := input_value.limit_length(1.0)
+	var camera_basis := Basis(Vector3.UP, camera_yaw)
+	var camera_right := camera_basis.x
+	var camera_forward := -camera_basis.z
+	return (camera_right * stick.x - camera_forward * stick.y).normalized() if stick.length_squared() > 0.0001 else Vector3.ZERO
+
+func set_checkpoint(position: Vector3) -> void:
+	checkpoint_position = position
+
+func request_jump() -> void:
+	_jump_buffer_remaining = JUMP_BUFFER_SECONDS
+
+func _physics_process(delta: float) -> void:
+	_damage_cooldown = maxf(_damage_cooldown - delta, 0.0)
+	# In solo mode the offline peer still simulates the local body. In a network
+	# session only the owning peer applies movement and sends the replicated state.
+	var active_peer: MultiplayerPeer = get_multiplayer().multiplayer_peer
+	if NetworkSession.is_active() and active_peer != null and not is_multiplayer_authority():
+		_update_remote_visuals(delta)
+		return
+
+	# Releasing a held jump early cuts the upward impulse for a short hop.
+	# Holding it only modifies gravity for a bounded window, never indefinitely.
+	if _jump_was_held and not _jump_held and velocity.y > 0.0:
+		velocity.y = minf(velocity.y, JUMP_SPEED * JUMP_RELEASE_SPEED_RATIO)
+		_jump_hold_remaining = 0.0
+	_jump_was_held = _jump_held
+
+	var direction_input := _move_input
+	var controller_input := Input.get_vector("move_left", "move_right", "move_up", "move_down", 0.18)
+	var keyboard_arrows := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down", 0.18)
+	if keyboard_arrows.length_squared() > controller_input.length_squared():
+		controller_input = keyboard_arrows
+	if controller_input.length_squared() > direction_input.length_squared():
+		direction_input = controller_input
+
+	var input_strength := clampf(direction_input.length(), 0.0, 1.0)
+	var move_direction := Vector3.ZERO
+	if input_strength > 0.035:
+		var input_direction := direction_input / input_strength
+		# The stick is camera-relative. The camera heading is kept independent
+		# from the avatar's facing direction, avoiding the turning feedback loop
+		# that made a sustained right/left input curve around the character.
+		move_direction = camera_relative_direction(input_direction, _move_camera_yaw)
+
+	# The stick controls walking speed; the sprint action raises the top speed.
+	# Full-stick movement remains a run for compatibility with the earlier build.
+	var target_speed := WALK_SPEED * input_strength
+	if _sprint_input or input_strength >= 0.82:
+		target_speed = RUN_SPEED * input_strength
+	var grounded_before_move := is_on_floor()
+	var support_normal := get_floor_normal() if grounded_before_move else Vector3.UP
+	if grounded_before_move and move_direction.length_squared() > 0.001:
+		move_direction = move_direction.slide(support_normal).normalized()
+
+	var desired_horizontal := move_direction * target_speed
+	var horizontal_velocity := Vector3(velocity.x, 0.0, velocity.z)
+	var acceleration := AIR_ACCELERATION
+	if grounded_before_move:
+		if input_strength <= 0.035:
+			acceleration = GROUND_DECELERATION
+		elif horizontal_velocity.length_squared() > 0.16 and desired_horizontal.length_squared() > 0.16 and horizontal_velocity.dot(desired_horizontal) < 0.0:
+			acceleration = GROUND_TURN_ACCELERATION
+		else:
+			acceleration = GROUND_ACCELERATION
+	horizontal_velocity = horizontal_velocity.move_toward(desired_horizontal, acceleration * delta)
+	velocity.x = horizontal_velocity.x
+	velocity.z = horizontal_velocity.z
+
+	if grounded_before_move:
+		_coyote_remaining = COYOTE_SECONDS
+		if velocity.y < 0.0:
+			velocity.y = -1.0
+	else:
+		_coyote_remaining = maxf(_coyote_remaining - delta, 0.0)
+		var gravity_scale := 1.0
+		if velocity.y > 0.0 and _jump_held and _jump_hold_remaining > 0.0:
+			gravity_scale = JUMP_HOLD_GRAVITY_SCALE
+			_jump_hold_remaining = maxf(_jump_hold_remaining - delta, 0.0)
+		velocity.y = maxf(velocity.y - GRAVITY * gravity_scale * delta, -MAX_FALL_SPEED)
+
+	if Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("ui_accept"):
+		_jump_buffer_remaining = JUMP_BUFFER_SECONDS
+	if _jump_buffer_remaining > 0.0 and (grounded_before_move or _coyote_remaining > 0.0):
+		velocity.y = JUMP_SPEED
+		_jump_hold_remaining = MAX_JUMP_HOLD_SECONDS if _jump_held else 0.0
+		_jump_was_held = _jump_held
+		_jump_buffer_remaining = 0.0
+		_coyote_remaining = 0.0
+		if is_instance_valid(_locomotion):
+			_locomotion.notify_takeoff()
+	else:
+		_jump_buffer_remaining = maxf(_jump_buffer_remaining - delta, 0.0)
+
+	if move_direction.length_squared() > 0.01:
+		var target_yaw := atan2(-move_direction.x, -move_direction.z)
+		var turn_response := 14.0 if grounded_before_move else 8.0
+		facing_yaw = lerp_angle(facing_yaw, target_yaw, 1.0 - exp(-turn_response * delta))
+
+	var impact_velocity := velocity.y
+	var previous_position := global_position
+	move_and_slide()
+
+	locomotion_speed = Vector2(velocity.x, velocity.z).length()
+	var travelled_distance := Vector2(
+		global_position.x - previous_position.x,
+		global_position.z - previous_position.z
+	).length()
+	var grounded := is_on_floor()
+	if not grounded:
+		_set_animation(&"Jump" if velocity.y > 0.0 else &"Fall")
+	else:
+		if _was_airborne:
+			_landing_timer = clampf(absf(impact_velocity) / 45.0, 0.09, 0.24)
+			if is_instance_valid(_locomotion):
+				_locomotion.notify_landing(absf(impact_velocity))
+		if _landing_timer > 0.0:
+			_landing_timer = maxf(0.0, _landing_timer - delta)
+			_set_animation(&"Land")
+		elif locomotion_speed > 4.35 or (_sprint_input and locomotion_speed > 3.0):
+			_set_animation(&"Run")
+		elif locomotion_speed > 0.30:
+			_set_animation(&"Walk")
+		else:
+			_set_animation(&"Idle")
+	_was_airborne = not grounded
+
+	# Update the rig only after resolving this frame's physical state. The old
+	# order made animation one physics tick late at takeoff and touchdown.
+	if is_instance_valid(_locomotion):
+		var visual_support_normal := get_floor_normal() if grounded else Vector3.UP
+		_locomotion.update_motion(
+			delta,
+			locomotion_speed,
+			animation_state,
+			facing_yaw,
+			visual_support_normal,
+			grounded,
+			travelled_distance
+		)
+
+	if global_position.y < -8.0:
+		respawn(checkpoint_position)
+
+func take_damage(amount: int = 25) -> bool:
+	if amount <= 0 or _damage_cooldown > 0.0 or health <= 0:
+		return false
+	health = maxi(health - amount, 0)
+	_damage_cooldown = 1.0
+	health_changed.emit(health, MAX_HEALTH)
+	if health <= 0:
+		health = MAX_HEALTH
+		health_changed.emit(health, MAX_HEALTH)
+		call_deferred("respawn", checkpoint_position)
+	return true
+
+func heal(amount: int = 40) -> bool:
+	if amount <= 0 or health >= MAX_HEALTH:
+		return false
+	health = mini(health + amount, MAX_HEALTH)
+	health_changed.emit(health, MAX_HEALTH)
+	return true
+
+func respawn(at_position: Vector3) -> void:
+	var active_peer: MultiplayerPeer = get_multiplayer().multiplayer_peer
+	if NetworkSession.is_active() and active_peer != null and not is_multiplayer_authority():
+		return
+	global_position = at_position
+	health = MAX_HEALTH
+	_damage_cooldown = 0.0
+	health_changed.emit(health, MAX_HEALTH)
+	velocity = Vector3.ZERO
+	_sprint_input = false
+	locomotion_speed = 0.0
+	_was_airborne = false
+	_landing_timer = 0.0
+	_jump_buffer_remaining = 0.0
+	_jump_hold_remaining = 0.0
+	_jump_held = false
+	_jump_was_held = false
+	_coyote_remaining = 0.0
+	_visual_sample_position = global_position
+	_visual_sample_initialized = true
+	_leftover_reset()
+
+func _leftover_reset() -> void:
+	_set_animation(&"Idle")
+	_move_input = Vector2.ZERO
+
+func _set_animation(animation_name: StringName) -> void:
+	if animation_state != animation_name:
+		animation_state = animation_name
+
+func _update_remote_visuals(delta: float) -> void:
+	# The synchronizer owns remote transforms and state; the remote body must
+	# still evaluate its local rig or the other player remains visually frozen.
+	if not is_instance_valid(_locomotion):
+		return
+	var current_position := global_position
+	if not _visual_sample_initialized:
+		_visual_sample_position = current_position
+		_visual_sample_initialized = true
+	var travelled := Vector2(
+		current_position.x - _visual_sample_position.x,
+		current_position.z - _visual_sample_position.z
+	).length()
+	_visual_sample_position = current_position
+	var remote_grounded := animation_state != &"Jump" and animation_state != &"Fall"
+	_locomotion.update_motion(
+		delta,
+		locomotion_speed,
+		animation_state,
+		facing_yaw,
+		Vector3.UP,
+		remote_grounded,
+		travelled
+	)
+
+func _build_character() -> void:
+	var collision := CollisionShape3D.new()
+	var capsule_shape := CapsuleShape3D.new()
+	capsule_shape.radius = 0.32
+	capsule_shape.height = 2.55
+	collision.shape = capsule_shape
+	collision.position.y = 1.275
+	add_child(collision)
+
+	_visual_root = Node3D.new()
+	_visual_root.name = "VisualRoot"
+	add_child(_visual_root)
+
+	var torso_material := _make_material(player_color, 0.78)
+	var accent_material := _make_material(player_color.lightened(0.22), 0.76)
+	var skin_material := _make_material(Color("#efc3a2"), 0.88)
+	var leg_material := _make_material(Color("#344a58"), 0.86)
+	var shoe_material := _make_material(Color("#e6e8df"), 0.72)
+	var detail_material := _make_material(Color("#ffe18a"), 0.5, 0.05)
+
+	var pelvis := Node3D.new()
+	pelvis.name = "Pelvis"
+	pelvis.position = Vector3(0.0, 1.10, 0.0)
+	_visual_root.add_child(pelvis)
+	var pelvis_mesh := CapsuleMesh.new()
+	pelvis_mesh.radius = 0.20
+	pelvis_mesh.height = 0.48
+	pelvis_mesh.material = leg_material
+	var pelvis_instance := MeshInstance3D.new()
+	pelvis_instance.name = "PelvisMesh"
+	pelvis_instance.mesh = pelvis_mesh
+	pelvis.add_child(pelvis_instance)
+
+	var torso := Node3D.new()
+	torso.name = "TorsoPivot"
+	torso.position = Vector3(0.0, 0.20, 0.0)
+	pelvis.add_child(torso)
+	var torso_mesh := CapsuleMesh.new()
+	torso_mesh.radius = 0.30
+	torso_mesh.height = 1.0
+	torso_mesh.material = torso_material
+	var torso_instance := MeshInstance3D.new()
+	torso_instance.name = "TorsoMesh"
+	torso_instance.mesh = torso_mesh
+	torso_instance.position.y = 0.32
+	torso.add_child(torso_instance)
+
+	var neck_mesh := CapsuleMesh.new()
+	neck_mesh.radius = 0.09
+	neck_mesh.height = 0.22
+	neck_mesh.material = skin_material
+	var neck := MeshInstance3D.new()
+	neck.name = "Neck"
+	neck.mesh = neck_mesh
+	neck.position.y = 0.76
+	torso.add_child(neck)
+
+	var head := Node3D.new()
+	head.name = "HeadPivot"
+	head.position.y = 0.82
+	torso.add_child(head)
+	var head_mesh := SphereMesh.new()
+	head_mesh.radius = 0.235
+	head_mesh.height = 0.47
+	head_mesh.material = skin_material
+	var head_instance := MeshInstance3D.new()
+	head_instance.name = "HeadMesh"
+	head_instance.mesh = head_mesh
+	head_instance.position.y = 0.18
+	head.add_child(head_instance)
+
+	var left_shoulder := _add_limb_segment(torso, "LeftShoulder", "LeftUpperArm", Vector3(-0.34, 0.62, 0.0), 0.105, 0.44, accent_material)
+	var right_shoulder := _add_limb_segment(torso, "RightShoulder", "RightUpperArm", Vector3(0.34, 0.62, 0.0), 0.105, 0.44, accent_material)
+	var left_elbow := _add_limb_segment(left_shoulder, "LeftElbow", "LeftForearm", Vector3(0.0, -0.42, 0.0), 0.085, 0.38, skin_material)
+	var right_elbow := _add_limb_segment(right_shoulder, "RightElbow", "RightForearm", Vector3(0.0, -0.42, 0.0), 0.085, 0.38, skin_material)
+	_add_hand(left_elbow, "LeftHand", skin_material)
+	_add_hand(right_elbow, "RightHand", skin_material)
+
+	var left_hip := _add_limb_segment(pelvis, "LeftHip", "LeftThigh", Vector3(-0.16, -0.12, 0.0), 0.13, 0.48, leg_material)
+	var right_hip := _add_limb_segment(pelvis, "RightHip", "RightThigh", Vector3(0.16, -0.12, 0.0), 0.13, 0.48, leg_material)
+	var left_knee := _add_limb_segment(left_hip, "LeftKnee", "LeftCalf", Vector3(0.0, -0.46, 0.0), 0.105, 0.43, leg_material)
+	var right_knee := _add_limb_segment(right_hip, "RightKnee", "RightCalf", Vector3(0.0, -0.46, 0.0), 0.105, 0.43, leg_material)
+	var left_ankle := _add_foot(left_knee, "LeftAnkle", "LeftFoot", shoe_material)
+	var right_ankle := _add_foot(right_knee, "RightAnkle", "RightFoot", shoe_material)
+
+	var marker_mesh := SphereMesh.new()
+	marker_mesh.radius = 0.055
+	marker_mesh.height = 0.11
+	marker_mesh.material = detail_material
+	var marker := MeshInstance3D.new()
+	marker.name = "PlayerMarker"
+	marker.mesh = marker_mesh
+	marker.position = Vector3(0.0, 2.30, 0.0)
+	_visual_root.add_child(marker)
+
+	_locomotion = HUMANOID_LOCOMOTION_SCRIPT.new()
+	_locomotion.name = "HumanoidLocomotion"
+	add_child(_locomotion)
+	_locomotion.bind_rig({
+		"visual_root": _visual_root,
+		"pelvis": pelvis,
+		"torso": torso,
+		"head": head,
+		"left_hip": left_hip,
+		"right_hip": right_hip,
+		"left_knee": left_knee,
+		"right_knee": right_knee,
+		"left_ankle": left_ankle,
+		"right_ankle": right_ankle,
+		"left_shoulder": left_shoulder,
+		"right_shoulder": right_shoulder,
+		"left_elbow": left_elbow,
+		"right_elbow": right_elbow
+	})
+
+func _add_limb_segment(parent: Node3D, pivot_name: String, mesh_name: String, pivot_position: Vector3, radius: float, height: float, material: Material) -> Node3D:
+	var pivot := Node3D.new()
+	pivot.name = pivot_name
+	pivot.position = pivot_position
+	parent.add_child(pivot)
+	var mesh := CapsuleMesh.new()
+	mesh.radius = radius
+	mesh.height = height
+	mesh.material = material
+	var instance := MeshInstance3D.new()
+	instance.name = mesh_name
+	instance.mesh = mesh
+	instance.position.y = -height * 0.5
+	pivot.add_child(instance)
+	return pivot
+
+func _add_hand(parent: Node3D, node_name: String, material: Material) -> void:
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.09
+	mesh.height = 0.18
+	mesh.material = material
+	var hand := MeshInstance3D.new()
+	hand.name = node_name
+	hand.mesh = mesh
+	hand.position.y = -0.36
+	parent.add_child(hand)
+
+func _add_foot(parent: Node3D, pivot_name: String, mesh_name: String, material: Material) -> Node3D:
+	var pivot := Node3D.new()
+	pivot.name = pivot_name
+	pivot.position.y = -0.42
+	parent.add_child(pivot)
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.28, 0.16, 0.42)
+	mesh.material = material
+	var foot := MeshInstance3D.new()
+	foot.name = mesh_name
+	foot.mesh = mesh
+	foot.position = Vector3(0.0, -0.05, -0.10)
+	pivot.add_child(foot)
+	return pivot
+
+func _make_material(color: Color, roughness: float, metallic: float = 0.0) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = roughness
+	material.metallic = metallic
+	return material
+
+func _create_synchronizer_before_tree_entry() -> void:
+	_synchronizer = MultiplayerSynchronizer.new()
+	_synchronizer.name = "Synchronizer"
+	_synchronizer.root_path = NodePath("..")
+	_synchronizer.replication_interval = 1.0 / 30.0
+	var replication := SceneReplicationConfig.new()
+	replication.add_property(NodePath(".:position"))
+	replication.add_property(NodePath(".:rotation"))
+	replication.add_property(NodePath(".:animation_state"))
+	replication.add_property(NodePath(".:locomotion_speed"))
+	replication.add_property(NodePath(".:facing_yaw"))
+	replication.add_property(NodePath(".:health"))
+	_synchronizer.replication_config = replication
+	# Authority is assigned in _enter_tree, before this child enters the scene tree.
+	add_child(_synchronizer)

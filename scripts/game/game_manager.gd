@@ -1,0 +1,682 @@
+extends Node3D
+
+const PLAYER_SCENE: PackedScene = preload("res://scenes/player/player_avatar.tscn")
+const PERFORMANCE_MONITOR_SCRIPT = preload("res://scripts/core/performance_monitor.gd")
+const MAX_PLAYERS: int = 2
+const LEVEL_ID: String = "forest_trial_01"
+const DEFAULT_CHECKPOINT_POSITION: Vector3 = Vector3(0.0, 0.0, 2.0)
+
+@onready var world: WorldBuilder = $World
+@onready var player_spawner: MultiplayerSpawner = $PlayerSpawner
+
+var players: Dictionary = {}
+var local_player: PlayerAvatar
+var main_camera: Camera3D
+var _camera_raycast: RayCast3D
+var menu: MainMenu
+var hud: GameHUD
+var performance_monitor: PerformanceMonitor
+var is_solo_mode: bool = false
+var _game_started: bool = false
+var _dedicated_server: bool = false
+var _gate_open: bool = false
+var _collected_hearts: Dictionary = {}
+var _collected_pickups: Dictionary = {}
+var _victory_reached: bool = false
+var _metric_timer: float = 0.0
+var _pad_visual_state: Array[bool] = [false, false]
+var _camera_look_target: Vector3 = Vector3.ZERO
+var _camera_resolved_position: Vector3 = Vector3.ZERO
+var _camera_obstruction_timer: float = 0.0
+var _camera_has_obstruction: bool = false
+var _camera_obstruction_distance: float = INF
+var _camera_ray_excluded_player: Node3D
+var _camera_yaw: float = 0.0
+var _camera_pitch: float = 0.0
+var _current_checkpoint_id: int = 0
+var _current_checkpoint_position: Vector3 = DEFAULT_CHECKPOINT_POSITION
+var _run_elapsed_seconds: float = 0.0
+var _elapsed_save_timer: float = 0.0
+var _run_timer_started: bool = false
+
+func _ready() -> void:
+	_dedicated_server = NetworkSession.is_dedicated_server_requested()
+	if not _dedicated_server:
+		performance_monitor = PERFORMANCE_MONITOR_SCRIPT.new()
+		performance_monitor.name = "PerformanceMonitor"
+		add_child(performance_monitor)
+	player_spawner.spawn_function = Callable(self, "_spawn_player")
+	_connect_network_signals()
+	world.checkpoint_activated.connect(_on_checkpoint_activated)
+	world.item_collected.connect(_on_world_item_collected)
+	world.hazard_contact.connect(_on_hazard_contact)
+
+	if _dedicated_server:
+		var result := NetworkSession.start_online_server(
+			NetworkSession.get_server_port_from_environment(),
+			NetworkSession.get_server_bind_address_from_environment()
+		)
+		if result != OK:
+			push_error("JUNTOS_SERVER: arranque cancelado por un error de configuración.")
+			get_tree().quit(1)
+			return
+		_game_started = true
+		return
+
+	_build_camera()
+	_build_menu()
+
+func _process(delta: float) -> void:
+	if _game_started and is_instance_valid(performance_monitor):
+		performance_monitor.record_frame(delta)
+	if _game_started and _run_timer_started and not _victory_reached:
+		# The authoritative dedicated server owns the session clock. Clients
+		# advance a display clock locally, but receive the server value in snapshots
+		# and use the authoritative value when the finish event is replicated.
+		_run_elapsed_seconds += delta
+		if not _dedicated_server:
+			_elapsed_save_timer += delta
+			if _elapsed_save_timer >= 10.0:
+				_elapsed_save_timer = 0.0
+				GameProfile.save_elapsed_seconds(_run_elapsed_seconds, LEVEL_ID)
+	if not _game_started:
+		return
+	if not _dedicated_server and not is_instance_valid(local_player):
+		local_player = players.get(_get_local_peer_id())
+	if not _dedicated_server and is_instance_valid(local_player) and is_instance_valid(main_camera):
+		# Closer shoulder camera: the character remains readable on a phone and
+		# velocity look-ahead gives the player room to see where they are heading.
+		var horizontal_velocity := Vector3(local_player.velocity.x, 0.0, local_player.velocity.z)
+		var desired_camera_position := local_player.global_position + _camera_offset_for_yaw(_camera_yaw, _camera_pitch)
+		desired_camera_position += horizontal_velocity * 0.10
+		_camera_look_target = local_player.global_position + Vector3(0.0, 1.12, 0.0) + horizontal_velocity * 0.17
+		_camera_obstruction_timer -= delta
+		if _camera_obstruction_timer <= 0.0:
+			_camera_obstruction_timer = 0.075
+			if is_instance_valid(_camera_raycast):
+				if _camera_ray_excluded_player != local_player:
+					_camera_raycast.clear_exceptions()
+					_camera_raycast.add_exception(local_player)
+					_camera_ray_excluded_player = local_player
+				_camera_raycast.global_transform = Transform3D(Basis.IDENTITY, _camera_look_target)
+				_camera_raycast.target_position = desired_camera_position - _camera_look_target
+				_camera_raycast.force_raycast_update()
+				_camera_has_obstruction = _camera_raycast.is_colliding()
+				if _camera_has_obstruction:
+					_camera_obstruction_distance = maxf(
+						_camera_look_target.distance_to(_camera_raycast.get_collision_point()) - 0.30,
+						0.25
+					)
+		var camera_target := desired_camera_position
+		var camera_vector := desired_camera_position - _camera_look_target
+		var camera_distance := camera_vector.length()
+		if _camera_has_obstruction and camera_distance > _camera_obstruction_distance and camera_distance > 0.001:
+			camera_target = _camera_look_target + camera_vector / camera_distance * _camera_obstruction_distance
+		_camera_resolved_position = camera_target
+		var camera_response := float(GameProfile.get_setting("camera_response", 9.0))
+		main_camera.global_position = main_camera.global_position.lerp(_camera_resolved_position, 1.0 - exp(-delta * camera_response))
+		main_camera.look_at(_camera_look_target, Vector3.UP)
+	if is_instance_valid(hud):
+		_metric_timer += delta
+		if _metric_timer >= 0.5:
+			_metric_timer = 0.0
+			var snapshot: Dictionary = performance_monitor.get_snapshot()
+			hud.update_metrics(snapshot, players.size(), _collected_hearts.size())
+			var progress: Dictionary = GameProfile.get_level_progress(LEVEL_ID)
+			hud.update_run_status(_run_elapsed_seconds, _current_checkpoint_id, _collected_hearts.size(), float(progress.get("best_time_seconds", 0.0)))
+
+func _physics_process(_delta: float) -> void:
+	if not _game_started:
+		return
+	if not _dedicated_server and is_instance_valid(local_player) and is_instance_valid(hud):
+		var camera_input := Input.get_vector("camera_left", "camera_right", "camera_up", "camera_down", 0.18)
+		if camera_input.length_squared() > 0.025:
+			_camera_yaw = wrapf(_camera_yaw - camera_input.x * 2.4 * _delta, -PI, PI)
+			_camera_pitch = clampf(_camera_pitch - camera_input.y * 1.7 * _delta, -0.25, 0.36)
+		local_player.set_move_input(
+			hud.move_vector * float(GameProfile.get_setting("movement_sensitivity", 1.0)),
+			_camera_yaw
+		)
+		local_player.set_sprint_input(hud.sprint_active or Input.is_action_pressed("sprint"))
+		local_player.set_jump_hold(hud.jump_held or Input.is_action_pressed("jump"))
+		if hud.consume_jump_request() or Input.is_action_just_pressed("jump"):
+			local_player.request_jump()
+	if not NetworkSession.is_active() or multiplayer.is_server():
+		_update_objectives()
+
+func _camera_offset_for_yaw(camera_yaw: float, camera_pitch: float = 0.0) -> Vector3:
+	# Camera yaw is deliberately independent of avatar facing. Movement is
+	# transformed through this stable heading, so holding right does not create
+	# a circular path while the shoulder camera follows the character.
+	var base_elevation := atan2(5.15, 7.45)
+	var elevation := clampf(base_elevation + camera_pitch, 0.35, 0.96)
+	var distance := sqrt(5.15 * 5.15 + 7.45 * 7.45)
+	var offset := Vector3(0.38, sin(elevation) * distance, cos(elevation) * distance)
+	return offset.rotated(Vector3.UP, camera_yaw)
+
+func _on_camera_look_changed(delta: Vector2) -> void:
+	_camera_yaw = wrapf(_camera_yaw - delta.x * 0.0065, -PI, PI)
+	_camera_pitch = clampf(_camera_pitch - delta.y * 0.0045, -0.25, 0.36)
+
+func _build_camera() -> void:
+	main_camera = Camera3D.new()
+	main_camera.name = "GameCamera"
+	main_camera.position = Vector3(0.38, 5.15, 7.45)
+	main_camera.current = true
+	main_camera.fov = 58.0
+	main_camera.near = 0.06
+	main_camera.far = 1300.0
+	add_child(main_camera)
+	_camera_raycast = RayCast3D.new()
+	_camera_raycast.name = "CameraObstructionRay"
+	_camera_raycast.collision_mask = 1
+	_camera_raycast.collide_with_areas = false
+	_camera_raycast.collide_with_bodies = true
+	_camera_raycast.enabled = true
+	add_child(_camera_raycast)
+
+func _build_menu() -> void:
+	menu = MainMenu.new()
+	add_child(menu)
+	menu.play_solo_requested.connect(_start_solo)
+	menu.continue_solo_requested.connect(_continue_solo)
+	menu.host_requested.connect(_start_host)
+	menu.join_requested.connect(_join_host)
+	menu.online_join_requested.connect(_join_online)
+
+func _connect_network_signals() -> void:
+	NetworkSession.peer_connected.connect(_on_peer_connected)
+	NetworkSession.peer_disconnected.connect(_on_peer_disconnected)
+	NetworkSession.connected_to_server.connect(_on_connected_to_server)
+	NetworkSession.connection_failed.connect(_on_connection_failed)
+	NetworkSession.server_disconnected.connect(_on_server_disconnected)
+	NetworkSession.status_changed.connect(_on_network_status_changed)
+
+func _start_solo() -> void:
+	GameProfile.begin_new_run(LEVEL_ID)
+	_start_solo_from_profile(false)
+
+func _continue_solo() -> void:
+	if not GameProfile.has_saved_run(LEVEL_ID):
+		_start_solo()
+		return
+	_start_solo_from_profile(true)
+
+func _start_solo_from_profile(resume_saved_run: bool) -> void:
+	NetworkSession.shutdown(false)
+	is_solo_mode = true
+	players.clear()
+	_collected_hearts.clear()
+	_collected_pickups.clear()
+	_gate_open = true
+	_victory_reached = false
+	_current_checkpoint_id = GameProfile.get_checkpoint_id(LEVEL_ID)
+	_current_checkpoint_position = GameProfile.get_checkpoint_position(LEVEL_ID)
+	_run_elapsed_seconds = GameProfile.get_elapsed_seconds(LEVEL_ID) if resume_saved_run else 0.0
+	_elapsed_save_timer = 0.0
+	_run_timer_started = true
+	if resume_saved_run:
+		for collectible_id: int in GameProfile.get_collected_ids(LEVEL_ID):
+			_collected_hearts[collectible_id] = true
+		for pickup_id: int in GameProfile.get_collected_pickup_ids(LEVEL_ID):
+			_collected_pickups[pickup_id] = true
+	InventoryService.clear()
+	if resume_saved_run:
+		InventoryService.restore(GameProfile.get_inventory_snapshot(LEVEL_ID))
+	InventoryService.set_count(&"memory_fragment", _collected_hearts.size())
+	ObjectiveTracker.begin_level(false, world.HEART_POSITIONS.size())
+	ObjectiveTracker.restore_progress(_collected_hearts.size(), true, false)
+	world.reset_collectibles()
+	world.reset_item_pickups()
+	for collectible_id: Variant in _collected_hearts.keys():
+		world.set_heart_collected(int(collectible_id))
+	for pickup_id: Variant in _collected_pickups.keys():
+		world.set_item_collected(int(pickup_id))
+	world.set_active_checkpoint(_current_checkpoint_id)
+	world.set_gate_open(true)
+	var player := _spawn_player(1) as PlayerAvatar
+	player.position = _current_checkpoint_position + Vector3(-2.2, 0.0, 0.0)
+	player.set_checkpoint(_current_checkpoint_position)
+	add_child(player)
+	local_player = player
+	var status := "Partida recuperada · Punto de control %d." % _current_checkpoint_id if resume_saved_run else "Nueva partida · Explora, recoge los recuerdos y alcanza la meta."
+	_start_game_ui(status)
+
+func _start_host() -> void:
+	var result: Error = NetworkSession.start_host()
+	if result != OK:
+		menu.show_status("No se pudo crear la partida. Prueba de nuevo.")
+		return
+	GameProfile.begin_new_run(LEVEL_ID)
+	is_solo_mode = false
+	players.clear()
+	_collected_hearts.clear()
+	_collected_pickups.clear()
+	InventoryService.clear()
+	world.reset_collectibles()
+	world.reset_item_pickups()
+	_current_checkpoint_id = 0
+	_current_checkpoint_position = DEFAULT_CHECKPOINT_POSITION
+	_run_elapsed_seconds = 0.0
+	_elapsed_save_timer = 0.0
+	_run_timer_started = true
+	ObjectiveTracker.begin_level(true, world.HEART_POSITIONS.size())
+	world.set_active_checkpoint(0)
+	_gate_open = false
+	_victory_reached = false
+	world.set_gate_open(false)
+	player_spawner.spawn(multiplayer.get_unique_id())
+	var addresses := NetworkSession.get_local_ipv4_addresses()
+	var status := "Esperando a tu compañero…"
+	if not addresses.is_empty():
+		status += "\nIP: " + " / ".join(addresses) + " · Puerto %d" % NetworkSession.LAN_PORT
+	_start_game_ui(status)
+
+func _join_host(ip_address: String) -> void:
+	var result: Error = NetworkSession.join_host(ip_address)
+	if result != OK:
+		menu.show_status("Escribe una IP válida y comprueba la misma Wi-Fi.")
+	else:
+		menu.show_status("Conectando por Wi-Fi local…")
+
+func _join_online(server_url: String, room_code: String) -> void:
+	var result: Error = NetworkSession.join_online(server_url, room_code)
+	if result != OK:
+		menu.show_status("Revisa la dirección segura y el código privado.")
+	else:
+		menu.show_status("Conectando al servidor online y validando el código…")
+
+func _on_connected_to_server() -> void:
+	GameProfile.begin_new_run(LEVEL_ID)
+	_current_checkpoint_id = 0
+	_current_checkpoint_position = DEFAULT_CHECKPOINT_POSITION
+	_run_elapsed_seconds = 0.0
+	_elapsed_save_timer = 0.0
+	_run_timer_started = true
+	InventoryService.clear()
+	ObjectiveTracker.begin_level(true, world.HEART_POSITIONS.size())
+	is_solo_mode = false
+	_start_game_ui("Conectado. Esperando a que aparezca el otro jugador…")
+	call_deferred("_find_local_player")
+
+func _on_peer_connected(peer_id: int) -> void:
+	if not multiplayer.is_server() or players.size() >= MAX_PLAYERS:
+		return
+	if _dedicated_server and not _run_timer_started:
+		_run_elapsed_seconds = 0.0
+		_run_timer_started = true
+		InventoryService.clear()
+		ObjectiveTracker.begin_level(true, world.HEART_POSITIONS.size())
+	player_spawner.spawn(peer_id)
+	_send_game_snapshot(peer_id)
+	if is_instance_valid(hud):
+		hud.set_network_status("Compañero conectado · Activad los dos pulsadores.")
+	elif _dedicated_server:
+		print("JUNTOS_SERVER: personaje creado para el jugador %d (%d/%d)." % [peer_id, players.size(), MAX_PLAYERS])
+
+func _send_game_snapshot(peer_id: int) -> void:
+	await get_tree().create_timer(0.1).timeout
+	if not multiplayer.is_server() or not multiplayer.get_peers().has(peer_id):
+		return
+	var collected := PackedInt32Array()
+	for heart_id: Variant in _collected_hearts.keys():
+		collected.append(int(heart_id))
+	var collected_pickups := PackedInt32Array()
+	for pickup_id: Variant in _collected_pickups.keys():
+		collected_pickups.append(int(pickup_id))
+	rpc_id(peer_id, "apply_game_snapshot", _gate_open, collected, _victory_reached, _current_checkpoint_id, _current_checkpoint_position, _run_elapsed_seconds, collected_pickups, InventoryService.get_inventory())
+
+@rpc("authority", "call_remote", "reliable")
+func apply_game_snapshot(
+	gate_is_open: bool,
+	collected_hearts: PackedInt32Array,
+	victory_reached: bool,
+	checkpoint_id: int = 0,
+	checkpoint_position: Vector3 = DEFAULT_CHECKPOINT_POSITION,
+	elapsed_seconds: float = 0.0,
+	collected_pickups: PackedInt32Array = PackedInt32Array(),
+	inventory_snapshot: Dictionary = {}
+) -> void:
+	_gate_open = gate_is_open
+	if ObjectiveTracker.get_objectives().is_empty():
+		ObjectiveTracker.begin_level(not is_solo_mode, world.HEART_POSITIONS.size())
+	_current_checkpoint_id = checkpoint_id
+	_current_checkpoint_position = checkpoint_position
+	_run_elapsed_seconds = maxf(elapsed_seconds, 0.0)
+	_victory_reached = victory_reached
+	_run_timer_started = true
+	world.set_active_checkpoint(checkpoint_id)
+	if not _dedicated_server:
+		GameProfile.record_checkpoint(checkpoint_id, checkpoint_position, LEVEL_ID)
+	world.set_gate_open(gate_is_open)
+	world.reset_collectibles()
+	world.reset_item_pickups()
+	_collected_hearts.clear()
+	_collected_pickups.clear()
+	for heart_id: int in collected_hearts:
+		_collected_hearts[heart_id] = true
+		world.set_heart_collected(heart_id)
+		if not _dedicated_server:
+			GameProfile.record_collectible(heart_id, LEVEL_ID)
+	for pickup_id: int in collected_pickups:
+		_collected_pickups[pickup_id] = true
+		world.set_item_collected(pickup_id)
+		if not _dedicated_server:
+			GameProfile.record_item_pickup(pickup_id, LEVEL_ID)
+	InventoryService.restore(inventory_snapshot)
+	InventoryService.set_count(&"memory_fragment", _collected_hearts.size())
+	if not _dedicated_server:
+		for item_key: Variant in InventoryService.get_inventory().keys():
+			GameProfile.set_inventory_item_count(StringName(String(item_key)), InventoryService.get_count(StringName(String(item_key))), LEVEL_ID)
+	ObjectiveTracker.restore_progress(_collected_hearts.size(), gate_is_open, victory_reached)
+	for player_value in players.values():
+		if is_instance_valid(player_value):
+			(player_value as PlayerAvatar).set_checkpoint(checkpoint_position)
+	if is_instance_valid(hud):
+		if victory_reached:
+			var progress: Dictionary = GameProfile.get_level_progress(LEVEL_ID)
+			var best_time := float(progress.get("best_time_seconds", _run_elapsed_seconds))
+			var collected_count := _collected_hearts.size()
+			var rank := "ORO" if collected_count >= 3 and _run_elapsed_seconds <= 180.0 else "PLATA" if collected_count >= 2 else "BRONCE"
+			hud.show_victory(_run_elapsed_seconds, collected_count, world.HEART_POSITIONS.size(), best_time, rank)
+		else:
+			hud.set_objective(ObjectiveTracker.get_active_summary())
+
+func _on_peer_disconnected(peer_id: int) -> void:
+	var disconnected_player: Node = players.get(peer_id)
+	if is_instance_valid(disconnected_player) and multiplayer.is_server():
+		disconnected_player.queue_free()
+	players.erase(peer_id)
+	if is_instance_valid(hud):
+		hud.set_network_status("Tu compañero se ha desconectado. La sesión sigue abierta.")
+	if local_player == disconnected_player:
+		local_player = null
+	if _dedicated_server:
+		print("JUNTOS_SERVER: jugador %d desconectado." % peer_id)
+
+func _on_connection_failed() -> void:
+	NetworkSession.shutdown(false)
+	_restore_menu("No se pudo conectar. Comprueba la dirección, el código y la conexión.")
+
+func _on_server_disconnected() -> void:
+	_restore_menu("Se perdió la conexión con el servidor. Puedes volver a intentarlo.")
+
+func _on_network_status_changed(message: String) -> void:
+	if is_instance_valid(menu) and not _game_started:
+		menu.show_status(message)
+
+func _start_game_ui(status: String) -> void:
+	if is_instance_valid(performance_monitor):
+		performance_monitor.reset()
+	_metric_timer = 0.0
+	_game_started = true
+	if is_instance_valid(menu):
+		menu.queue_free()
+		menu = null
+	hud = GameHUD.new()
+	add_child(hud)
+	hud.return_to_menu_requested.connect(_return_to_menu)
+	hud.pause_toggled.connect(_on_pause_toggled)
+	hud.camera_look_changed.connect(_on_camera_look_changed)
+	hud.use_healing_item_requested.connect(_use_healing_item)
+	var objective_summary := ObjectiveTracker.get_active_summary()
+	hud.set_network_status(status + ("\n" + objective_summary if not objective_summary.is_empty() else ""))
+	call_deferred("_find_local_player")
+
+func _on_pause_toggled(is_paused: bool) -> void:
+	if is_paused and _game_started and not _victory_reached:
+		GameProfile.save_elapsed_seconds(_run_elapsed_seconds, LEVEL_ID)
+
+func _get_local_peer_id() -> int:
+	return multiplayer.get_unique_id() if NetworkSession.is_active() else 1
+
+func _find_local_player() -> void:
+	if _dedicated_server:
+		return
+	var local_id := _get_local_peer_id()
+	local_player = players.get(local_id)
+	if is_instance_valid(local_player) and is_instance_valid(hud):
+		hud.bind_player(local_player)
+	if is_instance_valid(local_player) and is_instance_valid(main_camera):
+		_camera_yaw = local_player.facing_yaw
+		_camera_pitch = 0.0
+		main_camera.global_position = local_player.global_position + _camera_offset_for_yaw(_camera_yaw, _camera_pitch)
+		_camera_resolved_position = main_camera.global_position
+		_camera_look_target = local_player.global_position + Vector3(0.0, 1.12, 0.0)
+		_camera_obstruction_timer = 0.0
+		main_camera.look_at(_camera_look_target, Vector3.UP)
+
+func _spawn_player(data: Variant) -> Node:
+	var peer_id := int(data)
+	var first_player := players.is_empty()
+	var player := PLAYER_SCENE.instantiate() as PlayerAvatar
+	player.name = "Player_%d" % peer_id
+	player.set_multiplayer_authority(peer_id)
+	player.player_color = Color("#f08d78") if first_player else Color("#62c8ca")
+	player.position = Vector3(-2.2 if first_player else 2.2, 0.0, 2.0)
+	player.set_checkpoint(_current_checkpoint_position)
+	players[peer_id] = player
+	if peer_id == _get_local_peer_id():
+		local_player = player
+	player.tree_exited.connect(_on_player_tree_exited.bind(peer_id))
+	return player
+
+func _on_player_tree_exited(peer_id: int) -> void:
+	players.erase(peer_id)
+	if _get_local_peer_id() == peer_id:
+		local_player = null
+
+func _on_checkpoint_activated(checkpoint_id: int, respawn_position: Vector3) -> void:
+	if not _game_started or checkpoint_id <= _current_checkpoint_id:
+		return
+	if NetworkSession.is_active():
+		if not multiplayer.is_server():
+			return
+		rpc("apply_checkpoint", checkpoint_id, respawn_position)
+	else:
+		apply_checkpoint(checkpoint_id, respawn_position)
+
+@rpc("authority", "call_local", "reliable")
+func apply_checkpoint(checkpoint_id: int, respawn_position: Vector3) -> void:
+	if checkpoint_id <= _current_checkpoint_id:
+		return
+	_current_checkpoint_id = checkpoint_id
+	_current_checkpoint_position = respawn_position
+	AudioManager.play_checkpoint()
+	world.set_active_checkpoint(checkpoint_id)
+	if not _dedicated_server:
+		GameProfile.record_checkpoint(checkpoint_id, respawn_position, LEVEL_ID)
+	for player_value in players.values():
+		if is_instance_valid(player_value):
+			(player_value as PlayerAvatar).set_checkpoint(respawn_position)
+	if is_instance_valid(hud):
+		hud.set_objective("Punto de control %d guardado. Ya puedes volver aquí si caes." % checkpoint_id)
+
+func _on_hazard_contact(body: Node3D, damage: int) -> void:
+	if not body is PlayerAvatar:
+		return
+	var player := body as PlayerAvatar
+	if NetworkSession.is_active() and not player.is_multiplayer_authority():
+		return
+	player.take_damage(damage)
+	if player == local_player and is_instance_valid(hud):
+		hud.update_health(player.health, PlayerAvatar.MAX_HEALTH)
+
+func _use_healing_item() -> void:
+	if not is_instance_valid(local_player) or local_player.health >= PlayerAvatar.MAX_HEALTH:
+		return
+	if InventoryService.get_count(&"healing_herb") <= 0:
+		return
+	InventoryService.remove_item(&"healing_herb", 1)
+	local_player.heal(40)
+	GameProfile.set_inventory_item_count(&"healing_herb", InventoryService.get_count(&"healing_herb"), LEVEL_ID)
+	if is_instance_valid(hud):
+		hud.update_inventory(InventoryService.get_inventory())
+
+func _on_world_item_collected(body: Node3D, item_id: StringName, pickup_id: int) -> void:
+	if not is_instance_valid(body) or _collected_pickups.has(pickup_id):
+		return
+	if NetworkSession.is_active():
+		if not multiplayer.is_server():
+			return
+		rpc("apply_item_collected", item_id, pickup_id)
+	else:
+		apply_item_collected(item_id, pickup_id)
+
+@rpc("authority", "call_local", "reliable")
+func apply_item_collected(item_id: StringName, pickup_id: int) -> void:
+	if _collected_pickups.has(pickup_id):
+		return
+	_collected_pickups[pickup_id] = true
+	world.set_item_collected(pickup_id)
+	InventoryService.add_item(item_id, 1)
+	AudioManager.play_pickup()
+	if not _dedicated_server:
+		GameProfile.set_inventory_item_count(item_id, InventoryService.get_count(item_id), LEVEL_ID)
+		GameProfile.record_item_pickup(pickup_id, LEVEL_ID)
+	if is_instance_valid(hud):
+		hud.update_inventory(InventoryService.get_inventory())
+
+func _update_objectives() -> void:
+	if not _gate_open and not is_solo_mode:
+		var first_owner := -1
+		var second_owner := -1
+		for peer_id: int in players:
+			var player: PlayerAvatar = players[peer_id]
+			if not is_instance_valid(player):
+				continue
+			if world.is_player_on_pad(player, 0):
+				first_owner = peer_id
+			if world.is_player_on_pad(player, 1):
+				second_owner = peer_id
+		_set_pad_feedback(0, first_owner != -1)
+		_set_pad_feedback(1, second_owner != -1)
+		if first_owner != -1 and second_owner != -1 and first_owner != second_owner:
+			if NetworkSession.is_active():
+				rpc("apply_gate_open", true)
+			else:
+				apply_gate_open(true)
+
+	for heart_index: int in range(world.HEART_POSITIONS.size()):
+		if _collected_hearts.has(heart_index):
+			continue
+		for player_value in players.values():
+			var player: PlayerAvatar = player_value
+			if is_instance_valid(player) and world.is_player_touching_heart(player, heart_index):
+				if NetworkSession.is_active():
+					rpc("apply_heart_collected", heart_index)
+				else:
+					apply_heart_collected(heart_index)
+				break
+
+	var required_players: int = 1 if is_solo_mode else MAX_PLAYERS
+	if not _victory_reached and players.size() >= required_players:
+		var arrived := 0
+		for player_value in players.values():
+			var player: PlayerAvatar = player_value
+			if is_instance_valid(player) and world.is_player_at_finish(player):
+				arrived += 1
+		if arrived >= required_players:
+			if NetworkSession.is_active():
+				rpc("apply_victory", _run_elapsed_seconds, _collected_hearts.size())
+			else:
+				apply_victory(_run_elapsed_seconds, _collected_hearts.size())
+
+func _set_pad_feedback(pad_index: int, active: bool) -> void:
+	if pad_index < 0 or pad_index >= _pad_visual_state.size():
+		return
+	if _pad_visual_state[pad_index] == active:
+		return
+	_pad_visual_state[pad_index] = active
+	if NetworkSession.is_active():
+		rpc("apply_pad_feedback", pad_index, active)
+	else:
+		apply_pad_feedback(pad_index, active)
+
+@rpc("authority", "call_local", "reliable")
+func apply_pad_feedback(pad_index: int, active: bool) -> void:
+	world.set_pad_active(pad_index, active)
+
+@rpc("authority", "call_local", "reliable")
+func apply_gate_open(open: bool) -> void:
+	_gate_open = open
+	world.set_gate_open(open)
+	ObjectiveTracker.set_completed(&"activate_gate", open)
+	_pad_visual_state[0] = open
+	_pad_visual_state[1] = open
+	if open:
+		world.set_pad_active(0, true)
+		world.set_pad_active(1, true)
+	if is_instance_valid(hud):
+		hud.set_objective(ObjectiveTracker.get_active_summary())
+		hud.update_inventory(InventoryService.get_inventory())
+
+@rpc("authority", "call_local", "reliable")
+func apply_heart_collected(heart_index: int) -> void:
+	if _collected_hearts.has(heart_index):
+		return
+	_collected_hearts[heart_index] = true
+	AudioManager.play_pickup()
+	world.set_heart_collected(heart_index)
+	InventoryService.add_item(&"memory_fragment", 1)
+	ObjectiveTracker.set_progress(&"collect_memories", _collected_hearts.size())
+	if not _dedicated_server:
+		GameProfile.record_collectible(heart_index, LEVEL_ID)
+		GameProfile.set_inventory_item_count(&"memory_fragment", InventoryService.get_count(&"memory_fragment"), LEVEL_ID)
+	if is_instance_valid(hud):
+		hud.set_objective(ObjectiveTracker.get_active_summary())
+		hud.update_inventory(InventoryService.get_inventory())
+
+@rpc("authority", "call_local", "reliable")
+func apply_victory(elapsed_seconds: float = -1.0, collected_count: int = -1) -> void:
+	if _victory_reached:
+		return
+	_victory_reached = true
+	AudioManager.play_victory()
+	ObjectiveTracker.set_completed(&"reach_finish", true)
+	var final_time := _run_elapsed_seconds if elapsed_seconds < 0.0 else elapsed_seconds
+	var final_collectibles := _collected_hearts.size() if collected_count < 0 else collected_count
+	var best_time := final_time
+	if not _dedicated_server:
+		var progress: Dictionary = GameProfile.complete_level(final_time, final_collectibles, LEVEL_ID)
+		best_time = float(progress.get("best_time_seconds", final_time))
+	var rank := "ORO" if final_collectibles >= 3 and final_time <= 180.0 else "PLATA" if final_collectibles >= 2 else "BRONCE"
+	if is_instance_valid(hud):
+		hud.show_victory(final_time, final_collectibles, world.HEART_POSITIONS.size(), best_time, rank)
+
+func _restore_menu(message: String) -> void:
+	if _game_started and not _victory_reached and not _dedicated_server:
+		GameProfile.save_elapsed_seconds(_run_elapsed_seconds, LEVEL_ID)
+	get_tree().paused = false
+	NetworkSession.shutdown(false)
+	for player_value in players.values():
+		if is_instance_valid(player_value):
+			player_value.queue_free()
+	players.clear()
+	local_player = null
+	if is_instance_valid(hud):
+		hud.queue_free()
+	hud = null
+	_game_started = false
+	_run_timer_started = false
+	is_solo_mode = false
+	_gate_open = false
+	_collected_hearts.clear()
+	_victory_reached = false
+	_pad_visual_state = [false, false]
+	InventoryService.clear()
+	ObjectiveTracker.reset()
+	world.set_active_checkpoint(_current_checkpoint_id)
+	world.set_gate_open(false)
+	world.reset_collectibles()
+	if not is_instance_valid(menu):
+		_build_menu()
+	menu.show_status(message)
+
+func _return_to_menu(_message: String = "") -> void:
+	_restore_menu("Elige cómo quieres jugar.")
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE and _game_started and not _dedicated_server:
+		if is_instance_valid(hud):
+			hud.call("_toggle_pause")

@@ -1,0 +1,200 @@
+name: Android debug APK
+
+on:
+  push:
+    branches: [feat/persistent-gameplay-foundation]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+concurrency:
+  group: juntos-android-build-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-android-debug:
+    name: Import, test, verify and export APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android export dependencies
+        run: |
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.1" \
+            "ndk;28.1.13356709" \
+            "cmake;3.10.2.4988404"
+
+      - name: Set up Godot 4.7.2 and export templates
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: true
+
+      - name: Configure Android SDK paths for Godot
+        shell: bash
+        run: |
+          mkdir -p "$HOME/.config/godot"
+          cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF_SETTINGS
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          EOF_SETTINGS
+
+      - name: Import project and parse scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          output="$(godot --headless --editor --path . --quit 2>&1)" || { echo "$output"; exit 1; }
+          echo "$output"
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|Failed to load script|Failed to create an autoload' <<< "$output"; then
+            echo "Godot reported a script or autoload parse error."
+            exit 1
+          fi
+
+      - name: Smoke test main scene
+        run: timeout 20s godot --headless --path . --quit-after 5
+
+      - name: Gameplay and performance regression tests
+        shell: bash
+        run: |
+          set -o pipefail
+          output="$(timeout 30s godot --headless --path . res://tests/smoke_test.tscn 2>&1)" || { echo "$output"; exit 1; }
+          echo "$output"
+          grep -q "JUNTOS_SMOKE_TEST: PASS" <<< "$output"
+
+      - name: Test dedicated WebSocket server with two online clients
+        shell: bash
+        run: |
+          set -euo pipefail
+          SERVER_LOG="$RUNNER_TEMP/juntos-server.log"
+          CLIENT_ONE_LOG="$RUNNER_TEMP/juntos-client-one.log"
+          CLIENT_TWO_LOG="$RUNNER_TEMP/juntos-client-two.log"
+          INVALID_CLIENT_LOG="$RUNNER_TEMP/juntos-invalid-client.log"
+          JUNTOS_ROOM_CODE="juntos-ci-room" JUNTOS_PORT="7778" JUNTOS_BIND_ADDRESS="127.0.0.1" \
+            godot --headless --path . -- --juntos-server >"$SERVER_LOG" 2>&1 &
+          SERVER_PID=$!
+          cleanup() {
+            kill "$SERVER_PID" 2>/dev/null || true
+            wait "$SERVER_PID" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          for attempt in $(seq 1 30); do
+            if grep -q "JUNTOS_SERVER: WebSocket escuchando" "$SERVER_LOG"; then
+              break
+            fi
+            if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+              cat "$SERVER_LOG"
+              exit 1
+            fi
+            sleep 0.5
+          done
+          grep -q "JUNTOS_SERVER: WebSocket escuchando" "$SERVER_LOG" || { cat "$SERVER_LOG"; exit 1; }
+
+          timeout 12s godot --headless --path . res://tests/online_invalid_client_test.tscn >"$INVALID_CLIENT_LOG" 2>&1
+          cat "$INVALID_CLIENT_LOG"
+          grep -q "JUNTOS_AUTH_TEST: PASS" "$INVALID_CLIENT_LOG"
+
+          JUNTOS_TEST_EXIT_DELAY=0 timeout 35s godot --headless --path . res://tests/online_client_test.tscn >"$CLIENT_ONE_LOG" 2>&1 &
+          CLIENT_ONE_PID=$!
+          JUNTOS_TEST_EXIT_DELAY=2 timeout 35s godot --headless --path . res://tests/online_client_test.tscn >"$CLIENT_TWO_LOG" 2>&1 &
+          CLIENT_TWO_PID=$!
+
+          set +e
+          wait "$CLIENT_ONE_PID"
+          CLIENT_ONE_STATUS=$?
+          wait "$CLIENT_TWO_PID"
+          CLIENT_TWO_STATUS=$?
+          set -e
+          cat "$CLIENT_ONE_LOG"
+          cat "$CLIENT_TWO_LOG"
+          cat "$SERVER_LOG"
+          if grep -Eq 'SCRIPT ERROR:|ERROR:' "$CLIENT_ONE_LOG" "$CLIENT_TWO_LOG" "$SERVER_LOG"; then
+            echo "Godot reported a runtime error during the online multiplayer test."
+            exit 1
+          fi
+          test "$CLIENT_ONE_STATUS" -eq 0
+          test "$CLIENT_TWO_STATUS" -eq 0
+          grep -q "JUNTOS_ONLINE_TEST: PASS" "$CLIENT_ONE_LOG"
+          grep -q "JUNTOS_ONLINE_TEST: PASS" "$CLIENT_TWO_LOG"
+
+      - name: Restore persistent Android debug keystore
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: juntos-android-debug-keystore-v1-${{ runner.os }}
+
+      - name: Prepare persistent Android debug keystore
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.android"
+          if [ ! -s "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -v \
+              -keystore "$HOME/.android/debug.keystore" \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US" \
+              -deststoretype pkcs12
+          fi
+          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey >/dev/null
+
+      - name: Export Android preview APK
+        run: |
+          mkdir -p build
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$HOME/.android/debug.keystore" \
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER="androiddebugkey" \
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD="android" \
+            godot --headless --path . --export-debug "Android" build/Juntos-debug.apk
+          test -s build/Juntos-debug.apk
+
+      - name: Verify APK signature, alignment and package metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.1"
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs build/Juntos-debug.apk
+          "$BUILD_TOOLS/zipalign" -c -v 4 build/Juntos-debug.apk
+          APKANALYZER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name apkanalyzer | sort | tail -n 1)"
+          test -x "$APKANALYZER"
+          APP_ID="$("$APKANALYZER" manifest application-id build/Juntos-debug.apk)"
+          MIN_SDK="$("$APKANALYZER" manifest min-sdk build/Juntos-debug.apk)"
+          TARGET_SDK="$("$APKANALYZER" manifest target-sdk build/Juntos-debug.apk)"
+          VERSION="$("$APKANALYZER" manifest version-name build/Juntos-debug.apk)"
+          printf 'applicationId=%s\nminSdk=%s\ntargetSdk=%s\nversion=%s\n' "$APP_ID" "$MIN_SDK" "$TARGET_SDK" "$VERSION" | tee build/apk-metadata.txt
+          test "$APP_ID" = "com.juntoscoop.game.preview.motion"
+          test "$MIN_SDK" = "24"
+          test -n "$TARGET_SDK"
+          test "$VERSION" = "0.8.1-dynamic-lighting"
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Juntos-Android-preview
+          path: build/Juntos-debug.apk
+          if-no-files-found: error
+          retention-days: 14

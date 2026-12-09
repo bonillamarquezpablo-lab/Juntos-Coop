@@ -1,0 +1,618 @@
+extends Node
+
+const MAIN_SCENE: PackedScene = preload("res://scenes/main.tscn")
+const PERFORMANCE_MONITOR_SCRIPT = preload("res://scripts/core/performance_monitor.gd")
+
+var _failed: bool = false
+
+func _ready() -> void:
+	call_deferred("_run_tests")
+
+func _run_tests() -> void:
+	# Inventory and objective services must support real session updates.
+	InventoryService.clear()
+	_expect(InventoryService.add_item(&"memory_fragment", 2) == 2, "El inventario debe añadir unidades de un objeto válido.")
+	_expect(InventoryService.get_count(&"memory_fragment") == 2, "El inventario debe devolver la cantidad almacenada.")
+	_expect(InventoryService.remove_item(&"memory_fragment", 1) == 1, "El inventario debe permitir consumir objetos.")
+	_expect(InventoryService.remove_item(&"memory_fragment", 5) == 0, "El inventario nunca debe almacenar cantidades negativas.")
+	InventoryService.clear()
+	ObjectiveTracker.begin_level(true, 3)
+	_expect(ObjectiveTracker.get_active_objective().get("id") == &"activate_gate", "El objetivo cooperativo inicial debe pedir activar la puerta.")
+	ObjectiveTracker.set_completed(&"activate_gate", true)
+	ObjectiveTracker.set_progress(&"collect_memories", 2)
+	_expect(int(ObjectiveTracker.get_objective(&"collect_memories").get("progress", 0)) == 2, "El gestor de objetivos debe guardar el progreso de recogida.")
+	ObjectiveTracker.restore_progress(3, true, true)
+	_expect(ObjectiveTracker.get_active_objective().is_empty(), "La restauración de una sesión completada debe cerrar todos los objetivos.")
+	ObjectiveTracker.reset()
+
+	# Persistent profile lifecycle: new run, checkpoint, collectible, elapsed time,
+	# completion record and bounded settings must all survive ConfigFile saves.
+	# Keep the menu regression deterministic even when a developer's profile
+	# contains a previously saved run.
+	GameProfile.clear_level_progress(GameProfile.DEFAULT_LEVEL_ID)
+	var profile_test_id := "ci_profile_lifecycle"
+	GameProfile.clear_level_progress(profile_test_id)
+	GameProfile.begin_new_run(profile_test_id)
+	_expect(GameProfile.has_saved_run(profile_test_id), "El perfil debe permitir continuar una partida iniciada.")
+	var saved_checkpoint := Vector3(1.0, 0.0, -18.0)
+	_expect(GameProfile.record_checkpoint(1, saved_checkpoint, profile_test_id), "El perfil debe guardar el primer punto de control.")
+	_expect(not GameProfile.record_checkpoint(1, saved_checkpoint, profile_test_id), "El mismo punto de control no debe guardarse repetidamente.")
+	_expect(GameProfile.get_checkpoint_position(profile_test_id) == saved_checkpoint, "El perfil debe recuperar la posición del punto de control.")
+	_expect(GameProfile.record_collectible(2, profile_test_id), "El perfil debe guardar un coleccionable.")
+	_expect(GameProfile.record_item_pickup(1, profile_test_id), "El perfil debe guardar un objeto recogido.")
+	GameProfile.begin_new_run(profile_test_id)
+	_expect(GameProfile.get_inventory_snapshot(profile_test_id).is_empty(), "Una partida nueva debe vaciar el inventario persistido.")
+	_expect(GameProfile.get_collected_pickup_ids(profile_test_id).is_empty(), "Una partida nueva debe reponer los objetos del escenario.")
+	GameProfile.record_item_pickup(1, profile_test_id)
+	_expect(GameProfile.get_collected_pickup_ids(profile_test_id).has(1), "El perfil debe restaurar los objetos ya recogidos.")
+	GameProfile.set_inventory_item_count(&"healing_herb", 1, profile_test_id)
+	_expect(int(GameProfile.get_inventory_snapshot(profile_test_id).get("healing_herb", 0)) == 1, "El inventario debe persistir los objetos del nivel.")
+	_expect(GameProfile.record_collectible(2, profile_test_id), "El nuevo recorrido debe permitir volver a recoger los recuerdos.")
+	_expect(not GameProfile.record_collectible(2, profile_test_id), "El perfil no debe duplicar coleccionables.")
+	GameProfile.save_elapsed_seconds(45.0, profile_test_id)
+	GameProfile.save_profile()
+	GameProfile.load_profile()
+	_expect(absf(GameProfile.get_elapsed_seconds(profile_test_id) - 45.0) < 0.01, "El tiempo de una partida debe recuperarse al volver a cargar el archivo de perfil.")
+	var completion: Dictionary = GameProfile.complete_level(38.0, 1, profile_test_id)
+	_expect(bool(completion.get("completed", false)), "Completar el nivel debe cerrar la partida guardada.")
+	_expect(absf(float(completion.get("best_time_seconds", 0.0)) - 38.0) < 0.01, "El perfil debe conservar el mejor tiempo del nivel.")
+	_expect(not GameProfile.has_saved_run(profile_test_id), "Una partida completada no debe ofrecerse como partida pendiente.")
+	GameProfile.clear_level_progress(profile_test_id)
+	GameProfile.set_setting("movement_sensitivity", 2.0)
+	GameProfile.set_setting("camera_response", 20.0)
+	_expect(absf(float(GameProfile.get_setting("movement_sensitivity")) - 1.25) < 0.001, "La sensibilidad debe limitarse a un intervalo seguro.")
+	_expect(absf(float(GameProfile.get_setting("camera_response")) - 14.0) < 0.001, "La respuesta de cámara debe limitarse a un intervalo seguro.")
+	GameProfile.set_setting("movement_sensitivity", 1.0)
+	GameProfile.set_setting("camera_response", 9.0)
+	_expect(InputMap.has_action("move_left") and InputMap.has_action("move_right") and InputMap.has_action("move_up") and InputMap.has_action("move_down"), "El esquema de entrada debe exponer movimiento digital y analógico para mando.")
+	_expect(InputMap.has_action("jump") and InputMap.has_action("sprint"), "El esquema de entrada debe separar salto y sprint como acciones.")
+	_expect(InputMap.has_action("ui_left") and InputMap.has_action("ui_right") and InputMap.has_action("ui_up") and InputMap.has_action("ui_down"), "Los cursores del teclado deben seguir siendo compatibles.")
+	_expect(InputMap.has_action("camera_left") and InputMap.has_action("camera_right") and InputMap.has_action("camera_up") and InputMap.has_action("camera_down"), "El esquema debe reservar el stick derecho para controlar la cámara.")
+	_expect(InputMap.action_get_events("move_left").size() >= 3, "Mover a la izquierda debe aceptar teclado, stick izquierdo y cruceta.")
+	_expect(NetworkSession.join_host("esto-no-es-una-ip") == ERR_INVALID_PARAMETER, "La sesión debe rechazar IP inválidas antes de intentar conectar.")
+	_expect(NetworkSession.join_host("999.0.0.1") == ERR_INVALID_PARAMETER, "La sesión debe rechazar octetos IPv4 fuera de rango.")
+	_expect(NetworkSession.join_host("192.168.1") == ERR_INVALID_PARAMETER, "La sesión debe exigir cuatro octetos IPv4.")
+	_expect(NetworkSession.join_online("https://servidor.example/game", "abcdef") == ERR_INVALID_PARAMETER, "La conexión online debe rechazar esquemas HTTP.")
+	_expect(NetworkSession.join_online("wss://servidor.example/game", "12345") == ERR_INVALID_PARAMETER, "La conexión online debe rechazar códigos privados demasiado cortos.")
+	_expect(NetworkSession.join_online("ws://servidor.example/game", "abcdef") == ERR_INVALID_PARAMETER, "La conexión online pública debe exigir TLS mediante wss://.")
+	_expect(NetworkSession.LAN_PORT == 7777, "El puerto de la sesión LAN debe mantenerse estable.")
+	_expect(NetworkSession.start_host() == OK, "La sesión LAN debe poder abrir un anfitrión ENet.")
+	_expect(NetworkSession.is_active() and NetworkSession.is_host(), "El anfitrión debe quedar marcado como sesión activa.")
+	NetworkSession.shutdown(false)
+	_expect(not NetworkSession.is_active(), "Cerrar la sesión debe liberar el peer de red.")
+	_expect(multiplayer.multiplayer_peer is OfflineMultiplayerPeer, "Cerrar una sesión debe restaurar el peer offline para que la práctica individual pueda simular física.")
+
+	var main := MAIN_SCENE.instantiate()
+	get_tree().root.add_child(main)
+
+	_expect(main.get_node_or_null("World") != null, "La escena principal debe crear el mundo.")
+	_expect(main.get_node_or_null("PlayerSpawner") != null, "La escena principal debe crear el spawner.")
+	_expect(is_instance_valid(main.get("menu")), "El menú principal debe estar disponible.")
+	_expect(AudioManager != null, "El gestor de sonido debe estar disponible como servicio global.")
+	AudioManager.play_ui()
+	_expect(AudioManager.get_node_or_null("GameSFX").stream is AudioStreamWAV, "La interfaz debe generar un sonido de confirmación ligero sin depender de recursos externos.")
+
+	var world: Node = main.get_node("World")
+	main.call("apply_game_snapshot", true, PackedInt32Array([0, 2]), false, 1, Vector3(0.0, 0.0, -32.0), 47.5)
+	_expect(absf(float(main.get("_run_elapsed_seconds")) - 47.5) < 0.01, "El snapshot de sesión debe sincronizar el cronómetro autoritativo para el cliente.")
+	_expect(bool(main.get("_gate_open")), "El snapshot debe restaurar el estado de la puerta.")
+	_expect(int(world.call("get_visible_hearts")) == 1, "El snapshot debe restaurar los coleccionables ya encontrados.")
+	_expect(InventoryService.get_count(&"memory_fragment") == 2, "El inventario debe reconstruirse a partir de los recuerdos sincronizados.")
+	_expect(int(ObjectiveTracker.get_objective(&"collect_memories").get("progress", 0)) == 2, "El snapshot debe reconstruir el progreso del objetivo de recuerdos.")
+	_expect(bool(ObjectiveTracker.get_objective(&"activate_gate").get("completed", false)), "El snapshot debe restaurar el objetivo de puerta abierta.")
+	main.call("apply_game_snapshot", false, PackedInt32Array(), false)
+	_expect(not bool(main.get("_gate_open")), "Un snapshot nuevo debe poder cerrar la puerta.")
+	_expect(int(world.call("get_visible_hearts")) == 3, "Un snapshot vacío debe restaurar los tres coleccionables.")
+	_expect(InventoryService.get_count(&"memory_fragment") == 0, "Un snapshot vacío debe limpiar el inventario de recuerdos.")
+	var hearts: Array = world.get("heart_nodes")
+	_expect(hearts.size() == 3, "El recorrido debe crear los tres coleccionables.")
+	world.call("set_heart_collected", 0)
+	world.call("reset_collectibles")
+	_expect(int(world.call("get_visible_hearts")) == 3, "Restablecer una sesión debe recuperar todos los coleccionables.")
+	_expect(is_instance_valid(world.get("moving_bar")), "El obstáculo móvil debe existir.")
+	var sun := world.get_node_or_null("Sun") as DirectionalLight3D
+	_expect(is_instance_valid(sun), "El mundo debe tener luz direccional.")
+	if is_instance_valid(sun):
+		_expect(sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "Las sombras deben usar dos cascadas para reducir trabajo en móviles.")
+		_expect(absf(sun.directional_shadow_max_distance - 44.0) < 0.1, "Las sombras lejanas deben limitarse al espacio de juego.")
+		_expect(sun.light_energy > 1.0 and sun.light_color.r > sun.light_color.b, "La luz principal debe conservar un tono cálido de exterior.")
+		_expect(sun.shadow_blur > 0.0, "Las sombras deben tener un borde suavizado.")
+	_expect(is_instance_valid(world.get("gate_body")), "La puerta cooperativa debe existir.")
+	_expect(world.get_node_or_null("FinishTrigger") is Area3D, "La meta debe tener una zona física de llegada, no solo una línea decorativa.")
+	var item_pickups: Dictionary = world.get("item_pickups")
+	_expect(item_pickups.size() == 2, "El recorrido debe crear una hierba medicinal y una llave antigua.")
+	world.call("set_item_collected", 0)
+	_expect(not item_pickups[0].visible, "Recoger un objeto debe ocultar su pickup físico.")
+	world.call("reset_item_pickups")
+	_expect(item_pickups[0].visible, "Reiniciar la partida debe reponer los objetos del escenario.")
+	var checkpoint_areas: Array = world.get("checkpoint_areas")
+	_expect(checkpoint_areas.size() == 2, "El recorrido debe crear dos puntos de control físicos.")
+	world.call("set_active_checkpoint", 2)
+	_expect(int(world.call("get_active_checkpoint_id")) == 2, "El mundo debe activar el último punto de control alcanzado.")
+	world.call("set_active_checkpoint", 0)
+	_expect(int(world.call("get_active_checkpoint_id")) == 0, "El mundo debe poder reiniciar la señalización de puntos de control.")
+	var pad_visual_list: Array = world.get("pad_visuals")
+	_expect(pad_visual_list.size() == 2, "Los dos pulsadores deben tener indicadores visuales propios.")
+	world.call("set_pad_active", 0, true)
+	var first_pad: MeshInstance3D = pad_visual_list[0] as MeshInstance3D
+	_expect((first_pad.material_override as StandardMaterial3D).emission.r > 0.30, "El pulsador debe iluminarse cuando se activa.")
+	world.call("set_pad_active", 0, false)
+	_expect(bool(world.get("moving_bar").get("sync_to_physics")), "La barra móvil debe sincronizar su movimiento con la física.")
+
+	_expect(main.get_node_or_null("World/ForestTrunks") is MultiMeshInstance3D, "El escenario debe crear troncos instanciados.")
+	_expect(main.get_node_or_null("World/ForestCanopies") is MultiMeshInstance3D, "El escenario debe crear copas de árboles frondosos.")
+	_expect(main.get_node_or_null("World/ForestConiferTiers") is MultiMeshInstance3D, "El escenario debe crear copas escalonadas para coníferas.")
+	var tree_trunks := world.get_node("ForestTrunks") as MultiMeshInstance3D
+	var broadleaf_crowns := world.get_node("ForestCanopies") as MultiMeshInstance3D
+	var conifer_crowns := world.get_node("ForestConiferTiers") as MultiMeshInstance3D
+	_expect(tree_trunks.multimesh.instance_count == 28, "La densidad de troncos debe mantenerse en el bosque.")
+	_expect(broadleaf_crowns.multimesh.instance_count == 70, "Los árboles frondosos deben conservar copas con volumen.")
+	_expect(conifer_crowns.multimesh.instance_count == 42, "Las coníferas deben usar varias capas de follaje.")
+	_expect(main.get_node_or_null("World/PathsideRocks") != null, "El escenario debe crear rocas decorativas.")
+	_expect(main.get_node_or_null("World/LanternCaps") != null, "Los faroles deben usar una instancia agrupada para reducir draw calls.")
+	_expect(main.get_node_or_null("World/GrassBanks") is MultiMeshInstance3D, "La hierba debe usar una instancia agrupada para no crear miles de nodos.")
+	var grass_instance := world.get_node_or_null("GrassBanks") as MultiMeshInstance3D
+	_expect(is_instance_valid(grass_instance) and grass_instance.multimesh.instance_count >= 2500, "El entorno debe conservar una densidad visible de vegetación lateral.")
+	_expect(world.get_node_or_null("ForestBankLeft") != null and world.get_node_or_null("ForestBankRight") != null, "El camino debe integrarse visualmente con suelo de bosque a ambos lados.")
+	var natural_environment := world.get_node_or_null("WorldEnvironment") as WorldEnvironment
+	_expect(is_instance_valid(natural_environment) and natural_environment.environment.fog_enabled, "El entorno debe añadir profundidad atmosférica ligera.")
+	_expect(natural_environment.environment.ambient_light_sky_contribution < 0.75, "La luz ambiental debe conservar contraste y no aplanar las sombras.")
+	_expect(natural_environment.environment.tonemap_mode == Environment.TONE_MAPPER_FILMIC, "La escena debe usar tonemapping filmic para comprimir altas luces.")
+	var quality_sun := world.get_node_or_null("Sun") as DirectionalLight3D
+	_expect(is_instance_valid(quality_sun) and quality_sun.shadow_enabled, "La luz solar direccional debe proyectar sombras.")
+	_expect(quality_sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS and quality_sun.directional_shadow_max_distance >= 40.0, "Las sombras deben conservar dos cascadas móviles con alcance útil.")
+	var moon_light := world.get_node_or_null("Moon") as DirectionalLight3D
+	_expect(is_instance_valid(moon_light) and not moon_light.shadow_enabled, "La luz lunar debe aportar relleno sin crear una segunda cascada de sombras.")
+	if is_instance_valid(quality_sun) and is_instance_valid(moon_light):
+		world.call("set_day_cycle_phase", 0.5)
+		_expect(quality_sun.light_energy > 1.0 and moon_light.light_energy < 0.01, "Al mediodía debe dominar el sol y apagarse el relleno lunar.")
+		var sun_direction := -quality_sun.global_basis.z
+		var moon_direction := -moon_light.global_basis.z
+		_expect(sun_direction.dot(moon_direction) < -0.98, "La luz lunar debe iluminar desde el lado opuesto al sol.")
+		world.call("set_day_cycle_phase", 0.0)
+		_expect(quality_sun.light_energy < 0.01 and moon_light.light_energy > 0.1, "A medianoche debe apagarse el sol y entrar la luz lunar.")
+		world.call("set_day_cycle_phase", 0.36)
+		_expect(absf(float(world.call("get_day_cycle_phase")) - 0.36) < 0.001, "El ciclo debe permitir fijar una fase reproducible.")
+
+	# The expanded world must remain one continuous, walkable space.
+	var world_ground := world.get_node_or_null("WorldGround") as StaticBody3D
+	_expect(is_instance_valid(world_ground), "El mundo abierto debe disponer de un único suelo continuo con colisión.")
+	if is_instance_valid(world_ground):
+		var ground_collision: CollisionShape3D = null
+		for ground_child in world_ground.get_children():
+			if ground_child is CollisionShape3D:
+				ground_collision = ground_child as CollisionShape3D
+				break
+		var ground_shape := ground_collision.shape as BoxShape3D if is_instance_valid(ground_collision) else null
+		_expect(is_instance_valid(ground_shape) and ground_shape.size.x >= 1200.0 and ground_shape.size.z >= 1200.0, "El suelo continuo debe abarcar al menos 1.200 metros en ambos ejes.")
+	_expect(absf(float(world.call("get_map_world_size")) - 1200.0) < 0.01, "El mapa debe conservar la nueva escala abierta de 1.200 metros.")
+	for region_name in ["CampClearing", "ForestRegion", "MountainRegion", "CoastRegion", "DepthsRegion"]:
+		_expect(world.get_node_or_null(region_name) != null, "Debe existir la zona del mundo: " + region_name)
+	for route_name in ["RouteToForest", "RouteToMountains", "RouteToCoast", "RouteToDepths"]:
+		_expect(world.get_node_or_null(route_name) != null, "El campamento debe tener una ruta continua hacia " + route_name)
+	var side_rail_count := 0
+	for world_child in world.get_children():
+		if String(world_child.name).begins_with("SideRail"):
+			side_rail_count += 1
+			_expect(not (world_child is StaticBody3D), "Las antiguas barandillas no deben bloquear la salida lateral hacia las regiones abiertas.")
+	_expect(side_rail_count == 2, "El recorrido central puede conservar sus referencias visuales sin cerrar el mundo.")
+	_expect(world.get_node_or_null("Campfire/CampfireLight") is OmniLight3D, "El campamento debe tener un fuego central iluminado.")
+	_expect(world.get_node_or_null("CampTentNorth") is Node3D and world.get_node_or_null("CampTentEast") is Node3D, "El campamento debe incluir refugios visibles.")
+	var regional_forest := world.get_node_or_null("ForestRegionCanopies") as MultiMeshInstance3D
+	_expect(is_instance_valid(regional_forest) and regional_forest.multimesh.instance_count >= 470, "La región del bosque debe tener al menos 480 copas principales agrupadas.")
+	var canopy_clusters := world.get_node_or_null("ForestCanopyClusters") as MultiMeshInstance3D
+	_expect(is_instance_valid(canopy_clusters) and canopy_clusters.multimesh.instance_count >= 900, "Los árboles deben usar copas compuestas para evitar siluetas uniformes.")
+	var forest_understory := world.get_node_or_null("ForestUnderstory") as MultiMeshInstance3D
+	_expect(is_instance_valid(forest_understory) and forest_understory.multimesh.instance_count >= 700, "El bosque debe incluir sotobosque instanciado sin crear cuerpos físicos por planta.")
+	_expect(world.get_node_or_null("ForestFallenLogs") is MultiMeshInstance3D, "El bosque debe incluir troncos caídos agrupados como detalle natural.")
+	var foothill_boulders := world.get_node_or_null("MountainFoothillBoulders") as MultiMeshInstance3D
+	_expect(is_instance_valid(foothill_boulders) and foothill_boulders.multimesh.instance_count >= 150, "La transición de montaña debe incluir bloques de roca instanciados.")
+	var coast_foam := world.get_node_or_null("CoastFoamLine") as MultiMeshInstance3D
+	_expect(is_instance_valid(coast_foam) and coast_foam.multimesh.instance_count >= 100, "La costa debe marcar visualmente la transición entre arena y mar.")
+	var cave_floor := world.get_node_or_null("DepthsFloorDetails") as MultiMeshInstance3D
+	var cave_ceiling := world.get_node_or_null("DepthsCeilingDetails") as MultiMeshInstance3D
+	_expect(is_instance_valid(cave_floor) and cave_floor.multimesh.instance_count >= 30, "La cueva debe incorporar formaciones agrupadas en el suelo.")
+	_expect(is_instance_valid(cave_ceiling) and cave_ceiling.multimesh.instance_count >= 30, "La cueva debe incorporar formaciones agrupadas en el techo.")
+	var mountain_peaks := world.get_node_or_null("MountainPeaks") as MultiMeshInstance3D
+	_expect(is_instance_valid(mountain_peaks) and mountain_peaks.multimesh.instance_count >= 36, "La región de montaña debe crear un perfil reconocible de cumbres.")
+	_expect(world.get_node_or_null("OceanSurface") is MeshInstance3D, "La costa debe incluir una superficie de agua animada.")
+	_expect(world.get_node_or_null("DepthsEntranceArch") is MeshInstance3D and world.get_node_or_null("DepthsRoof") is StaticBody3D, "Las profundidades deben tener una entrada visible y un túnel con colisión.")
+	# Large-scale exploration checks: the regions must no longer cluster around camp.
+	var region_centers: Dictionary = world.call("get_region_centers")
+	var forest_center: Vector2 = region_centers.get("forest", Vector2.ZERO)
+	var mountains_center: Vector2 = region_centers.get("mountains", Vector2.ZERO)
+	var coast_center: Vector2 = region_centers.get("coast", Vector2.ZERO)
+	var depths_center: Vector2 = region_centers.get("depths", Vector2.ZERO)
+	_expect(forest_center.distance_to(mountains_center) > 500.0, "El bosque y las montañas deben ocupar regiones claramente separadas.")
+	_expect(coast_center.distance_to(depths_center) > 500.0, "La costa y las profundidades deben quedar separadas por un territorio amplio.")
+	_expect(absf(forest_center.x + 270.0) < 0.01 and absf(mountains_center.x - 270.0) < 0.01, "Los biomas deben conservar sus nuevas coordenadas de exploración.")
+	_expect(world.get_node_or_null("ForestAncientOak") is Node3D, "El bosque debe tener un punto de referencia reconocible.")
+	_expect(world.get_node_or_null("MountainWatchtower") is Node3D, "La cumbre debe tener un mirador visible.")
+	var mountain_ramp := world.get_node_or_null("MountainClimbRamp") as StaticBody3D
+	_expect(is_instance_valid(mountain_ramp) and mountain_ramp.rotation.x > 0.15, "La montaña debe incorporar una ruta física ascendente.")
+	_expect(world.get_node_or_null("MountainSummitPlatform") is StaticBody3D, "La ruta de montaña debe terminar en una plataforma transitable.")
+	_expect(world.get_node_or_null("CoastLighthouse") is Node3D, "La costa debe tener un faro como hito de orientación.")
+	_expect(world.get_node_or_null("DepthsLowerHall") is Node3D and world.get_node_or_null("DepthsBranchRoof") is StaticBody3D, "Las profundidades deben incluir una galería lateral bajo techo.")
+	var game_camera := main.get_node_or_null("GameCamera") as Camera3D
+	_expect(is_instance_valid(game_camera) and game_camera.far >= 1200.0, "La cámara debe poder representar la nueva extensión del mundo.")
+
+	var initial_menu: MainMenu = main.get("menu") as MainMenu
+	_expect(initial_menu.find_child("PlayButton", true, false) is Button, "El menú inicial debe presentar una única acción principal para empezar.")
+	_expect(initial_menu.find_child("MultiplayerButton", true, false) is Button, "El menú inicial debe ofrecer multijugador como una opción secundaria.")
+	var quick_actions := initial_menu.find_child("QuickActions", true, false) as HBoxContainer
+	_expect(is_instance_valid(quick_actions) and quick_actions.get_child_count() == 2, "La pantalla inicial debe agrupar cooperativo y ajustes en una única fila secundaria.")
+	_expect(initial_menu.find_child("SettingsButton", true, false).text == "⚙", "Los ajustes deben ocupar un acceso compacto, no otro botón principal.")
+	_expect(initial_menu.find_child("HostGameButton", true, false) == null and initial_menu.find_child("JoinLocalButton", true, false) == null, "Las opciones de red no deben saturar la pantalla inicial.")
+	initial_menu.call("_show_play_options")
+	_expect(initial_menu.find_child("NewGameButton", true, false) is Button, "La pantalla de aventura debe ofrecer nueva partida.")
+	initial_menu.call("_show_multiplayer_options")
+	_expect(initial_menu.find_child("LocalNetworkButton", true, false) is Button and initial_menu.find_child("OnlineNetworkButton", true, false) is Button, "El submenú multijugador debe separar Wi-Fi local e Internet.")
+	initial_menu.call("_show_lan_options")
+	_expect(initial_menu.find_child("HostGameButton", true, false) is Button and initial_menu.find_child("HostAddress", true, false) is LineEdit, "El menú LAN debe exponer crear partida y la dirección del anfitrión.")
+	initial_menu.call("_show_online_options")
+	_expect(initial_menu.find_child("ConnectOnlineButton", true, false) is Button and initial_menu.find_child("OnlineRoomCode", true, false) is LineEdit, "El menú online debe exponer dirección segura y código de sala.")
+	initial_menu.call("_show_settings")
+	_expect(initial_menu.find_child("Setting_movement_sensitivity", true, false) is HSlider, "Los ajustes deben exponer la sensibilidad real del joystick.")
+	_expect(initial_menu.find_child("Setting_camera_response", true, false) is HSlider, "Los ajustes deben exponer la respuesta real de la cámara.")
+	initial_menu.call("_show_home")
+
+	main.call("_start_solo")
+	_expect(bool(main.get("_game_started")), "El modo práctica debe iniciar la partida.")
+	_expect(is_instance_valid(main.get("local_player")), "El modo práctica debe crear el jugador local.")
+	var test_player: PlayerAvatar = main.get("local_player") as PlayerAvatar
+	_expect(test_player.health == PlayerAvatar.MAX_HEALTH, "El personaje debe comenzar con la vida completa.")
+	_expect(test_player.take_damage(35) and test_player.health == 65, "El obstáculo debe poder reducir la vida del personaje.")
+	_expect(test_player.heal(20) and test_player.health == 85, "La hierba medicinal debe restaurar vida.")
+	InventoryService.add_item(&"healing_herb", 1)
+	main.call("_use_healing_item")
+	_expect(test_player.health == PlayerAvatar.MAX_HEALTH, "El botón de hierba debe curar al jugador.")
+	_expect(InventoryService.get_count(&"healing_herb") == 0, "Usar la hierba debe consumir una unidad del inventario.")
+	_expect(int(GameProfile.get_inventory_snapshot().get("healing_herb", 0)) == 0, "El consumo de una hierba debe guardarse para que no reaparezca al continuar.")
+
+	_expect(is_instance_valid(main.get("hud")), "El modo práctica debe crear el HUD.")
+	var gameplay_hud: GameHUD = main.get("hud") as GameHUD
+	_expect(gameplay_hud.find_child("HealthBar", true, false) is ProgressBar, "El HUD debe mostrar la vida del personaje.")
+	_expect(gameplay_hud.find_child("UseHerbButton", true, false) is Button, "El inventario debe ofrecer el uso de hierbas medicinales cuando estén disponibles.")
+	_expect(InventoryService.get_count(&"memory_fragment") == 0, "Una partida nueva debe empezar con el inventario vacío.")
+	_expect(ObjectiveTracker.get_active_objective().get("id") == &"collect_memories", "La práctica individual debe iniciar con el objetivo de recuperar recuerdos.")
+	var run_hud: GameHUD = main.get("hud") as GameHUD
+	run_hud.call("update_run_status", 65.0, 1, 2, 59.0)
+	var run_status: Label = run_hud.get("_run_label") as Label
+	_expect(run_status.text.contains("01:05") and run_status.text.contains("00:59"), "El HUD debe mostrar el tiempo de la partida y el récord.")
+	run_hud.call("show_victory", 65.0, 2, 3, 59.0, "PLATA")
+	_expect(run_hud.get("_status_label").text.contains("PLATA"), "La pantalla de resultado debe mostrar el rango obtenido.")
+	_expect(run_hud.get("_objective_label").text.contains("2/3"), "La pantalla de resultado debe mostrar cuántos coleccionables se consiguieron.")
+
+	_expect(is_instance_valid(main.get("main_camera")), "La cámara de juego debe estar disponible.")
+	_expect(is_instance_valid(main.get("_camera_raycast")), "La cámara debe tener detección de obstáculos para evitar atravesar paredes.")
+	if is_instance_valid(main.get("main_camera")):
+		_expect(absf(float(main.get("main_camera").fov) - 58.0) < 0.1, "La cámara debe usar una lente más natural para la vista de juego.")
+		_expect(float(main.get("main_camera").far) >= 500.0, "La cámara debe poder mostrar la extensión del nuevo mundo abierto.")
+		var camera_offset_forward: Vector3 = main.call("_camera_offset_for_yaw", 0.0)
+		var camera_offset_right: Vector3 = main.call("_camera_offset_for_yaw", -PI * 0.5)
+		_expect(camera_offset_forward.z > 7.0, "La cámara debe colocarse detrás del personaje cuando avanza.")
+		_expect(camera_offset_right.x < -7.0, "La cámara debe acompañar el giro del personaje y mantenerse detrás.")
+
+	var player: PlayerAvatar = main.get("local_player") as PlayerAvatar
+	var hud: GameHUD = main.get("hud") as GameHUD
+	var forward_at_zero: Vector3 = player.camera_relative_direction(Vector2(0.0, -1.0), 0.0)
+	var right_at_zero: Vector3 = player.camera_relative_direction(Vector2(1.0, 0.0), 0.0)
+	var forward_at_quarter_turn: Vector3 = player.camera_relative_direction(Vector2(0.0, -1.0), PI * 0.5)
+	_expect(forward_at_zero.z < -0.99, "Empujar hacia arriba debe avanzar según la orientación inicial de la cámara.")
+	_expect(right_at_zero.x > 0.99, "Empujar a la derecha debe moverse a la derecha de la cámara.")
+	_expect(forward_at_quarter_turn.x < -0.99, "Al girar la cámara, el avance del joystick debe seguir apuntando hacia delante en pantalla.")
+	_expect(hud.find_child("SprintButton", true, false) is Button, "El HUD debe ofrecer una acción de sprint independiente para controles de juego.")
+	_expect(hud.find_child("MovementSensitivity", true, false) is HSlider, "La pausa debe exponer el ajuste real de sensibilidad del joystick.")
+	_expect(hud.find_child("CameraResponse", true, false) is HSlider, "La pausa debe exponer el ajuste real de respuesta de cámara.")
+	_expect(player.get_node_or_null("HumanoidLocomotion") != null, "El avatar debe cargar el controlador de locomoción procedural.")
+	_expect(player.floor_constant_speed and player.floor_stop_on_slope, "La locomoción debe conservar velocidad y apoyo estable en pendientes.")
+	_expect(absf(player.floor_max_angle - deg_to_rad(42.0)) < 0.01, "El límite de pendiente debe evitar que paredes pronunciadas cuenten como suelo.")
+	# A replicated remote player must still animate locally from synchronized movement.
+	var remote_previous_position := player.global_position
+	player.animation_state = &"Run"
+	player.locomotion_speed = 5.4
+	player.global_position += Vector3(0.0, 0.0, -0.12)
+	player.call("_update_remote_visuals", 1.0 / 30.0)
+	var remote_locomotion: Node = player.get_node("HumanoidLocomotion")
+	_expect(float(remote_locomotion.get("_gait_blend")) > 0.0, "Un avatar remoto debe reproducir locomoción al recibir movimiento sincronizado.")
+	_expect(float(remote_locomotion.get("_phase")) > 0.0, "La zancada remota debe avanzar con la distancia replicada.")
+	player.global_position = remote_previous_position
+	player.animation_state = &"Idle"
+	player.locomotion_speed = 0.0
+
+	# Let the spawned body settle onto the ground before the movement/jump integration tests.
+	for _settle_frame in range(12):
+		await get_tree().physics_frame
+	_expect(player.is_on_floor(), "El jugador de práctica debe quedar apoyado en el suelo al iniciar.")
+	var integrated_checkpoint := Vector3(0.0, 0.0, -32.0)
+	world.call("_on_checkpoint_body_entered", player, 1, integrated_checkpoint)
+	_expect(int(main.get("_current_checkpoint_id")) == 1, "El evento físico del checkpoint debe llegar al GameManager.")
+	_expect(player.checkpoint_position == integrated_checkpoint, "El checkpoint debe actualizar la posición real de reaparición del jugador.")
+	_expect(GameProfile.get_checkpoint_position() == integrated_checkpoint, "El checkpoint alcanzado debe guardarse en el perfil local.")
+
+	var left_knee_rest: Node3D = player.get_node("VisualRoot/Pelvis/LeftHip/LeftKnee")
+	var right_knee_rest: Node3D = player.get_node("VisualRoot/Pelvis/RightHip/RightKnee")
+	_expect(absf(left_knee_rest.rotation.x) < 0.70, "La rodilla izquierda debe quedar casi extendida al estar quieto, sin la flexión exagerada anterior.")
+	_expect(absf(right_knee_rest.rotation.x) < 0.70, "La rodilla derecha debe quedar casi extendida al estar quieto, sin la flexión exagerada anterior.")
+
+
+	var joystick: Control = hud.get("_joystick") as Control
+	var sprint_button: Button = hud.get("_sprint_button") as Button
+	var joystick_center := joystick.size * 0.5
+	var joystick_radius := minf(joystick.size.x, joystick.size.y) * 0.365
+	_expect(float(joystick.get("deadzone")) >= 0.10, "El joystick debe filtrar pequeñas vibraciones del dedo alrededor del centro.")
+	_expect(float(joystick.get("response_curve")) > 1.0, "El joystick debe priorizar precisión cerca del centro en lugar de amplificar pequeños movimientos.")
+	joystick.call("_update_from_local_position", joystick_center + Vector2(joystick_radius * 0.15, 0.0))
+	var precision_value: Vector2 = joystick.get("value")
+	_expect(precision_value.length() < 0.04, "Una inclinación mínima debe generar una respuesta muy pequeña y controlable.")
+	joystick.call("_update_from_local_position", joystick_center)
+	precision_value = joystick.get("value")
+	_expect(precision_value.is_zero_approx(), "El centro del joystick debe producir una entrada neutral.")
+	var start_position := player.global_position
+	var move_touch := InputEventScreenTouch.new()
+	move_touch.index = 21
+	move_touch.pressed = true
+	move_touch.position = _viewport_position_for(joystick, joystick_center)
+	hud.call("_input", move_touch)
+	var move_drag := InputEventScreenDrag.new()
+	move_drag.index = 21
+	move_drag.position = _viewport_position_for(joystick, joystick_center + Vector2(0.0, -joystick_radius * 1.15))
+	hud.call("_input", move_drag)
+	_expect(hud.move_vector.y < -0.8, "El toque convertido desde coordenadas de pantalla debe enviar avance al HUD.")
+	for _move_frame in range(12):
+		await get_tree().physics_frame
+	_expect(player.global_position.z < start_position.z - 0.12, "El joystick real del HUD debe desplazar al jugador hacia delante.")
+	var jump_button: Button = hud.get("_jump_button") as Button
+	var second_finger := InputEventScreenTouch.new()
+	second_finger.index = 23
+	second_finger.pressed = true
+	second_finger.position = _viewport_position_for(joystick, joystick_center + Vector2(joystick_radius, 0.0))
+	hud.call("_input", second_finger)
+	_expect(int(hud.get("_move_touch_index")) == 21, "Un segundo dedo no debe reemplazar la mano que controla el joystick.")
+	var second_finger_release := InputEventScreenTouch.new()
+	second_finger_release.index = 23
+	second_finger_release.pressed = false
+	hud.call("_input", second_finger_release)
+	_expect(hud.move_vector.y < -0.8, "Liberar el segundo dedo no debe detener el joystick principal.")
+
+	var jump_touch := InputEventScreenTouch.new()
+	jump_touch.index = 22
+	jump_touch.pressed = true
+	jump_touch.position = _viewport_position_for(jump_button, jump_button.size * 0.5)
+	hud.call("_input", jump_touch)
+	_expect(hud.get("_jump_pending") == true, "Tocar el botón SALTAR debe crear una solicitud real de salto.")
+	for _jump_frame in range(3):
+		await get_tree().physics_frame
+	_expect(player.velocity.y > 0.0, "La solicitud del botón SALTAR debe llegar al jugador y producir velocidad vertical positiva.")
+	var jump_release := InputEventScreenTouch.new()
+	jump_release.index = 22
+	jump_release.pressed = false
+	jump_release.position = _viewport_position_for(jump_button, jump_button.size * 0.5)
+	hud.call("_input", jump_release)
+
+	var move_release := InputEventScreenTouch.new()
+	move_release.index = 21
+	move_release.pressed = false
+	move_release.position = _viewport_position_for(joystick, joystick_center)
+	hud.call("_input", move_release)
+	_expect(hud.move_vector.is_zero_approx(), "Soltar el joystick real debe cortar la entrada de movimiento.")
+	# Let the jump finish, then verify analog walking, full-stick running and natural braking.
+	var tap_jump_apex := player.global_position.y
+	for _air_frame in range(65):
+		await get_tree().physics_frame
+		tap_jump_apex = maxf(tap_jump_apex, player.global_position.y)
+	_expect(player.is_on_floor(), "El jugador debe completar el salto y volver al suelo.")
+	# Holding jump for a short, bounded window must produce a higher arc than tapping.
+	hud.jump_held = true
+	player.request_jump()
+	var held_jump_apex := player.global_position.y
+	for _hold_frame in range(10):
+		await get_tree().physics_frame
+		held_jump_apex = maxf(held_jump_apex, player.global_position.y)
+	hud.jump_held = false
+	for _held_fall_frame in range(65):
+		await get_tree().physics_frame
+		held_jump_apex = maxf(held_jump_apex, player.global_position.y)
+	_expect(player.is_on_floor(), "El salto con altura variable debe terminar y volver al suelo.")
+	_expect(held_jump_apex > tap_jump_apex + 0.20, "Mantener el botón debe producir un salto más alto que tocarlo brevemente.")
+	hud.move_vector = Vector2(0.0, -0.45)
+	for _walk_frame in range(36):
+		await get_tree().physics_frame
+	_expect(player.locomotion_speed > 1.0 and player.locomotion_speed < 4.15, "Una inclinación parcial del joystick debe producir una marcha controlada.")
+	_expect(player.animation_state == &"Walk", "La velocidad intermedia debe utilizar la animación de caminar.")
+	# The mobile sprint control is a separate hold action and must work without
+	# stealing the movement finger or changing the analog stick direction.
+	hud.move_vector = Vector2(0.0, -0.55)
+	var sprint_touch := InputEventScreenTouch.new()
+	sprint_touch.index = 31
+	sprint_touch.pressed = true
+	sprint_touch.position = _viewport_position_for(sprint_button, sprint_button.size * 0.5)
+	hud.call("_input", sprint_touch)
+	_expect(hud.sprint_active, "Mantener CORRER debe activar el sprint del HUD.")
+	for _sprint_frame in range(28):
+		await get_tree().physics_frame
+	_expect(player.locomotion_speed > 3.0, "El sprint debe aumentar la velocidad incluso con una inclinación parcial del joystick.")
+	_expect(player.animation_state == &"Run", "Mantener CORRER debe activar la carrera incluso antes de llevar el stick al máximo.")
+	var sprint_release := InputEventScreenTouch.new()
+	sprint_release.index = 31
+	sprint_release.pressed = false
+	sprint_release.position = _viewport_position_for(sprint_button, sprint_button.size * 0.5)
+	hud.call("_input", sprint_release)
+	_expect(not hud.sprint_active, "Soltar CORRER debe desactivar el sprint.")
+	hud.move_vector = Vector2(0.0, -1.0)
+	for _run_frame in range(36):
+		await get_tree().physics_frame
+	_expect(player.locomotion_speed > 4.15, "El joystick a fondo debe llevar al personaje a correr.")
+	_expect(player.animation_state == &"Run", "La velocidad máxima debe utilizar la animación de carrera.")
+	# While a foot is in stance, its ankle pivot must remain on the captured
+	# world-space support target rather than skating with the moving pelvis.
+	var grounded_locomotion: Node = player.get_node("HumanoidLocomotion")
+	var contact_left_ankle: Node3D = player.get_node("VisualRoot/Pelvis/LeftHip/LeftKnee/LeftAnkle")
+	var contact_right_ankle: Node3D = player.get_node("VisualRoot/Pelvis/RightHip/RightKnee/RightAnkle")
+	var planted_foot_verified := false
+	for _contact_frame in range(24):
+		await get_tree().physics_frame
+		if bool(grounded_locomotion.get("_left_planted")):
+			var left_anchor: Vector3 = grounded_locomotion.get("_left_plant_world")
+			_expect(contact_left_ankle.global_position.distance_to(left_anchor) < 0.12, "El tobillo izquierdo debe conservar su punto de apoyo mientras el cuerpo avanza.")
+			planted_foot_verified = true
+			break
+		if bool(grounded_locomotion.get("_right_planted")):
+			var right_anchor: Vector3 = grounded_locomotion.get("_right_plant_world")
+			_expect(contact_right_ankle.global_position.distance_to(right_anchor) < 0.12, "El tobillo derecho debe conservar su punto de apoyo mientras el cuerpo avanza.")
+			planted_foot_verified = true
+			break
+	_expect(planted_foot_verified, "La marcha debe entrar en una fase de apoyo real.")
+
+	hud.move_vector = Vector2.ZERO
+	for _brake_frame in range(45):
+		await get_tree().physics_frame
+	_expect(player.locomotion_speed < 0.55, "Soltar el joystick debe frenar el cuerpo sin dejarlo deslizar indefinidamente.")
+
+	# A right-side swipe rotates the camera independently from avatar facing.
+	var camera_yaw_before := float(main.get("_camera_yaw"))
+	var viewport_size := get_viewport().get_visible_rect().size
+	var camera_touch := InputEventScreenTouch.new()
+	camera_touch.index = 41
+	camera_touch.pressed = true
+	camera_touch.position = Vector2(viewport_size.x * 0.74, viewport_size.y * 0.50)
+	hud.call("_input", camera_touch)
+	_expect(int(hud.get("_camera_touch_index")) == 41, "El área libre de la derecha debe capturar el dedo para girar la cámara.")
+	var camera_drag := InputEventScreenDrag.new()
+	camera_drag.index = 41
+	camera_drag.position = camera_touch.position + Vector2(44.0, -18.0)
+	hud.call("_input", camera_drag)
+	_expect(absf(float(main.get("_camera_yaw")) - camera_yaw_before) > 0.05, "Deslizar el dedo por la zona derecha debe girar la cámara.")
+	var camera_release := InputEventScreenTouch.new()
+	camera_release.index = 41
+	camera_release.pressed = false
+	hud.call("_input", camera_release)
+	main.set("_camera_yaw", 0.0)
+	main.set("_camera_pitch", 0.0)
+
+
+	_expect(player.get_node_or_null("HumanoidLocomotion") != null, "El avatar debe cargar el controlador de locomoción procedural.")
+	_expect(player.get_node_or_null("VisualRoot/Pelvis/LeftHip/LeftKnee/LeftAnkle") != null, "La pierna debe contener cadera, rodilla y tobillo articulados.")
+	_expect(player.get_node_or_null("VisualRoot/Pelvis/RightHip/RightKnee/RightAnkle") != null, "La segunda pierna debe contener la cadena articulada completa.")
+	_expect(player.get_node_or_null("VisualRoot/Pelvis/TorsoPivot/LeftShoulder/LeftElbow") != null, "El brazo debe contener hombro y codo articulados.")
+	_expect(player.get_node_or_null("VisualRoot/Pelvis/TorsoPivot/RightShoulder/RightElbow") != null, "El segundo brazo debe contener hombro y codo articulados.")
+	var locomotion: Node = player.get_node("HumanoidLocomotion")
+	var left_hip: Node3D = player.get_node("VisualRoot/Pelvis/LeftHip")
+	var left_ankle: Node3D = player.get_node("VisualRoot/Pelvis/LeftHip/LeftKnee/LeftAnkle")
+	var right_ankle: Node3D = player.get_node("VisualRoot/Pelvis/RightHip/RightKnee/RightAnkle")
+	var torso: Node3D = player.get_node("VisualRoot/Pelvis/TorsoPivot")
+	var left_max_height: float = -INF
+	var right_max_height: float = -INF
+	var left_min_height: float = INF
+	var right_min_height: float = INF
+	for _gait_frame in range(90):
+		locomotion.call("update_motion", 0.016, 5.8, &"Run", 0.0)
+		var left_height: float = left_ankle.global_position.y - player.global_position.y
+		var right_height: float = right_ankle.global_position.y - player.global_position.y
+		left_max_height = maxf(left_max_height, left_height)
+		right_max_height = maxf(right_max_height, right_height)
+		left_min_height = minf(left_min_height, left_height)
+		right_min_height = minf(right_min_height, right_height)
+	_expect(left_max_height > 0.20, "El pie izquierdo debe elevarse durante su fase de balanceo.")
+	_expect(right_max_height > 0.20, "El pie derecho debe elevarse durante la fase alterna.")
+	_expect(absf(left_min_height - 0.13) < 0.08, "El pie izquierdo debe recuperar la altura de apoyo.")
+	_expect(absf(right_min_height - 0.13) < 0.08, "El pie derecho debe recuperar la altura de apoyo.")
+	_expect(absf(left_hip.rotation.x) > 0.05, "La locomoción debe resolver una zancada visible al correr.")
+	locomotion.call("update_motion", 0.1, 5.8, &"Run", 0.8)
+	_expect(absf(torso.rotation.z) > 0.04, "El torso debe compensar visualmente un giro rápido.")
+	player.set("facing_yaw", 0.8)
+	player.call("_process", 1.0)
+	var visual_root: Node3D = player.get_node("VisualRoot")
+	_expect(absf(wrapf(visual_root.rotation.y - 0.8 + PI, 0.0, TAU) - PI) < 0.01, "El rig visual debe aplicar la orientación replicada.")
+	# A sudden stop must add a controlled knee bend and backward torso counterbalance.
+	locomotion.call("update_motion", 0.016, 0.0, &"Walk", 0.8)
+	locomotion.call("update_motion", 0.016, 0.0, &"Walk", 0.8)
+	_expect(torso.rotation.x > -0.08, "La frenada debe contrarrestar la inercia inclinando el torso hacia atrás.")
+
+	# When movement stops, both feet must settle back onto the support plane.
+	for _frame_index in range(24):
+		locomotion.call("update_motion", 0.05, 0.0, &"Idle", 0.8)
+	var left_contact_height: float = left_ankle.global_position.y - player.global_position.y
+	var right_contact_height: float = right_ankle.global_position.y - player.global_position.y
+	_expect(absf(left_contact_height - 0.13) < 0.10, "El pie izquierdo debe volver al plano del suelo al detenerse.")
+	_expect(absf(right_contact_height - 0.13) < 0.10, "El pie derecho debe volver al plano del suelo al detenerse.")
+
+	locomotion.call("notify_landing")
+	locomotion.call("update_motion", 0.1, 0.0, &"Land", 0.8)
+	var pelvis: Node3D = player.get_node("VisualRoot/Pelvis")
+	_expect(pelvis.position.y < 1.10, "El aterrizaje debe producir una compresión corporal amortiguada.")
+	var torso_scale_after_landing: Vector3 = torso.scale
+	_expect(torso_scale_after_landing.y < 1.0, "El torso debe comprimirse al absorber el impacto del aterrizaje.")
+
+	# The gait must follow measured capsule displacement, not a smoothed speed
+	# estimate. A stationary body must not cycle its feet in place.
+	var phase_before_step := float(locomotion.get("_phase"))
+	locomotion.call("update_motion", 0.016, 6.0, &"Run", 0.0, Vector3.UP, true, 0.12)
+	var phase_after_step := float(locomotion.get("_phase"))
+	var smoothed_speed_after_step := float(locomotion.get("_smoothed_speed"))
+	var run_progress_after_step := clampf((smoothed_speed_after_step - 2.4) / 3.6, 0.0, 1.0)
+	var run_weight_after_step := run_progress_after_step * run_progress_after_step * (3.0 - 2.0 * run_progress_after_step)
+	var cycle_distance_after_step := lerpf(1.35, 2.55, run_weight_after_step)
+	_expect(absf(wrapf(phase_after_step - phase_before_step, 0.0, TAU) - (0.12 * TAU / cycle_distance_after_step)) < 0.08, "La zancada debe avanzar en proporción a la distancia real recorrida.")
+	var phase_before_stop := float(locomotion.get("_phase"))
+	locomotion.call("update_motion", 0.016, 6.0, &"Run", 0.0, Vector3.UP, true, 0.0)
+	_expect(absf(float(locomotion.get("_phase")) - phase_before_stop) < 0.0001, "Los pies no deben ciclar cuando el cuerpo no se desplaza.")
+
+	# Forward acceleration leans the chest into the movement, while braking
+	# shifts the torso backwards to counterbalance the body mass.
+	player.velocity = Vector3.ZERO
+	locomotion.call("update_motion", 0.016, 0.0, &"Idle", 0.0)
+	player.velocity = Vector3(0.0, 0.0, -5.0)
+	locomotion.call("update_motion", 0.12, 5.0, &"Run", 0.0)
+	var acceleration_lean_pitch := torso.rotation.x
+	_expect(acceleration_lean_pitch < 0.0, "La aceleración hacia delante debe inclinar el torso hacia delante.")
+	player.velocity = Vector3.ZERO
+	locomotion.call("update_motion", 0.12, 0.0, &"Idle", 0.0)
+	_expect(torso.rotation.x > acceleration_lean_pitch, "La frenada debe desplazar el torso hacia atrás para compensar la inercia.")
+
+	# Takeoff anticipation lifts and unloads the hips before the airborne pose.
+	locomotion.call("notify_takeoff")
+	locomotion.call("update_motion", 0.016, 0.0, &"Jump", 0.0, Vector3.UP, false)
+	_expect(float(locomotion.get("_takeoff_amount")) > 0.0, "El salto debe iniciar una anticipación corporal amortiguada.")
+	_expect(pelvis.position.y < 1.10, "La pelvis debe bajar brevemente para preparar la impulsión del salto.")
+
+	# Enter the physical finish zone with the actual player body.
+	player.global_position = Vector3(0.0, 0.0, -54.0)
+	for _finish_frame in range(3):
+		await get_tree().physics_frame
+	_expect(world.call("is_player_at_finish", player), "La zona física de meta debe detectar al jugador que llega dentro de los límites.")
+	var test_respawn_position := Vector3(0.0, 0.0, -32.0)
+	player.set_checkpoint(test_respawn_position)
+	player.respawn(test_respawn_position)
+	_expect(player.global_position.distance_to(test_respawn_position) < 0.01, "El jugador debe reaparecer en el último punto de control guardado.")
+
+	var monitor = PERFORMANCE_MONITOR_SCRIPT.new()
+	monitor.record_frame(0.010)
+	monitor.record_frame(0.020)
+	monitor.record_frame(0.030)
+	var snapshot: Dictionary = monitor.get_snapshot()
+	_expect(int(snapshot["sample_count"]) == 3, "El monitor debe conservar las muestras.")
+	_expect(absf(float(snapshot["frame_ms_avg"]) - 20.0) < 0.01, "La media de frame time debe calcularse correctamente.")
+	_expect(absf(float(snapshot["frame_ms_p95"]) - 30.0) < 0.01, "El P95 debe calcularse correctamente.")
+	_expect(absf(float(snapshot["frame_ms_p99"]) - 30.0) < 0.01, "El P99 debe calcularse correctamente para detectar picos tardíos.")
+	monitor.reset()
+	_expect(int(monitor.get_snapshot()["sample_count"]) == 0, "Reiniciar la telemetría debe descartar las muestras anteriores.")
+	monitor.free()
+
+	main.free()
+	if _failed:
+		push_error("JUNTOS_SMOKE_TEST: FAIL")
+		get_tree().quit(1)
+	else:
+		print("JUNTOS_SMOKE_TEST: PASS")
+		get_tree().quit(0)
+
+
+func _viewport_position_for(control: CanvasItem, local_position: Vector2) -> Vector2:
+	return control.get_global_transform_with_canvas() * local_position
+
+func _expect(condition: bool, message: String) -> void:
+	if condition:
+		return
+	_failed = true
+	push_error("JUNTOS_SMOKE_TEST: " + message)

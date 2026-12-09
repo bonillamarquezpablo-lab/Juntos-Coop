@@ -1,60 +1,46 @@
-# Hoja de ruta
+# Hoja de ruta de Juntos
 
-## Fase 0 — Base reproducible
+## Hito 0.4 — Primera base de juego persistente
+Implementado en esta rama:
+- Perfil local y configuración persistente.
+- Nueva partida y continuar partida.
+- Checkpoints físicos, guardado de posición y reaparición tras caída.
+- Recuerdos persistentes, cronómetro, mejor tiempo y rango de finalización.
+- Ajustes persistentes de movimiento y cámara.
+- Puerta/pulsadores cooperativos, obstáculo físico y zona real de meta.
+- Pruebas automáticas de los nuevos ciclos de progreso.
 
-- Importar el proyecto original y verificar que abre y se ejecuta.
-- Conservar una etiqueta de referencia de la demo recibida.
-- Configurar GitHub Actions para compilar un APK de prueba, sin publicar automáticamente una versión final.
+## Hito 0.5 — Vertical slice de producción
+- Diseñar y terminar un nivel completo con tutorial contextual, curva de dificultad, checkpoints y resultado.
+- Añadir audio de interfaz, movimiento, ambiente, interacción y resultado; incluir controles de volumen.
+- Añadir sistema de interacción reutilizable (mirar/acercarse/interactuar) y objetivos de nivel data-driven.
+- Añadir catálogo de niveles y guardado por ID antes de crear una campaña.
+- Validar todo el recorrido en dos móviles reales y en práctica individual.
 
-**Salida:** compilación reproducible y referencia recuperable.
+## Hito 0.6 — Personajes y mundo de producción
+- Integrar personajes GLB humanoides con Skeleton3D, skinning correcto y clips reales.
+- Retargeting de Idle, Walk, Run, Start, Stop, Turn, Jump, Fall, Land, Interact y celebración.
+- Integrar entorno modular y materiales PBR (base color, normal, roughness, AO y metallic cuando proceda).
+- Añadir vegetación con LOD, colisiones simplificadas, sombras y niebla ajustadas al renderizador Mobile.
+- Crear pipeline de importación y validación de recursos. No sustituir recursos de producción con más geometría procedural.
 
-## Fase 1 — Cooperativo estable en dos móviles
+## Hito 0.7 — Multijugador real y robustez
+- Desplegar servidor online público con dominio y TLS.
+- Probar LAN y online con dos Android físicos, redes distintas y reconexión.
+- Persistir progreso de sesión de forma coherente entre autoridad y cliente.
+- Añadir lobby/múltiples salas solo cuando el servidor de una sala sea estable.
 
-- Ordenar creación y eliminación de jugadores.
-- Definir autoridad de la partida y sincronización de estado.
-- Sincronizar posiciones, animaciones, interruptores, objetos, puertas, puntos de control y victoria.
-- Resolver desconexión y reconexión sin estados contradictorios.
-- Probar físicamente dos Android conectados a la misma Wi-Fi.
+## Hito 0.8 — Ampliación del juego
+- Catálogo de niveles y progresión de campaña.
+- Sistema de logros y recompensas.
+- Personalización de avatar sobre un rig común.
+- Minijuegos cooperativos y retos temporizados.
 
-**Salida:** una partida corta completa en dos teléfonos.
+## Criterios de calidad y publicación
+- No declarar realismo visual sin modelos, materiales y animaciones de producción.
+- Medir CPU/GPU, P50/P95 de frame time, memoria, temperatura y consumo en 15 minutos.
+- Objetivo de 60 FPS en dispositivos compatibles y modo estable de 30 FPS en hardware limitado, sin reducir automáticamente la calidad antes de perfilar.
+- No fusionar a `main` ni publicar una versión como estable hasta que CI y pruebas físicas cubran el flujo completo.
 
-## Fase 2 — Identidad de los jugadores
 
-- Pantalla de perfil y selección de avatar.
-- Personalización modular de color, cara, pelo, ropa y accesorios.
-- Guardado local de los dos perfiles en dispositivos distintos.
-- Replicación del aspecto del avatar en la sesión.
-
-**Salida:** cada persona entra en la partida con su propio personaje.
-
-## Fase 3 — Primer nivel cooperativo
-
-- Una zona de inicio, tutorial y controles táctiles configurables.
-- Un puzle que requiere a los dos jugadores.
-- Obstáculos con reinicio y puntos de control.
-- Objetivo compartido, victoria y repetición.
-
-**Salida:** primera experiencia que ya se puede jugar y disfrutar en pareja.
-
-## Fase 4 — Minijuegos
-
-- Dos o tres pruebas cortas inspiradas en party games de obstáculos, con reglas y escenarios originales.
-- Marcador, tiempo, reinicio rápido y rotación de pruebas.
-
-**Salida:** modo de minijuegos repetible.
-
-## Fase 5 — Sesiones por Internet
-
-- Crear/unirse mediante código privado.
-- Servicio de salas y transporte adecuado para móviles detrás de routers/NAT.
-- Gestionar pérdida de conexión, latencia, reentrada y cierre de sala.
-- Mantener la opción LAN para pruebas locales cuando sea útil.
-
-**Salida:** jugar desde dos redes diferentes, probado con dos dispositivos reales.
-
-## Fase 6 — Contenido y publicación
-
-- Más niveles, habilidades complementarias y progresión.
-- Flujo validado para importar personajes GLB propios.
-- Opciones, accesibilidad, audio y pruebas de rendimiento prolongadas.
-- Compilaciones Android firmadas de forma segura y exportación para PC si procede.
+La matriz completa de sistemas, activos de arte y criterios de aceptación está en docs/PRODUCTION_FOUNDATION.md.

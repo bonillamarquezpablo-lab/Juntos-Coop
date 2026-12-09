@@ -1,43 +1,55 @@
-# Auditoría de la base recibida
+# Auditoría técnica actual de Juntos
 
-Fuente inspeccionada: archivo `juntos.zip` entregado para este proyecto.
+Rama auditada: `feat/persistent-gameplay-foundation` (PR #5).
+Fecha de actualización: 9 de diciembre de 2026.
+Esta es una revisión del código de la rama, no una certificación de publicación.
 
-## Contenido encontrado
+## Sistemas implementados en código
 
-- `project.godot`: proyecto Godot 4, renderizador móvil, límite configurado de 60 FPS y resolución base 1280×720.
-- `main.tscn`: escena principal 3D que instancia `main.gd`.
-- `main.gd`: creación del escenario, menú, dos jugadores, controles táctiles, obstáculos, corazones y lógica básica de conexión.
-- `export_presets.cfg`: preset de exportación Android con arquitectura arm64-v8a e Internet habilitado.
-- `LEEME.txt`: indica Godot 4.7.2, Android, Wi-Fi local, puerto 7777 y objetivo de 60 FPS en Xiaomi Mi 11 Pro.
-- `debug.keystore`: venía dentro del ZIP original; se ha omitido de esta base para no versionar material de firma.
+- **Perfil local:** ConfigFile en `user://juntos_profile.cfg`, ajustes y estado por nivel.
+- **Inventario inicial:** servicio extensible con catálogo, stacks, consumo y reconstrucción del fragmento de memoria a partir de coleccionables persistidos. Los consumibles y llaves están definidos, pero todavía no se obtienen ni usan en el nivel.
+- **Objetivos:** tracker de estados y progreso para abrir la puerta cooperativa, recuperar recuerdos y alcanzar la meta; la sesión restaura el progreso desde snapshots y perfil.
+- **Nueva partida/continuar:** el menú distingue partida pendiente de nivel completado.
+- **Guardado de progreso:** checkpoints, recuerdos, tiempo acumulado, intentos, completaciones y mejor tiempo. El servidor dedicado conserva la autoridad del tiempo de sesión y no escribe perfiles de jugador en su propio almacenamiento.
+- **Checkpoint/reaparición:** dos zonas físicas; los jugadores guardan el punto de reaparición y lo recuperan al caer.
+- **Resultado de nivel:** cronómetro autoritativo de sesión, mejor marca local, cantidad de recuerdos y rango mostrado en el HUD.
+- **Ajustes:** sensibilidad del joystick y respuesta de la cámara, persistentes.
+- **Control de jugador:** joystick, salto de altura variable, aceleración/frenada, gravedad, coyote time, buffer de salto, apoyo en pendientes y locomoción procedural; los avatares remotos también evalúan su animación a partir del movimiento replicado.
+- **Mundo:** escena continua de 1.200 × 1.200 m con campamento central y cuatro regiones; suelo único con colisión, rutas visuales, 480 árboles, 720 arbustos, roble antiguo, 38 cumbres, rocas de estribación, rampa/mirador, océano, espuma, faro, cueva y galería. El recorrido cooperativo conserva obstáculo móvil, dos pulsadores, puerta, tres recuerdos, checkpoints y meta.
+- **Cooperación:** anfitrión LAN, cliente LAN y transporte cliente/servidor WebSocket con código privado y sala de dos jugadores.
+- **Telemetría:** FPS, media/P50/P95/máximo de frame time, objetos, draw calls, primitivas y memoria.
+- **Android:** workflow de CI importa, prueba, exporta y valida APK arm64.
 
-## Lo que ya hace el prototipo
+## Mejoras de rendimiento y comportamiento — 0.8.0
 
-- Crea una pequeña pista con suelo, puerta, barra móvil, botones y objetos coleccionables.
-- Permite crear partida como anfitrión y unirse indicando una IP.
-- Usa `ENetMultiplayerPeer` y RPC para transmitir la posición del jugador.
-- Permite moverse y saltar mediante controles táctiles.
-- La puerta se abre al pisar los dos botones y el nivel termina cuando ambos llegan a la meta.
+- Las transformaciones de jugadores se sincronizan a 30 Hz y el cliente remoto calcula localmente la animación procedural según la distancia y estado replicados; evita que el avatar remoto quede estático.
+- La cámara reutiliza su exclusión de jugador en el raycast y actualiza la obstrucción a intervalos, interpolando hacia un objetivo actualizado cada fotograma.
+- Movimiento con aceleración/frenada más progresiva, control aéreo moderado, salto de altura variable y apoyo constante en pendientes.
+- Iluminación móvil con ciclo día/noche: el sol cambia de azimut y elevación, conserva sombras dinámicas en dos cascadas y transiciona cielo, ambiente y niebla; la luna aporta relleno sin sombras adicionales.
+- Tonemapping filmic y niebla de profundidad; se evita GI/SSAO/niebla volumétrica por coste y compatibilidad.
+- El monitor presenta media, P95, P99 y máximo de frame time; no expone tiempo GPU por no disponer de una medida fiable en esta ruta CI.
 
-## Límites y riesgos técnicos conocidos
+## Mejoras de rendimiento en esta fase
 
-- La conexión está planteada para Wi-Fi local y dirección IP; no hay salas por código, emparejamiento, relay ni servicio de servidor para jugar desde redes distintas.
-- La sincronización actual no debe considerarse multijugador validado: `main.gd` envía posiciones mediante un RPC no fiable ordenado, pero no define una autoridad de partida completa ni sincroniza explícitamente un estado autoritativo para puertas, interruptores, objetos y final de nivel. La creación de los dos jugadores en ambos extremos también necesita verificarse con dos dispositivos reales.
-- La señal `peer_disconnected` provoca un reinicio de la escena completa. No existe todavía una recuperación de sesión ni una reconexión conservando el estado.
-- No hay creador de personajes ni persistencia de avatares.
-- El juego está concentrado prácticamente en un único script (`main.gd`), por lo que habrá que separar responsabilidades gradualmente, sin reescribirlo todo de golpe.
-- No hay campaña, selección de niveles, sistema de progreso, audio, opciones ni sistema de minijuegos.
-- No se recibió ningún workflow de `.github/workflows/`; aunque las notas originales mencionan GitHub Actions y publicación de APKs en Releases, el ZIP no contiene una automatización que permita verificar esa afirmación.
-- No se ha ejecutado el proyecto ni se ha compilado un APK durante esta auditoría. El objetivo de 60 FPS es una meta indicada en las notas, no un rendimiento medido.
+- El seguimiento de cámara mantiene el suavizado por fotograma, pero reduce la consulta forzada de obstáculos a intervalos de 75 ms.
+- La telemetría del HUD se actualiza cada 500 ms, no cada fotograma.
+- Vegetación estática mediante MultiMesh y materiales compartidos.
+- No se reduce la calidad gráfica de forma automática.
 
-## Limitación de esta auditoría
+## Limitaciones importantes
 
-Esta revisión es estática y se basa en los archivos incluidos en `juntos.zip`. No equivale a una ejecución del proyecto, una prueba de red ni una compilación. No se debe presentar la demo como jugable en cooperativo real hasta completar la lista de pruebas.
+- **Visuales:** el personaje continúa siendo un rig geométrico provisional. El mundo es procedural/low-poly: el bosque usa 480 troncos con copas compuestas, 720 arbustos y 32 troncos caídos; las estribaciones agrupan 160 rocas, la costa 104 parches de espuma y la cueva 34 formaciones superiores y 34 inferiores. No es fotorrealista.
+- **Animación:** la locomoción es procedural; no hay Skeleton3D/GLB final ni clips profesionales.
+- **Audio:** todavía no hay banda sonora ni banco de efectos de producción.
+- **Contenido:** solo existe un recorrido de prueba; no hay campaña ni selector de niveles múltiples.
+- **Online:** el protocolo pasa pruebas locales de CI, pero falta VPS/dominio/TLS público, lobby y prueba entre redes reales.
+- **Móviles:** CI no mide GPU, temperatura, consumo, latencia real ni estabilidad de 15 minutos en Android físico. La iluminación calibrada con filmic y sombras en dos cascadas debe revisarse visualmente en pantalla real.
 
-## Próxima revisión técnica
+## Criterio de aceptación
 
-1. Importar y ejecutar con la versión Godot 4.7.x declarada por el proyecto.
-2. Probar anfitrión y cliente en dos teléfonos dentro de la misma Wi-Fi.
-3. Verificar aparición, movimiento, salto, colisiones, interruptores, objetos, desconexión y reconexión.
-4. Medir FPS y tiempos de frame en los dispositivos objetivo.
-5. Solo después, preparar el transporte para partidas por Internet.
+La CI debe pasar importación, smoke tests, progresión, checkpoints, guardado, ajustes, red de dos clientes, exportación y firma del APK. Después se necesita prueba en dos Android reales. La calidad visual requiere una revisión artística con los recursos de producción, no solo pruebas de código.
+
+
+## Plan de producción ampliado
+
+Consultar docs/PRODUCTION_FOUNDATION.md para el inventario de sistemas, arquitectura objetivo, pipeline de arte PBR y presupuestos de rendimiento. La presencia de un sistema en el documento no significa que ya esté implementado.

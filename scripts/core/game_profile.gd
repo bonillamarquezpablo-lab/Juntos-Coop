@@ -1,0 +1,220 @@
+extends Node
+
+const SAVE_PATH: String = "user://juntos_profile.cfg"
+const SCHEMA_VERSION: int = 1
+const DEFAULT_LEVEL_ID: String = "forest_trial_01"
+const DEFAULT_CHECKPOINT_POSITION: Vector3 = Vector3(0.0, 0.0, 2.0)
+
+const DEFAULT_SETTINGS: Dictionary = {
+	"movement_sensitivity": 1.0,
+	"camera_response": 9.0
+}
+
+var _settings: Dictionary = DEFAULT_SETTINGS.duplicate(true)
+var _levels: Dictionary = {}
+
+func _ready() -> void:
+	load_profile()
+
+func load_profile() -> void:
+	var config := ConfigFile.new()
+	var error: Error = config.load(SAVE_PATH)
+	if error == OK:
+		var loaded_settings: Variant = config.get_value("profile", "settings", {})
+		if typeof(loaded_settings) == TYPE_DICTIONARY:
+			for key: String in DEFAULT_SETTINGS:
+				_settings[key] = loaded_settings.get(key, DEFAULT_SETTINGS[key])
+		var loaded_levels: Variant = config.get_value("profile", "levels", {})
+		if typeof(loaded_levels) == TYPE_DICTIONARY:
+			_levels = loaded_levels
+	elif error != ERR_FILE_NOT_FOUND:
+		push_warning("Juntos: no se pudo leer el perfil guardado (%s)." % error_string(error))
+	_apply_settings()
+
+func save_profile() -> Error:
+	var config := ConfigFile.new()
+	config.set_value("profile", "schema_version", SCHEMA_VERSION)
+	config.set_value("profile", "settings", _settings)
+	config.set_value("profile", "levels", _levels)
+	var error: Error = config.save(SAVE_PATH)
+	if error != OK:
+		push_warning("Juntos: no se pudo guardar el perfil (%s)." % error_string(error))
+	return error
+
+func get_setting(key: String, fallback: Variant = null) -> Variant:
+	return _settings.get(key, fallback)
+
+func set_setting(key: String, value: Variant) -> void:
+	match key:
+		"movement_sensitivity":
+			_settings[key] = clampf(float(value), 0.65, 1.25)
+		"camera_response":
+			_settings[key] = clampf(float(value), 4.0, 14.0)
+		_:
+			return
+	_apply_settings()
+	save_profile()
+
+func _apply_settings() -> void:
+	_settings["movement_sensitivity"] = clampf(float(_settings.get("movement_sensitivity", 1.0)), 0.65, 1.25)
+	_settings["camera_response"] = clampf(float(_settings.get("camera_response", 9.0)), 4.0, 14.0)
+
+func _default_level_state() -> Dictionary:
+	return {
+		"started": false,
+		"completed": false,
+		"attempts": 0,
+		"completions": 0,
+		"checkpoint_id": 0,
+		"checkpoint_position": DEFAULT_CHECKPOINT_POSITION,
+		"collectibles": [],
+		"inventory": {},
+		"picked_items": [],
+		"last_time_seconds": 0.0,
+		"elapsed_seconds": 0.0,
+		"best_time_seconds": 0.0,
+		"best_collectibles": 0
+	}
+
+func _level_state(level_id: String) -> Dictionary:
+	if not _levels.has(level_id) or typeof(_levels[level_id]) != TYPE_DICTIONARY:
+		_levels[level_id] = _default_level_state()
+	var state: Dictionary = _levels[level_id]
+	var defaults := _default_level_state()
+	for key: String in defaults:
+		if not state.has(key):
+			state[key] = defaults[key]
+	_levels[level_id] = state
+	return state
+
+func get_level_progress(level_id: String = DEFAULT_LEVEL_ID) -> Dictionary:
+	return _level_state(level_id).duplicate(true)
+
+func has_saved_run(level_id: String = DEFAULT_LEVEL_ID) -> bool:
+	var state := _level_state(level_id)
+	return bool(state.get("started", false)) and not bool(state.get("completed", false))
+
+func begin_new_run(level_id: String = DEFAULT_LEVEL_ID) -> void:
+	var state := _level_state(level_id)
+	state["started"] = true
+	state["completed"] = false
+	state["attempts"] = int(state.get("attempts", 0)) + 1
+	state["checkpoint_id"] = 0
+	state["checkpoint_position"] = DEFAULT_CHECKPOINT_POSITION
+	state["collectibles"] = []
+	state["inventory"] = {}
+	state["picked_items"] = []
+	state["last_time_seconds"] = 0.0
+	state["elapsed_seconds"] = 0.0
+	_levels[level_id] = state
+	save_profile()
+
+func get_checkpoint_id(level_id: String = DEFAULT_LEVEL_ID) -> int:
+	return int(_level_state(level_id).get("checkpoint_id", 0))
+
+func get_checkpoint_position(level_id: String = DEFAULT_LEVEL_ID) -> Vector3:
+	var value: Variant = _level_state(level_id).get("checkpoint_position", DEFAULT_CHECKPOINT_POSITION)
+	return value if value is Vector3 else DEFAULT_CHECKPOINT_POSITION
+
+func record_checkpoint(checkpoint_id: int, position: Vector3, level_id: String = DEFAULT_LEVEL_ID) -> bool:
+	var state := _level_state(level_id)
+	if checkpoint_id <= int(state.get("checkpoint_id", 0)):
+		return false
+	state["started"] = true
+	state["checkpoint_id"] = checkpoint_id
+	state["checkpoint_position"] = position
+	_levels[level_id] = state
+	save_profile()
+	return true
+
+func get_collected_ids(level_id: String = DEFAULT_LEVEL_ID) -> Array[int]:
+	var result: Array[int] = []
+	var values: Variant = _level_state(level_id).get("collectibles", [])
+	if typeof(values) == TYPE_ARRAY:
+		for value: Variant in values:
+			result.append(int(value))
+	return result
+
+func record_collectible(collectible_id: int, level_id: String = DEFAULT_LEVEL_ID) -> bool:
+	var state := _level_state(level_id)
+	var values: Array = state.get("collectibles", [])
+	if values.has(collectible_id):
+		return false
+	values.append(collectible_id)
+	values.sort()
+	state["collectibles"] = values
+	state["started"] = true
+	_levels[level_id] = state
+	save_profile()
+	return true
+
+func get_collected_pickup_ids(level_id: String = DEFAULT_LEVEL_ID) -> Array[int]:
+	var result: Array[int] = []
+	var values: Variant = _level_state(level_id).get("picked_items", [])
+	if typeof(values) == TYPE_ARRAY:
+		for value: Variant in values:
+			result.append(int(value))
+	return result
+
+func record_item_pickup(pickup_id: int, level_id: String = DEFAULT_LEVEL_ID) -> bool:
+	var state := _level_state(level_id)
+	var values: Array = state.get("picked_items", [])
+	if values.has(pickup_id):
+		return false
+	values.append(pickup_id)
+	values.sort()
+	state["picked_items"] = values
+	_levels[level_id] = state
+	save_profile()
+	return true
+
+func get_inventory_snapshot(level_id: String = DEFAULT_LEVEL_ID) -> Dictionary:
+	var snapshot: Variant = _level_state(level_id).get("inventory", {})
+	return snapshot.duplicate(true) if typeof(snapshot) == TYPE_DICTIONARY else {}
+
+func set_inventory_item_count(item_id: StringName, quantity: int, level_id: String = DEFAULT_LEVEL_ID) -> void:
+	var state := _level_state(level_id)
+	var inventory: Dictionary = state.get("inventory", {})
+	if quantity <= 0:
+		inventory.erase(String(item_id))
+	else:
+		inventory[String(item_id)] = quantity
+	state["inventory"] = inventory
+	_levels[level_id] = state
+	save_profile()
+
+func get_elapsed_seconds(level_id: String = DEFAULT_LEVEL_ID) -> float:
+	return maxf(float(_level_state(level_id).get("elapsed_seconds", 0.0)), 0.0)
+
+func save_elapsed_seconds(elapsed_seconds: float, level_id: String = DEFAULT_LEVEL_ID) -> void:
+	var state := _level_state(level_id)
+	if not bool(state.get("started", false)) or bool(state.get("completed", false)):
+		return
+	state["elapsed_seconds"] = maxf(elapsed_seconds, float(state.get("elapsed_seconds", 0.0)))
+	_levels[level_id] = state
+	save_profile()
+
+func complete_level(
+	elapsed_seconds: float,
+	collectibles_found: int,
+	level_id: String = DEFAULT_LEVEL_ID
+) -> Dictionary:
+	var state := _level_state(level_id)
+	if bool(state.get("completed", false)):
+		return state.duplicate(true)
+	var safe_time := maxf(elapsed_seconds, 0.0)
+	var previous_best := float(state.get("best_time_seconds", 0.0))
+	state["started"] = false
+	state["completed"] = true
+	state["completions"] = int(state.get("completions", 0)) + 1
+	state["last_time_seconds"] = safe_time
+	if previous_best <= 0.0 or safe_time < previous_best:
+		state["best_time_seconds"] = safe_time
+	state["best_collectibles"] = maxi(int(state.get("best_collectibles", 0)), collectibles_found)
+	_levels[level_id] = state
+	save_profile()
+	return state.duplicate(true)
+
+func clear_level_progress(level_id: String = DEFAULT_LEVEL_ID) -> void:
+	_levels.erase(level_id)
+	save_profile()

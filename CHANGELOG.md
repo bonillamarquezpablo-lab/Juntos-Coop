@@ -1,14 +1,138 @@
-# Registro de cambios
+# Cambios
 
-## 0.1.0 — Base recibida y documentada
+## 0.8.1 — Ciclo día/noche y luz dinámica
+- Añade un ciclo solar continuo de 30 minutos por día de juego, con salida, cenit y puesta de sol graduales.
+- Actualiza la dirección y energía del sol, el cielo procedural, la iluminación ambiental y la niebla; mantiene sombras dinámicas en dos cascadas.
+- Añade relleno lunar nocturno sin sombras para evitar un segundo mapa de sombras en móviles.
+- Actualiza Android/iOS a 0.8.1 (build 20), sin retirar contenido ni reducir la densidad visual.
 
-- Se conserva el prototipo original de Godot recibido en `juntos.zip`.
-- Se añade documentación de diseño, auditoría técnica, hoja de ruta y pruebas.
-- Se definen reglas comunes para Claude y ChatGPT/Codex.
-- Se excluyen del repositorio los archivos de firma y los keystores.
+## 0.8.0 — Rendimiento, animación, física e iluminación
+- Corrige un fallo de presentación cooperativa: los avatares remotos ahora actualizan su locomoción procedural a partir de la posición, velocidad y estado replicados; antes el controlador de animación solo avanzaba en el jugador propietario.
+- Aumenta la frecuencia de sincronización de transformaciones de 20 a 30 Hz para reducir el salto visible entre actualizaciones de red.
+- Añade salto de altura variable: una pulsación corta corta la subida y mantener el botón modula la gravedad durante una ventana limitada.
+- Ajusta aceleración, frenada y control en el aire para dar más inercia al movimiento; estabiliza el apoyo en pendientes con velocidad constante, ajuste de suelo y un límite de inclinación más estricto.
+- Reduce la reconstrucción repetida de excepciones del raycast de cámara y mantiene un objetivo de cámara continuo entre consultas de oclusión.
+- Recalibra la iluminación móvil: luz direccional cálida, sombras en dos cascadas, relleno ambiental menos plano, tonemapping filmic y niebla de profundidad más sutil.
+- Añade P99 al monitor de frame time y muestra media/P95/P99/pico en las métricas.
+- Amplía las pruebas para salto variable, animación remota, apoyo en pendientes, sombras, tonemapping y percentiles.
+- No añade contenido decorativo ni elimina mecánicas; mantiene el renderizador Mobile y la densidad visual.
+- Actualiza Android/iOS a 0.8.0 (build 19).
 
-## Revisión inicial del prototipo
+## 0.7.0 — Más vida en los cuatro biomas
+- El bosque sube de 320 a 480 árboles regionales agrupados; cada árbol usa copas compuestas para romper la repetición visual.
+- Añade 720 arbustos de sotobosque y 32 troncos caídos, todos agrupados en MultiMesh y sin colisiones decorativas.
+- Añade 160 rocas de transición en las estribaciones de montaña, sin invadir el corredor físico de ascenso.
+- Incorpora 104 parches de espuma para hacer más legible la línea de costa.
+- Añade 34 estalagmitas y 34 estalactitas en las profundidades, manteniendo despejado el centro del túnel.
+- Amplía las pruebas de regresión para verificar cantidad de vegetación, detalles de montaña, costa y cueva.
+- Mantiene el mundo único de 1.200 × 1.200 metros, el campamento, las rutas, los sistemas cooperativos y el renderizador Mobile.
+- Actualiza Android/iOS a 0.7.0 (build 18).
 
-- Se documentan límites de sincronización detectados en el código original.
-- Se conserva el objetivo de Android y Godot 4.7.2 señalado en las notas de origen, sin afirmar que el proyecto se haya ejecutado o compilado.
-- Se aclara que el repositorio actual es público y que no deben subirse secretos ni materiales de firma.
+## 0.6.0 — Gran territorio de exploración
+- Amplía el mundo continuo de 520 × 520 a 1.200 × 1.200 metros, manteniendo el campamento central, los cuatro biomas y el circuito cooperativo en la misma escena.
+- Aleja y amplía bosque, montañas, costa y profundidades; las rutas desde el campamento son más largas y anchas para que los biomas se sientan como destinos y no como decorados pegados al recorrido.
+- Aumenta el bosque regional a 320 árboles instanciados en MultiMesh y añade el Roble Antiguo como referencia visual.
+- Amplía la cordillera a 38 cumbres, añade una rampa física ascendente y un mirador con baliza en la cima.
+- Extiende el océano y la línea rocosa; incorpora un faro como hito de orientación.
+- Alarga la cueva y abre una galería lateral con suelo, paredes y techo físicos.
+- Amplía el plano lejano de la cámara y ajusta la niebla de profundidad al nuevo alcance sin reducir la calidad del renderizador Mobile ni retirar sistemas existentes.
+- Amplía las pruebas de regresión para tamaño del mapa, separación de biomas, densidad de vegetación, ascenso de montaña, faro, galería y alcance de cámara.
+- Incrementa Android/iOS a 0.6.0 (build 17).
+
+## 0.5.0 — Un mundo continuo para explorar
+- Amplía el escenario de una pista lineal a un territorio continuo de 520 × 520 metros, con un único suelo de colisión compartido.
+- Sitúa un campamento central con refugios y hoguera iluminada como punto de orientación y reunión.
+- Conecta mediante cuatro rutas el bosque, las montañas, la costa y la entrada a las profundidades; no hay cambio de escena entre regiones.
+- Añade un bosque regional de 128 árboles agrupados con MultiMesh, cumbres montañosas instanciadas, superficie oceánica animada, rocas de costa y una sala de cueva con techo y paredes con colisión.
+- Amplía el plano de visión y la niebla de profundidad para que la cámara pueda mostrar el nuevo territorio.
+- Conserva el recorrido cooperativo anterior, sus pulsadores, puerta, obstáculos, coleccionables, checkpoints y meta dentro del mismo mundo.
+- Añade pruebas de regresión para la escala del mapa, el suelo continuo, las cuatro rutas y los elementos principales de cada región.
+- Incrementa Android/iOS a 0.5.0 (build 16).
+
+## 0.4.6 — Física corporal y animación natural
+- El ciclo de zancada se sincroniza con la distancia horizontal que realmente recorre el cuerpo después de resolver `move_and_slide()`; no hace correr los pies cuando la cápsula no se mueve.
+- Aceleración longitudinal y lateral calculadas en el marco local del personaje para inclinar torso y pelvis en aceleraciones, frenadas y giros.
+- Anticipación de salto con compresión de pelvis, aterrizaje amortiguado y pequeños impulsos de contacto por pie.
+- IK de dos segmentos conserva exactamente el punto de apoyo del pie; la compresión corporal absorbe los impactos sin forzar ángulos de rodilla que desplacen el tobillo.
+- El rig se actualiza después de resolver la física y cambiar el estado de animación, evitando un fotograma de retraso en salto y aterrizaje.
+- Pruebas nuevas para sincronización de zancada por desplazamiento, quietud sin ciclos de pie, inclinación al acelerar y frenar, anticipación de salto y compresión de aterrizaje.
+
+## 0.4.5 — Responsive controls
+## 0.4.5 — Responsive controls
+- Joystick analógico con zona muerta más precisa y curva de respuesta para dosificar mejor la marcha.
+- Movimiento relativo a la orientación independiente de la cámara; giro del personaje más inmediato y frenada más firme.
+- Botón de sprint independiente, cámara táctil por arrastre y entrada de mando con stick izquierdo y derecho.
+- Acciones de salto, sprint, movimiento y cámara organizadas en un InputMap común para ampliar los controles sin duplicar la locomoción.
+- Pruebas de precisión del joystick, direcciones relativas a cámara, sprint, cámara táctil, multitáctil y cooperativo.
+
+## 0.4.4 — Natural realism pass
+- Bosque con siluetas diferenciadas de árboles frondosos y coníferas, con variación determinista de escala y follaje mediante MultiMesh.
+- Suelo y camino con texturas procedurales sin costuras y varias escalas de detalle; se conservan materiales compartidos y renderizado móvil.
+- Luz exterior cálida, sombras algo más suaves y niebla de profundidad más sutil para mejorar la lectura de la distancia.
+- Cámara de tercera persona más baja y cercana, con encuadre detrás de la dirección del personaje y detección de obstáculos existente.
+- No se eliminan sistemas de juego, colisiones, objetos ni densidad de vegetación lateral.
+
+# Changelog
+
+## 0.4.3-natural-forest-pass — menú, sistemas de juego y entorno
+- Consolida el menú principal visual y navegación por pantallas para Jugar, Multijugador y Ajustes.
+- Añade inventario inicial y tracker de objetivos conectados a los recuerdos, puerta, sesiones y meta.
+- Incorpora bancos de suelo de bosque, variación por instancia, 2.800 briznas agrupadas con viento y niebla ligera.
+- Mantiene la calidad del renderizador Mobile y evita crear nodos/colliders por brizna.
+- No se declara fotorrealismo: el personaje humano final, árboles escaneados y texturas PBR fotográficas siguen pendientes.
+
+
+## 0.4.3-natural-forest-pass — atmósfera y vegetación agrupada
+- Añade suelo de bosque a ambos lados del camino para integrar las barandillas con el entorno.
+- Añade 2.800 instancias de hierba agrupadas en un único MultiMesh, con un shader de viento sutil y sin sombras individuales.
+- Añade variación de tintes en troncos, copas y rocas manteniendo los árboles y rocas en lotes MultiMesh.
+- Ajusta la iluminación ambiental para recibir luz del cielo y añade niebla de profundidad suave, sin niebla volumétrica.
+- Amplía las pruebas para verificar densidad de hierba, bancos de suelo y atmósfera.
+- Este pase mejora la naturalidad del escenario existente; no sustituye todavía los modelos humanos, árboles escaneados ni texturas PBR fotográficas que faltan para fotorrealismo.
+
+
+## 0.4.2-inventory-objectives — inventario y objetivos conectados
+- Añade un servicio de inventario extensible con catálogo, acumulación, consumo, límites de stack y snapshot.
+- Reconstruye el inventario de recuerdos a partir de los coleccionables guardados y de los snapshots de sesión.
+- Añade un gestor de objetivos con progreso, finalización, restauración y orden cooperativo/individual.
+- Conecta recogidas, apertura de puerta, snapshots y victoria a los objetivos e inventario.
+- Añade pruebas de regresión para cantidades, consumo, progreso de misión y reconstrucción de estado.
+
+## 0.4.1-modern-menu — menú principal rediseñado
+- Sustituye la pantalla inicial cargada de botones y campos técnicos por una portada visual con una acción principal JUGAR y accesos secundarios MULTIJUGADOR y AJUSTES.
+- Mueve continuar/nueva partida, conexión por Wi-Fi y conexión online a pasos separados y fáciles de entender.
+- Añade una portada con jerarquía visual, paleta de color, fondo atmosférico, paneles y botones táctiles de alto contraste.
+- Añade un diseño adaptable entre orientación horizontal y vertical.
+- Añade controles accesibles para sensibilidad del joystick y respuesta de cámara desde el menú.
+- Amplía las pruebas para verificar navegación de páginas y que los campos de red no saturen el inicio.
+
+
+## 0.4.0-game-systems-foundation — perfil, progreso y ciclo completo de nivel
+- Completa la salida del HUD con tiempo de partida, récord, progreso y rango de finalización.
+- Corrige la sincronización del cronómetro autoritativo en el servidor dedicado y en los snapshots de clientes que se incorporan tarde.
+- Evita que el servidor dedicado escriba un perfil local como si fuera el perfil del jugador.
+- Añade `GameProfile` como autoload con guardado local versionado.
+- Guarda ajustes de sensibilidad del joystick y respuesta de cámara.
+- Añade nueva partida y continuar desde el menú.
+- Añade dos zonas físicas de checkpoint y respawn desde la última posición guardada.
+- Persiste recuerdos recogidos y tiempo de la partida para poder reanudar el recorrido.
+- Añade cronómetro, mejor marca, registro de intentos/completaciones y rango al terminar.
+- Añade ajustes de movimiento/cámara en el menú de pausa.
+- Reduce la frecuencia de comprobación forzada de obstáculos de cámara sin quitar el suavizado.
+- Amplía las pruebas CI para perfil, progreso, checkpoints, configuración y recuperación.
+- Documenta el pipeline necesario para pasar de la maqueta low-poly a personajes y entornos de producción. No se declara fotorrealismo: los modelos y clips definitivos siguen pendientes.
+
+## 0.3.2-world-systems-and-posture — postura, pulsadores y meta funcionales
+- Eleva la pelvis y ajusta la cápsula de colisión y la posición del pie para alinear mejor la longitud de la pierna con el apoyo; reduce la flexión permanente de rodillas en reposo.
+- Reduce la elevación del pie y acorta el paso provisional para transiciones menos exageradas.
+- Los pulsadores ahora muestran claramente cuándo están pisados, con luz y movimiento propios; el estado se replica a ambos jugadores sin enviar mensajes redundantes cada fotograma.
+- La meta dispone de un área física de llegada; la victoria deja de depender solo de cruzar una coordenada global.
+- El obstáculo móvil sincroniza su transform con la física para mantener la colisión junto a la barra visible.
+- El personaje continúa siendo provisional; se mantiene pendiente la integración de un GLB humanoide con animaciones reales.
+
+## 0.3.1-grounded-motion-camera-preview — zancada por distancia y cámara con colisión
+- Sincroniza la fase de marcha con la distancia recorrida.
+- Añade apoyo de pie aproximado y consulta del suelo solo al comenzar el apoyo.
+- Ejecuta el IK en el ciclo de física.
+- Añade resolución de obstáculos para la cámara de tercera persona.
+

@@ -1,0 +1,568 @@
+extends CanvasLayer
+class_name GameHUD
+
+signal jump_requested
+signal pause_toggled(is_paused: bool)
+signal return_to_menu_requested
+signal use_healing_item_requested
+signal camera_look_changed(delta: Vector2)
+
+const JOYSTICK_SCRIPT = preload("res://scripts/ui/virtual_joystick.gd")
+
+var move_vector: Vector2 = Vector2.ZERO
+var sprint_active: bool = false
+var is_paused: bool = false
+var _jump_pending: bool = false
+var jump_held: bool = false
+var _jump_touch_index: int = -1
+var _move_touch_index: int = -1
+var _sprint_touch_index: int = -1
+var _camera_touch_index: int = -1
+var _camera_last_position: Vector2 = Vector2.ZERO
+var _jump_mouse_active: bool = false
+var _sprint_mouse_active: bool = false
+var _camera_mouse_active: bool = false
+var _status_label: Label
+var _run_label: Label
+var _metrics_label: Label
+var _inventory_label: Label
+var _health_bar: ProgressBar
+var _health_label: Label
+var _healing_button: Button
+var _objective_label: Label
+var _pause_panel: PanelContainer
+var _root: Control
+var _joystick: Control
+var _jump_button: Button
+var _sprint_button: Button
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_root = Control.new()
+	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_root)
+
+	var header := PanelContainer.new()
+	header.position = Vector2(24.0, 20.0)
+	header.custom_minimum_size = Vector2(390.0, 104.0)
+	header.add_theme_stylebox_override("panel", _hud_panel_style())
+	_root.add_child(header)
+	var header_column := VBoxContainer.new()
+	header_column.add_theme_constant_override("separation", 3)
+	header.add_child(header_column)
+	_status_label = Label.new()
+	_status_label.text = "JUNTOS · NIVEL 01"
+	_status_label.add_theme_font_size_override("font_size", 17)
+	_status_label.add_theme_color_override("font_color", Color("#fff1d2"))
+	header_column.add_child(_status_label)
+	_run_label = Label.new()
+	_run_label.name = "RunStatus"
+	_run_label.text = "Tiempo 00:00 · Punto 0 · Recuerdos 0/3"
+	_run_label.add_theme_font_size_override("font_size", 11)
+	_run_label.add_theme_color_override("font_color", Color("#8ed7ca"))
+	header_column.add_child(_run_label)
+	_objective_label = Label.new()
+	_objective_label.text = "Encuentra a tu compañero y activa los dos pulsadores."
+	_objective_label.add_theme_font_size_override("font_size", 13)
+	_objective_label.add_theme_color_override("font_color", Color("#b8d5d3"))
+	header_column.add_child(_objective_label)
+
+	_metrics_label = Label.new()
+	_metrics_label.custom_minimum_size = Vector2(680.0, 24.0)
+	_metrics_label.offset_left = 26.0
+	_metrics_label.offset_top = 132.0
+	_metrics_label.add_theme_font_size_override("font_size", 12)
+	_metrics_label.add_theme_color_override("font_color", Color("#d4e4e0"))
+	_metrics_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_metrics_label)
+
+	var inventory_panel := PanelContainer.new()
+	inventory_panel.name = "InventoryPanel"
+	inventory_panel.anchor_left = 1.0
+	inventory_panel.anchor_right = 1.0
+	inventory_panel.offset_left = -228.0
+	inventory_panel.offset_right = -24.0
+	inventory_panel.offset_top = 94.0
+	inventory_panel.offset_bottom = 214.0
+	inventory_panel.add_theme_stylebox_override("panel", _hud_panel_style())
+	_root.add_child(inventory_panel)
+	var inventory_column := VBoxContainer.new()
+	inventory_column.add_theme_constant_override("separation", 4)
+	inventory_panel.add_child(inventory_column)
+	_health_label = Label.new()
+	_health_label.text = "VIDA 100%"
+	_health_label.add_theme_font_size_override("font_size", 10)
+	_health_label.add_theme_color_override("font_color", Color("#f3bd68"))
+	inventory_column.add_child(_health_label)
+	_health_bar = ProgressBar.new()
+	_health_bar.name = "HealthBar"
+	_health_bar.min_value = 0.0
+	_health_bar.max_value = 100.0
+	_health_bar.value = 100.0
+	_health_bar.custom_minimum_size.y = 8.0
+	_health_bar.show_percentage = false
+	inventory_column.add_child(_health_bar)
+	_inventory_label = Label.new()
+	_inventory_label.name = "InventoryStatus"
+	_inventory_label.add_theme_font_size_override("font_size", 12)
+	_inventory_label.add_theme_color_override("font_color", Color("#a8e7d4"))
+	inventory_column.add_child(_inventory_label)
+	_healing_button = Button.new()
+	_healing_button.name = "UseHerbButton"
+	_healing_button.text = "USAR HIERBA  ·  +40 VIDA"
+	_healing_button.custom_minimum_size.y = 30.0
+	_healing_button.add_theme_font_size_override("font_size", 10)
+	_healing_button.add_theme_stylebox_override("normal", _hud_button_style())
+	_healing_button.add_theme_stylebox_override("hover", _hud_button_style(true))
+	_healing_button.pressed.connect(func() -> void: use_healing_item_requested.emit())
+	inventory_column.add_child(_healing_button)
+	update_inventory(InventoryService.get_inventory())
+	update_health(100, 100)
+
+	var pause_button := Button.new()
+	pause_button.name = "PauseButton"
+	pause_button.text = "Ⅱ"
+	pause_button.anchor_left = 1.0
+	pause_button.anchor_right = 1.0
+	pause_button.offset_left = -86.0
+	pause_button.offset_right = -24.0
+	pause_button.offset_top = 22.0
+	pause_button.offset_bottom = 84.0
+	pause_button.add_theme_font_size_override("font_size", 26)
+	pause_button.add_theme_stylebox_override("normal", _hud_button_style())
+	pause_button.add_theme_stylebox_override("hover", _hud_button_style(true))
+	pause_button.pressed.connect(_toggle_pause)
+	_root.add_child(pause_button)
+
+	_joystick = JOYSTICK_SCRIPT.new()
+	_joystick.name = "VirtualJoystick"
+	_joystick.anchor_left = 0.0
+	_joystick.anchor_right = 0.0
+	_joystick.anchor_top = 1.0
+	_joystick.anchor_bottom = 1.0
+	_joystick.offset_left = 30.0
+	_joystick.offset_right = 234.0
+	_joystick.offset_top = -234.0
+	_joystick.offset_bottom = -30.0
+	_joystick.value_changed.connect(_on_joystick_value_changed)
+	_root.add_child(_joystick)
+	# Android touch is captured once by this HUD so the movement finger and
+	# jump finger cannot compete with the joystick's own input callback.
+	if OS.get_name() == "Android" or OS.get_name() == "iOS":
+		_joystick.set_process_input(false)
+
+	_jump_button = Button.new()
+	_jump_button.name = "JumpButton"
+	_jump_button.text = "↑\nSALTAR"
+	_jump_button.anchor_left = 1.0
+	_jump_button.anchor_right = 1.0
+	_jump_button.anchor_top = 1.0
+	_jump_button.anchor_bottom = 1.0
+	_jump_button.offset_left = -204.0
+	_jump_button.offset_right = -30.0
+	_jump_button.offset_top = -136.0
+	_jump_button.offset_bottom = -30.0
+	_jump_button.custom_minimum_size = Vector2(174.0, 106.0)
+	_jump_button.add_theme_font_size_override("font_size", 19)
+	_jump_button.add_theme_color_override("font_color", Color("#172934"))
+	_jump_button.add_theme_stylebox_override("normal", _jump_style())
+	_jump_button.add_theme_stylebox_override("hover", _jump_style(true))
+	_jump_button.add_theme_stylebox_override("pressed", _jump_style(true))
+	_jump_button.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_jump_button.focus_mode = Control.FOCUS_NONE
+	_root.add_child(_jump_button)
+
+	_sprint_button = Button.new()
+	_sprint_button.name = "SprintButton"
+	_sprint_button.text = "⚡\nCORRER"
+	_sprint_button.anchor_left = 1.0
+	_sprint_button.anchor_right = 1.0
+	_sprint_button.anchor_top = 1.0
+	_sprint_button.anchor_bottom = 1.0
+	_sprint_button.offset_left = -304.0
+	_sprint_button.offset_right = -218.0
+	_sprint_button.offset_top = -116.0
+	_sprint_button.offset_bottom = -30.0
+	_sprint_button.custom_minimum_size = Vector2(86.0, 86.0)
+	_sprint_button.add_theme_font_size_override("font_size", 13)
+	_sprint_button.add_theme_color_override("font_color", Color("#fff1d2"))
+	_sprint_button.add_theme_stylebox_override("normal", _sprint_style(false))
+	_sprint_button.add_theme_stylebox_override("hover", _sprint_style(true))
+	_sprint_button.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sprint_button.focus_mode = Control.FOCUS_NONE
+	_root.add_child(_sprint_button)
+
+	_build_pause_panel()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_clear_control_state()
+
+# Touch is handled explicitly in viewport coordinates. The jump button is
+# visual-only so it works independently of mouse-emulation settings on Android.
+func _input(event: InputEvent) -> void:
+	if is_paused or not is_instance_valid(_jump_button) or not _jump_button.is_visible_in_tree():
+		return
+
+	if event is InputEventScreenTouch:
+		var touch := event as InputEventScreenTouch
+		if touch.index == _move_touch_index:
+			if not touch.pressed or touch.canceled:
+				_move_touch_index = -1
+				_joystick.call("release_external_touch")
+			else:
+				_joystick.call("update_from_viewport_position", touch.position)
+			get_viewport().set_input_as_handled()
+		elif touch.index == _jump_touch_index:
+			if not touch.pressed or touch.canceled:
+				_release_jump_touch(touch.index)
+			get_viewport().set_input_as_handled()
+		elif touch.index == _sprint_touch_index:
+			if not touch.pressed or touch.canceled:
+				_release_sprint_touch(touch.index)
+			get_viewport().set_input_as_handled()
+		elif touch.index == _camera_touch_index:
+			if not touch.pressed or touch.canceled:
+				_camera_touch_index = -1
+			get_viewport().set_input_as_handled()
+		elif touch.pressed and not touch.canceled:
+			if _move_touch_index == -1 and is_instance_valid(_joystick):
+				var stick_position := _joystick.make_canvas_position_local(touch.position)
+				if Rect2(Vector2.ZERO, _joystick.size).has_point(stick_position):
+					_move_touch_index = touch.index
+					_joystick.call("set_external_touch_active", true)
+					_joystick.call("update_from_viewport_position", touch.position)
+					get_viewport().set_input_as_handled()
+					return
+			if _jump_touch_index == -1:
+				var jump_position := _jump_button.make_canvas_position_local(touch.position)
+				if Rect2(Vector2.ZERO, _jump_button.size).has_point(jump_position):
+					_jump_touch_index = touch.index
+					_press_jump()
+					get_viewport().set_input_as_handled()
+					return
+			if _sprint_touch_index == -1 and is_instance_valid(_sprint_button):
+				var sprint_position := _sprint_button.make_canvas_position_local(touch.position)
+				if Rect2(Vector2.ZERO, _sprint_button.size).has_point(sprint_position):
+					_sprint_touch_index = touch.index
+					_set_sprint_active(true)
+					get_viewport().set_input_as_handled()
+					return
+			if _camera_touch_index == -1 and _is_camera_touch_position(touch.position):
+				_camera_touch_index = touch.index
+				_camera_last_position = touch.position
+				get_viewport().set_input_as_handled()
+
+	elif event is InputEventScreenDrag:
+		var drag := event as InputEventScreenDrag
+		if drag.index == _move_touch_index and _move_touch_index != -1:
+			_joystick.call("update_from_viewport_position", drag.position)
+			get_viewport().set_input_as_handled()
+		elif drag.index == _camera_touch_index and _camera_touch_index != -1:
+			var look_delta := drag.position - _camera_last_position
+			_camera_last_position = drag.position
+			if look_delta.length_squared() > 0.0:
+				camera_look_changed.emit(look_delta)
+			get_viewport().set_input_as_handled()
+
+	elif event is InputEventMouseButton and OS.get_name() != "Android" and OS.get_name() != "iOS":
+		var mouse_button := event as InputEventMouseButton
+		if mouse_button.button_index == MOUSE_BUTTON_LEFT:
+			if mouse_button.pressed and not _jump_mouse_active:
+				var jump_position := _jump_button.make_canvas_position_local(mouse_button.position)
+				if Rect2(Vector2.ZERO, _jump_button.size).has_point(jump_position):
+					_jump_mouse_active = true
+					_press_jump()
+					get_viewport().set_input_as_handled()
+					return
+				var sprint_position := _sprint_button.make_canvas_position_local(mouse_button.position)
+				if Rect2(Vector2.ZERO, _sprint_button.size).has_point(sprint_position):
+					_sprint_mouse_active = true
+					_set_sprint_active(true)
+					get_viewport().set_input_as_handled()
+			elif not mouse_button.pressed:
+				if _jump_mouse_active:
+					_release_jump_mouse()
+				if _sprint_mouse_active:
+					_release_sprint_mouse()
+				get_viewport().set_input_as_handled()
+		elif mouse_button.button_index == MOUSE_BUTTON_RIGHT:
+			if mouse_button.pressed and not _camera_mouse_active and _is_camera_touch_position(mouse_button.position):
+				_camera_mouse_active = true
+				_camera_last_position = mouse_button.position
+				get_viewport().set_input_as_handled()
+			elif not mouse_button.pressed and _camera_mouse_active:
+				_camera_mouse_active = false
+				get_viewport().set_input_as_handled()
+
+	elif event is InputEventMouseMotion and _camera_mouse_active and OS.get_name() != "Android" and OS.get_name() != "iOS":
+		var mouse_motion := event as InputEventMouseMotion
+		var look_delta := mouse_motion.position - _camera_last_position
+		_camera_last_position = mouse_motion.position
+		if look_delta.length_squared() > 0.0:
+			camera_look_changed.emit(look_delta)
+		get_viewport().set_input_as_handled()
+
+func _is_camera_touch_position(viewport_position: Vector2) -> bool:
+	var viewport_size := get_viewport().get_visible_rect().size
+	var camera_region := Rect2(
+		Vector2(viewport_size.x * 0.48, viewport_size.y * 0.30),
+		Vector2(viewport_size.x * 0.50, viewport_size.y * 0.48)
+	)
+	return camera_region.has_point(viewport_position)
+
+func _set_sprint_active(active: bool) -> void:
+	sprint_active = active
+	if not is_instance_valid(_sprint_button):
+		return
+	_sprint_button.text = "⚡\nCORRIENDO" if active else "⚡\nCORRER"
+	_sprint_button.add_theme_stylebox_override("normal", _sprint_style(active))
+	_sprint_button.add_theme_stylebox_override("hover", _sprint_style(active))
+
+func _release_sprint_touch(index: int) -> void:
+	if index != _sprint_touch_index:
+		return
+	_sprint_touch_index = -1
+	_set_sprint_active(false)
+
+func _release_sprint_mouse() -> void:
+	_sprint_mouse_active = false
+	_set_sprint_active(false)
+
+func _press_jump() -> void:
+	if is_paused:
+		return
+	jump_held = true
+	_jump_pending = true
+	_jump_button.modulate = Color(0.78, 1.0, 0.93, 1.0)
+	jump_requested.emit()
+
+func _release_jump_touch(index: int) -> void:
+	if index != _jump_touch_index:
+		return
+	_jump_touch_index = -1
+	jump_held = false
+	_jump_button.modulate = Color.WHITE
+
+func _release_jump_mouse() -> void:
+	_jump_mouse_active = false
+	jump_held = false
+	_jump_button.modulate = Color.WHITE
+
+func consume_jump_request() -> bool:
+	var requested := _jump_pending
+	_jump_pending = false
+	return requested
+
+func update_metrics(snapshot: Dictionary, player_count: int, hearts_collected: int) -> void:
+	if not is_instance_valid(_metrics_label):
+		return
+	var fps := int(snapshot.get("fps", 0))
+	var average_ms := float(snapshot.get("frame_ms_avg", 0.0))
+	var p95_ms := float(snapshot.get("frame_ms_p95", 0.0))
+	var p99_ms := float(snapshot.get("frame_ms_p99", 0.0))
+	var max_ms := float(snapshot.get("frame_ms_max", 0.0))
+	var render_objects := int(snapshot.get("render_objects", 0))
+	var draw_calls := int(snapshot.get("draw_calls", 0))
+	var memory_mb := float(snapshot.get("static_memory_mb", 0.0))
+	_metrics_label.text = "%d FPS · %.1f ms media · P95 %.1f · P99 %.1f · Pico %.1f · Draw %d · %.0f MB" % [fps, average_ms, p95_ms, p99_ms, max_ms, draw_calls, memory_mb]
+
+func set_network_status(message: String) -> void:
+	if is_instance_valid(_objective_label):
+		_objective_label.text = message
+
+func set_objective(message: String) -> void:
+	set_network_status(message)
+
+func bind_player(player: PlayerAvatar) -> void:
+	if not is_instance_valid(player):
+		return
+	if not player.health_changed.is_connected(update_health):
+		player.health_changed.connect(update_health)
+	update_health(player.health, PlayerAvatar.MAX_HEALTH)
+
+func update_health(current_health: int, maximum_health: int) -> void:
+	if is_instance_valid(_health_bar):
+		_health_bar.max_value = maxi(maximum_health, 1)
+		_health_bar.value = clampi(current_health, 0, maximum_health)
+	if is_instance_valid(_health_label):
+		_health_label.text = "VIDA %d%%" % int(round(100.0 * float(current_health) / float(maximum_health)))
+	if is_instance_valid(_healing_button):
+		var available := InventoryService.get_count(&"healing_herb") > 0
+		_healing_button.visible = available and current_health < maximum_health
+
+func update_inventory(snapshot: Dictionary) -> void:
+	if not is_instance_valid(_inventory_label):
+		return
+	var memories := int(snapshot.get("memory_fragment", 0))
+	var herbs := int(snapshot.get("healing_herb", 0))
+	var keys := int(snapshot.get("ancient_key", 0))
+	_inventory_label.text = "✦ %d   🌿 %d   🗝 %d" % [memories, herbs, keys]
+	if is_instance_valid(_healing_button):
+		_healing_button.visible = herbs > 0 and (not is_instance_valid(_health_bar) or _health_bar.value < _health_bar.max_value)
+
+func update_run_status(elapsed_seconds: float, checkpoint_id: int, collectibles_found: int, best_time_seconds: float) -> void:
+	if not is_instance_valid(_run_label):
+		return
+	var current_text := _format_run_time(elapsed_seconds)
+	var best_text := _format_run_time(best_time_seconds) if best_time_seconds > 0.0 else "--:--"
+	_run_label.text = "Tiempo %s · Récord %s · Punto %d · Recuerdos %d/3" % [
+		current_text,
+		best_text,
+		checkpoint_id,
+		collectibles_found
+	]
+
+func show_victory(
+	elapsed_seconds: float = 0.0,
+	collectibles_found: int = 0,
+	total_collectibles: int = 3,
+	best_time_seconds: float = 0.0,
+	rank: String = "BRONCE"
+) -> void:
+	_status_label.text = "NIVEL COMPLETADO · RANGO %s" % rank
+	_objective_label.text = "¡Lo habéis conseguido! Recuerdos: %d/%d." % [collectibles_found, total_collectibles]
+	update_run_status(elapsed_seconds, 2, collectibles_found, best_time_seconds)
+
+func _format_run_time(seconds: float) -> String:
+	var total_seconds := maxi(int(floor(maxf(seconds, 0.0))), 0)
+	return "%02d:%02d" % [int(total_seconds / 60), total_seconds % 60]
+
+func _on_joystick_value_changed(value: Vector2) -> void:
+	move_vector = value
+
+func _on_jump_pressed() -> void:
+	_press_jump()
+
+func _toggle_pause() -> void:
+	is_paused = not is_paused
+	if is_paused:
+		_clear_control_state()
+	_pause_panel.visible = is_paused
+	get_tree().paused = is_paused
+	pause_toggled.emit(is_paused)
+
+func _build_pause_panel() -> void:
+	_pause_panel = PanelContainer.new()
+	_pause_panel.name = "PausePanel"
+	_pause_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_pause_panel.position = Vector2(-220.0, -214.0)
+	_pause_panel.custom_minimum_size = Vector2(440.0, 428.0)
+	_pause_panel.add_theme_stylebox_override("panel", _hud_panel_style())
+	_root.add_child(_pause_panel)
+	var margins := MarginContainer.new()
+	margins.add_theme_constant_override("margin_left", 22)
+	margins.add_theme_constant_override("margin_right", 22)
+	margins.add_theme_constant_override("margin_top", 18)
+	margins.add_theme_constant_override("margin_bottom", 18)
+	_pause_panel.add_child(margins)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 10)
+	margins.add_child(column)
+	var title := Label.new()
+	title.text = "PAUSA"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 29)
+	title.add_theme_color_override("font_color", Color("#fff1d2"))
+	column.add_child(title)
+	var resume := Button.new()
+	resume.name = "ResumeButton"
+	resume.text = "CONTINUAR"
+	resume.custom_minimum_size.y = 46.0
+	resume.pressed.connect(_toggle_pause)
+	column.add_child(resume)
+	_add_pause_setting_slider(column, "Sensibilidad del joystick", "MovementSensitivity", "movement_sensitivity", 0.65, 1.25, 0.05, 1.0)
+	_add_pause_setting_slider(column, "Respuesta de cámara", "CameraResponse", "camera_response", 4.0, 14.0, 0.5, 9.0)
+	var exit_button := Button.new()
+	exit_button.name = "ReturnToMenuButton"
+	exit_button.text = "VOLVER AL MENÚ"
+	exit_button.custom_minimum_size.y = 46.0
+	exit_button.pressed.connect(_return_to_menu)
+	column.add_child(exit_button)
+	_pause_panel.visible = false
+
+func _add_pause_setting_slider(
+	parent: VBoxContainer,
+	label_text: String,
+	control_name: String,
+	setting_key: String,
+	minimum: float,
+	maximum: float,
+	step: float,
+	fallback: float
+) -> void:
+	var label := Label.new()
+	label.text = label_text
+	label.add_theme_font_size_override("font_size", 13)
+	label.add_theme_color_override("font_color", Color("#d4e4e0"))
+	parent.add_child(label)
+	var slider := HSlider.new()
+	slider.name = control_name
+	slider.min_value = minimum
+	slider.max_value = maximum
+	slider.step = step
+	slider.value = float(GameProfile.get_setting(setting_key, fallback))
+	slider.custom_minimum_size.y = 28.0
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.value_changed.connect(func(value: float) -> void: GameProfile.set_setting(setting_key, value))
+	parent.add_child(slider)
+
+func _return_to_menu() -> void:
+	_clear_control_state()
+	get_tree().paused = false
+	is_paused = false
+	return_to_menu_requested.emit()
+
+func _clear_control_state() -> void:
+	move_vector = Vector2.ZERO
+	_jump_pending = false
+	jump_held = false
+	_jump_touch_index = -1
+	_move_touch_index = -1
+	_sprint_touch_index = -1
+	_camera_touch_index = -1
+	_jump_mouse_active = false
+	_sprint_mouse_active = false
+	_camera_mouse_active = false
+	_set_sprint_active(false)
+	if is_instance_valid(_jump_button):
+		_jump_button.modulate = Color.WHITE
+	if is_instance_valid(_joystick):
+		_joystick.call("release_external_touch")
+
+func _hud_panel_style() -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.055, 0.12, 0.17, 0.86)
+	style.border_color = Color("#527980")
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(16)
+	style.content_margin_left = 18.0
+	style.content_margin_right = 18.0
+	style.content_margin_top = 12.0
+	style.content_margin_bottom = 12.0
+	return style
+
+func _hud_button_style(hovered: bool = false) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#355b69") if hovered else Color("#203e50")
+	style.border_color = Color("#7ebbb1")
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(14)
+	return style
+
+func _jump_style(hovered: bool = false) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#abe7d6") if hovered else Color("#8ed7ca")
+	style.border_color = Color("#e0fff1")
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(24)
+	return style
+
+func _sprint_style(active: bool = false) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#d28a3b") if active else Color("#5d4a36")
+	style.border_color = Color("#f4c77c")
+	style.set_border_width_all(2 if active else 1)
+	style.set_corner_radius_all(20)
+	return style
