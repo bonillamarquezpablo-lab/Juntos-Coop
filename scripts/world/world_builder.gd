@@ -47,6 +47,9 @@ func _build_level() -> void:
 	var path_material := _material(Color("#b8a987"), 0.96)
 	path_material.albedo_texture = ground_material.albedo_texture
 	path_material.uv1_scale = Vector3(14.0, 14.0, 1.0)
+	var forest_floor_material := _material(Color("#718b5b"), 0.98)
+	forest_floor_material.albedo_texture = ground_material.albedo_texture
+	forest_floor_material.uv1_scale = Vector3(22.0, 10.0, 1.0)
 	var stone_material := _material(Color("#64747b"), 0.84)
 	var gold_material := _material(Color("#edbd55"), 0.48, 0.08)
 	var gate_material := _material(Color("#79523b"), 0.82)
@@ -55,6 +58,10 @@ func _build_level() -> void:
 	var heart_material := _material(Color("#ef6d91"), 0.34)
 
 	_add_box(Vector3(0.0, -0.55, -22.0), Vector3(15.0, 1.0, 58.0), ground_material, true, "MainPath")
+	# Grass shoulders extend the forest floor beyond the playable path without
+	# adding extra collision bodies or narrowing the course.
+	_add_box(Vector3(-8.95, -0.55, -22.0), Vector3(3.0, 1.0, 58.0), forest_floor_material, false, "ForestBankLeft")
+	_add_box(Vector3(8.95, -0.55, -22.0), Vector3(3.0, 1.0, 58.0), forest_floor_material, false, "ForestBankRight")
 	_add_box(Vector3(0.0, -0.18, 3.8), Vector3(17.0, 0.28, 8.0), path_material, true, "StartPlaza")
 	_add_box(Vector3(0.0, -0.18, -50.5), Vector3(17.0, 0.28, 8.0), path_material, true, "FinishPlaza")
 
@@ -178,19 +185,92 @@ func _build_environment() -> void:
 	environment.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color("#1e3656")
-	sky_material.sky_horizon_color = Color("#94b9c3")
-	sky_material.ground_bottom_color = Color("#293c3d")
-	sky_material.ground_horizon_color = Color("#7f9d83")
+	sky_material.sky_top_color = Color("#527b8b")
+	sky_material.sky_horizon_color = Color("#b5c9bd")
+	sky_material.ground_bottom_color = Color("#293b31")
+	sky_material.ground_horizon_color = Color("#7f9d74")
+	sky_material.sun_angle_max = 18.0
+	sky_material.sun_curve = 0.12
 	sky.sky_material = sky_material
 	environment.sky = sky
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color("#a8b7b0")
-	environment.ambient_light_energy = 0.55
+	# Sky-based ambient light gives foliage and the shaded side of the path a
+	# more natural fill than a single flat ambient colour.
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	environment.ambient_light_energy = 0.72
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	# A light depth fog softens the far end of the course without enabling
+	# expensive volumetric fog on mobile GPUs.
+	environment.fog_enabled = true
+	environment.fog_mode = Environment.FOG_MODE_DEPTH
+	environment.fog_light_color = sky_material.sky_horizon_color
+	environment.fog_density = 0.006
+	environment.fog_depth_begin = 20.0
+	environment.fog_depth_end = 86.0
+	environment.fog_sky_affect = 0.08
 	world_environment.environment = environment
 	add_child(world_environment)
 	_build_forest_edges()
+	_build_grass_banks()
+
+func _build_grass_banks() -> void:
+	# Thousands of small blades share a single MultiMesh draw call. A minimal
+	# vertex wind keeps the banks alive while avoiding per-blade scene nodes.
+	var grass_mesh := CylinderMesh.new()
+	grass_mesh.top_radius = 0.006
+	grass_mesh.bottom_radius = 0.052
+	grass_mesh.height = 0.38
+	grass_mesh.radial_segments = 4
+	grass_mesh.rings = 2
+
+	var grass_shader := Shader.new()
+	grass_shader.code = """
+shader_type spatial;
+render_mode cull_disabled;
+void vertex() {
+	float height_mask = clamp(VERTEX.y / 0.38 + 0.5, 0.0, 1.0);
+	float phase = TIME * 1.15 + float(INSTANCE_ID) * 0.31;
+	VERTEX.x += sin(phase) * 0.035 * height_mask;
+	VERTEX.z += cos(phase * 0.83) * 0.018 * height_mask;
+}
+void fragment() {
+	float height_mask = clamp(VERTEX.y / 0.38 + 0.5, 0.0, 1.0);
+	vec3 lower = vec3(0.23, 0.36, 0.17);
+	vec3 upper = vec3(0.52, 0.68, 0.34);
+	ALBEDO = mix(lower, upper, height_mask) * COLOR.rgb;
+	ROUGHNESS = 0.98;
+}
+"""
+	var grass_material := ShaderMaterial.new()
+	grass_material.shader = grass_shader
+	grass_mesh.material = grass_material
+
+	var grass_multimesh := MultiMesh.new()
+	grass_multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	grass_multimesh.use_colors = true
+	grass_multimesh.mesh = grass_mesh
+	grass_multimesh.instance_count = 2800
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261210
+	for index: int in range(grass_multimesh.instance_count):
+		var side := -1.0 if index % 2 == 0 else 1.0
+		var x_position := rng.randf_range(7.65, 10.28) * side
+		var z_position := rng.randf_range(-50.0, 7.5)
+		var scale_value := rng.randf_range(0.65, 1.40)
+		var angle := rng.randf_range(0.0, TAU)
+		var basis := Basis(Vector3.UP, angle).scaled(Vector3(scale_value, scale_value, scale_value))
+		grass_multimesh.set_instance_transform(
+			index,
+			Transform3D(basis, Vector3(x_position, 0.19 * scale_value, z_position))
+		)
+		var green_variation := rng.randf_range(0.88, 1.10)
+		grass_multimesh.set_instance_color(index, Color(0.96, green_variation, 0.84, 1.0))
+
+	var grass_instance := MultiMeshInstance3D.new()
+	grass_instance.name = "GrassBanks"
+	grass_instance.multimesh = grass_multimesh
+	grass_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(grass_instance)
 
 func _build_checkpoints() -> void:
 	_build_checkpoint(1, -30.5, -32.0)
@@ -414,22 +494,28 @@ func _build_forest_edges() -> void:
 	trunk_mesh.bottom_radius = 0.24
 	trunk_mesh.height = 2.65
 	trunk_mesh.radial_segments = 9
-	trunk_mesh.material = _material(Color("#76563f"), 0.94)
+	var trunk_material := _material(Color.WHITE, 0.94)
+	trunk_material.vertex_color_use_as_albedo = true
+	trunk_mesh.material = trunk_material
 
 	var canopy_mesh := SphereMesh.new()
 	canopy_mesh.radius = 1.0
 	canopy_mesh.height = 1.9
-	canopy_mesh.radial_segments = 12
-	canopy_mesh.rings = 7
-	canopy_mesh.material = _material(Color("#477b61"), 0.92)
+	canopy_mesh.radial_segments = 16
+	canopy_mesh.rings = 9
+	var canopy_material := _material(Color.WHITE, 0.92)
+	canopy_material.vertex_color_use_as_albedo = true
+	canopy_mesh.material = canopy_material
 
 	var trunks := MultiMesh.new()
 	trunks.transform_format = MultiMesh.TRANSFORM_3D
+	trunks.use_colors = true
 	trunks.mesh = trunk_mesh
 	trunks.instance_count = 28
 
 	var canopies := MultiMesh.new()
 	canopies.transform_format = MultiMesh.TRANSFORM_3D
+	canopies.use_colors = true
 	canopies.mesh = canopy_mesh
 	canopies.instance_count = 84
 
@@ -453,6 +539,8 @@ func _build_forest_edges() -> void:
 			var x_position := side * (8.9 + float((row * 5 + side_index) % 4) * 0.34)
 			var trunk_basis := Basis().scaled(Vector3(scale_value, scale_value, scale_value))
 			trunks.set_instance_transform(tree_index, Transform3D(trunk_basis, Vector3(x_position, 1.32 * scale_value, z_position)))
+			var trunk_tint := 0.86 + float((row * 3 + side_index * 5) % 6) * 0.035
+			trunks.set_instance_color(tree_index, Color(0.82, 0.72, 0.58, 1.0) * trunk_tint)
 
 			for cluster_index: int in range(3):
 				var instance_index := tree_index * 3 + cluster_index
@@ -460,6 +548,9 @@ func _build_forest_edges() -> void:
 				var crown_basis := Basis().scaled(crown_scale)
 				var crown_position := Vector3(x_position, 0.0, z_position) + cluster_offsets[cluster_index] * scale_value
 				canopies.set_instance_transform(instance_index, Transform3D(crown_basis, crown_position))
+				var foliage_variation := 0.84 + float((row * 7 + cluster_index * 3 + side_index) % 7) * 0.045
+				var foliage_color := Color(0.34, 0.53, 0.34, 1.0) * foliage_variation
+				canopies.set_instance_color(instance_index, foliage_color)
 
 	var trunk_instance := MultiMeshInstance3D.new()
 	trunk_instance.name = "ForestTrunks"
@@ -474,12 +565,15 @@ func _build_forest_edges() -> void:
 	var rock_mesh := SphereMesh.new()
 	rock_mesh.radius = 0.7
 	rock_mesh.height = 0.65
-	rock_mesh.radial_segments = 9
-	rock_mesh.rings = 5
-	rock_mesh.material = _material(Color("#68736f"), 0.98)
+	rock_mesh.radial_segments = 12
+	rock_mesh.rings = 6
+	var rock_material := _material(Color.WHITE, 0.98)
+	rock_material.vertex_color_use_as_albedo = true
+	rock_mesh.material = rock_material
 
 	var rocks := MultiMesh.new()
 	rocks.transform_format = MultiMesh.TRANSFORM_3D
+	rocks.use_colors = true
 	rocks.mesh = rock_mesh
 	rocks.instance_count = 18
 	for index: int in range(18):
@@ -490,6 +584,8 @@ func _build_forest_edges() -> void:
 		var scale_value := 0.45 + float((row * 7) % 5) * 0.12
 		var basis := Basis().scaled(Vector3(scale_value * 1.35, scale_value, scale_value))
 		rocks.set_instance_transform(index, Transform3D(basis, Vector3(x_position, 0.12 * scale_value, z_position)))
+		var rock_tint := 0.78 + float((row * 3) % 5) * 0.055
+		rocks.set_instance_color(index, Color(0.78, 0.82, 0.78, 1.0) * rock_tint)
 
 	var rock_instance := MultiMeshInstance3D.new()
 	rock_instance.name = "PathsideRocks"
