@@ -348,7 +348,8 @@ func _start_game_ui(status: String) -> void:
 	add_child(hud)
 	hud.return_to_menu_requested.connect(_return_to_menu)
 	hud.pause_toggled.connect(_on_pause_toggled)
-	hud.set_network_status(status)
+	var objective_summary := ObjectiveTracker.get_active_summary()
+	hud.set_network_status(status + ("\n" + objective_summary if not objective_summary.is_empty() else ""))
 	call_deferred("_find_local_player")
 
 func _on_pause_toggled(is_paused: bool) -> void:
@@ -486,7 +487,7 @@ func apply_gate_open(open: bool) -> void:
 		world.set_pad_active(0, true)
 		world.set_pad_active(1, true)
 	if is_instance_valid(hud):
-		hud.set_objective("¡Puerta abierta! Avanzad juntos." if open else "Pisad los dos pulsadores a la vez.")
+		hud.set_objective(ObjectiveTracker.get_active_summary())
 
 @rpc("authority", "call_local", "reliable")
 func apply_heart_collected(heart_index: int) -> void:
