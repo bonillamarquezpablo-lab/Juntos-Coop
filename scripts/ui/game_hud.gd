@@ -16,6 +16,7 @@ var _jump_mouse_active: bool = false
 var _status_label: Label
 var _run_label: Label
 var _metrics_label: Label
+var _inventory_label: Label
 var _objective_label: Label
 var _pause_panel: PanelContainer
 var _root: Control
@@ -62,6 +63,23 @@ func _ready() -> void:
 	_metrics_label.add_theme_color_override("font_color", Color("#d4e4e0"))
 	_metrics_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_metrics_label)
+
+	var inventory_panel := PanelContainer.new()
+	inventory_panel.name = "InventoryPanel"
+	inventory_panel.anchor_left = 1.0
+	inventory_panel.anchor_right = 1.0
+	inventory_panel.offset_left = -228.0
+	inventory_panel.offset_right = -24.0
+	inventory_panel.offset_top = 94.0
+	inventory_panel.offset_bottom = 132.0
+	inventory_panel.add_theme_stylebox_override("panel", _hud_panel_style())
+	_root.add_child(inventory_panel)
+	_inventory_label = Label.new()
+	_inventory_label.name = "InventoryStatus"
+	_inventory_label.add_theme_font_size_override("font_size", 12)
+	_inventory_label.add_theme_color_override("font_color", Color("#a8e7d4"))
+	inventory_panel.add_child(_inventory_label)
+	update_inventory(InventoryService.get_inventory())
 
 	var pause_button := Button.new()
 	pause_button.name = "PauseButton"
@@ -214,6 +232,14 @@ func set_network_status(message: String) -> void:
 
 func set_objective(message: String) -> void:
 	set_network_status(message)
+
+func update_inventory(snapshot: Dictionary) -> void:
+	if not is_instance_valid(_inventory_label):
+		return
+	var memories := int(snapshot.get("memory_fragment", 0))
+	var herbs := int(snapshot.get("healing_herb", 0))
+	var keys := int(snapshot.get("ancient_key", 0))
+	_inventory_label.text = "✦ %d   🌿 %d   🗝 %d" % [memories, herbs, keys]
 
 func update_run_status(elapsed_seconds: float, checkpoint_id: int, collectibles_found: int, best_time_seconds: float) -> void:
 	if not is_instance_valid(_run_label):
