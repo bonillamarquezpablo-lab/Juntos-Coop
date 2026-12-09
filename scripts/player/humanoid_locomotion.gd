@@ -132,44 +132,10 @@ func update_motion(delta: float, horizontal_speed: float, state: StringName, fac
 	)
 	_visual_root.position.x = side_sway * 0.35
 
-	# Alternating thigh swing plus knee flexion lifts the foot clear of the floor.
-	_left_hip.rotation = Vector3(
-		left_step * stride * gait + 0.15 * air_amount,
-		0.0,
-		-0.018 * gait
-	)
-	_right_hip.rotation = Vector3(
-		right_step * stride * gait + 0.15 * air_amount,
-		0.0,
-		0.018 * gait
-	)
-	_left_knee.rotation = Vector3(
-		-0.84 * left_lift * gait - 0.10 * left_stance_load * braking_amount - 0.46 * air_amount - 0.24 * _landing_amount,
-		0.0,
-		0.0
-	)
-	_right_knee.rotation = Vector3(
-		-0.84 * right_lift * gait - 0.10 * right_stance_load * braking_amount - 0.46 * air_amount - 0.24 * _landing_amount,
-		0.0,
-		0.0
-	)
-
-	# Ankles roll from heel contact through toe-off. During swing the foot tucks
-	# up; during stance its pitch follows a smooth heel-to-toe progression.
-	var left_foot_pitch := _foot_pitch_for_phase(left_phase)
-	var right_foot_pitch := _foot_pitch_for_phase(right_phase)
-	_left_ankle.position.y = -0.42 + left_lift * 0.105 * gait + 0.035 * air_amount
-	_right_ankle.position.y = -0.42 + right_lift * 0.105 * gait + 0.035 * air_amount
-	_left_ankle.rotation = Vector3(
-		-_left_hip.rotation.x * 0.38 - _left_knee.rotation.x * 0.20 + left_foot_pitch * gait - 0.18 * air_amount,
-		0.0,
-		-0.025 * gait
-	)
-	_right_ankle.rotation = Vector3(
-		-_right_hip.rotation.x * 0.38 - _right_knee.rotation.x * 0.20 + right_foot_pitch * gait - 0.18 * air_amount,
-		0.0,
-		0.025 * gait
-	)
+	# Resolve the ankle target instead of rotating the leg joints independently.
+	# This keeps the support foot at ground height while the opposite foot swings.
+	_apply_leg_pose(left_phase, stride, gait, air_amount, _left_hip, _left_knee, _left_ankle, -0.025, left_stance_load, braking_amount)
+	_apply_leg_pose(right_phase, stride, gait, air_amount, _right_hip, _right_knee, _right_ankle, 0.025, right_stance_load, braking_amount)
 
 	# Arm swing is opposite to the legs; shoulder roll balances turns and elbows
 	# stay flexed instead of rotating as rigid straight rods.
@@ -190,13 +156,77 @@ func update_motion(delta: float, horizontal_speed: float, state: StringName, fac
 	_previous_speed = _smoothed_speed
 	_previous_facing_yaw = facing_yaw
 
-func _foot_pitch_for_phase(phase: float) -> float:
-	var cycle := fposmod(phase, TAU_VALUE)
-	var progress: float
-	if cycle < PI:
-		progress = cycle / PI
-		progress = progress * progress * (3.0 - 2.0 * progress)
-		return lerpf(0.22, -0.16, progress)
-	progress = (cycle - PI) / PI
-	progress = progress * progress * (3.0 - 2.0 * progress)
-	return lerpf(-0.16, 0.25, progress)
+func _apply_leg_pose(
+	phase: float,
+	stride: float,
+	gait: float,
+	air_amount: float,
+	hip: Node3D,
+	knee: Node3D,
+	ankle: Node3D,
+	side_roll: float,
+	stance_load: float,
+	braking_amount: float
+) -> void:
+	var foot_pose := _foot_pose_for_phase(phase, stride)
+	var target_z := foot_pose.x * gait
+	var lift := foot_pose.y * gait
+	var foot_pitch := foot_pose.z * gait
+
+	# The ankle pivot is 13 cm above the floor; the shoe extends 13 cm below it.
+	# Compensate for pelvis bob so the stance foot remains on the same plane.
+	var hip_origin_y := _pelvis.position.y - 0.12
+	var target_y := 0.13 + lift - hip_origin_y
+	const UPPER_LEG: float = 0.46
+	const LOWER_LEG: float = 0.42
+	var distance := Vector2(target_z, target_y).length()
+	distance = clampf(distance, absf(UPPER_LEG - LOWER_LEG) + 0.001, UPPER_LEG + LOWER_LEG - 0.001)
+
+	# Analytic two-bone inverse kinematics in the character's sagittal plane.
+	# The positive hip / negative knee branch keeps the knees facing forward (-Z).
+	var direction_angle := atan2(-target_z, -target_y)
+	var hip_cosine := clampf(
+		(UPPER_LEG * UPPER_LEG + distance * distance - LOWER_LEG * LOWER_LEG)
+		/ (2.0 * UPPER_LEG * distance),
+		-1.0,
+		1.0
+	)
+	var knee_cosine := clampf(
+		(UPPER_LEG * UPPER_LEG + LOWER_LEG * LOWER_LEG - distance * distance)
+		/ (2.0 * UPPER_LEG * LOWER_LEG),
+		-1.0,
+		1.0
+	)
+	var ground_hip_angle := direction_angle + acos(hip_cosine)
+	var ground_knee_angle := -(PI - acos(knee_cosine))
+	var ground_ankle_angle := -ground_hip_angle - ground_knee_angle + foot_pitch
+
+	# Preserve controlled knee loading under braking and the existing airborne pose.
+	ground_knee_angle -= 0.10 * stance_load * braking_amount
+	ground_knee_angle -= 0.24 * _landing_amount
+	hip.rotation = Vector3(lerpf(ground_hip_angle, 0.15, air_amount), 0.0, side_roll * gait)
+	knee.rotation = Vector3(lerpf(ground_knee_angle, -0.46, air_amount), 0.0, 0.0)
+	ankle.position.y = lerpf(-0.42, -0.385, air_amount)
+	ankle.rotation = Vector3(lerpf(ground_ankle_angle, -0.18, air_amount), 0.0, side_roll * gait)
+
+
+func _foot_pose_for_phase(phase: float, stride: float) -> Vector3:
+	var cycle := fposmod(phase / TAU_VALUE, 1.0)
+	if cycle < 0.40:
+		# Swing: lift the foot in an arc from behind the pelvis to the next contact.
+		var swing_progress := _smooth_step_01(cycle / 0.40)
+		var foot_z := lerpf(stride, -stride, swing_progress)
+		var foot_lift := sin(PI * swing_progress) * 0.19
+		var foot_pitch := lerpf(-0.20, 0.16, swing_progress)
+		return Vector3(foot_z, foot_lift, foot_pitch)
+
+	# Stance: ankle height stays fixed while the pelvis passes over the planted foot.
+	var stance_progress := _smooth_step_01((cycle - 0.40) / 0.60)
+	var stance_z := lerpf(-stride, stride, stance_progress)
+	var stance_pitch := lerpf(0.12, -0.20, stance_progress)
+	return Vector3(stance_z, 0.0, stance_pitch)
+
+
+func _smooth_step_01(value: float) -> float:
+	var t := clampf(value, 0.0, 1.0)
+	return t * t * (3.0 - 2.0 * t)
