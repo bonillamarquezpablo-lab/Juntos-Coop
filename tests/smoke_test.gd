@@ -66,6 +66,7 @@ func _run_tests() -> void:
 	GameProfile.set_setting("camera_response", 9.0)
 	_expect(InputMap.has_action("move_left") and InputMap.has_action("move_right") and InputMap.has_action("move_up") and InputMap.has_action("move_down"), "El esquema de entrada debe exponer movimiento digital y analógico para mando.")
 	_expect(InputMap.has_action("jump") and InputMap.has_action("sprint"), "El esquema de entrada debe separar salto y sprint como acciones.")
+	_expect(InputMap.has_action("ui_left") and InputMap.has_action("ui_right") and InputMap.has_action("ui_up") and InputMap.has_action("ui_down"), "Los cursores del teclado deben seguir siendo compatibles.")
 	_expect(InputMap.has_action("camera_left") and InputMap.has_action("camera_right") and InputMap.has_action("camera_up") and InputMap.has_action("camera_down"), "El esquema debe reservar el stick derecho para controlar la cámara.")
 	_expect(InputMap.action_get_events("move_left").size() >= 3, "Mover a la izquierda debe aceptar teclado, stick izquierdo y cruceta.")
 	_expect(NetworkSession.join_host("esto-no-es-una-ip") == ERR_INVALID_PARAMETER, "La sesión debe rechazar IP inválidas antes de intentar conectar.")
@@ -323,6 +324,7 @@ func _run_tests() -> void:
 	for _sprint_frame in range(28):
 		await get_tree().physics_frame
 	_expect(player.locomotion_speed > 3.0, "El sprint debe aumentar la velocidad incluso con una inclinación parcial del joystick.")
+	_expect(player.animation_state == &"Run", "Mantener CORRER debe activar la carrera incluso antes de llevar el stick al máximo.")
 	var sprint_release := InputEventScreenTouch.new()
 	sprint_release.index = 31
 	sprint_release.pressed = false
