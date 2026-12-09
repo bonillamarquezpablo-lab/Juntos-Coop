@@ -1,35 +1,42 @@
-# Hoja de ruta de Juntos
+# Hoja de ruta de Juntos — producción
 
-## Fase A — Base Android reproducible
-- Separar menú, sesión, controlador del jugador, mundo y HUD.
-- Añadir modo práctica y recorrido cooperativo corto.
-- Añadir controles táctiles y métricas ligeras.
-- Añadir importación, smoke test y exportación de APK de depuración en GitHub Actions.
+## Hito 0 — Base técnica reproducible
+- Proyecto Godot 4.7.x, CI de importación/pruebas/exportación Android.
+- Práctica, LAN experimental, transporte WebSocket probado en localhost.
+- Métricas iniciales y controles táctiles.
 
-**Salida:** APK de depuración descargable desde Actions cuando CI pase.
+Salida: APK de desarrollo; no es una publicación comercial.
 
-## Fase B — Multijugador LAN estable
-- Probar anfitrión y cliente en dos Android.
-- Comprobar creación/destrucción del jugador, posiciones, animaciones, puerta, objetos y victoria.
-- Medir latencia e interpolación.
-- Resolver pérdida de conexión y reentrada sin estados contradictorios.
+## Hito 1 — Vertical slice de juego real
+- Flujo de estados, tutorial y objetivos.
+- Nueva partida/continuar, guardado de progreso, checkpoints, reaparición y coleccionables persistentes.
+- Resultados con tiempo, marca personal y recompensas.
+- Pruebas de cierre/reapertura y recuperación de estado.
 
-**Salida:** demo corta terminable por dos personas en dos móviles.
+## Hito 2 — Cooperativo de producción
+- Lobby e invitaciones.
+- Autoridad de sesión, reconexión y recuperación de estado.
+- Objetivos, checkpoints, objetos y resultados sincronizados.
+- Validación en dos Android físicos y redes distintas.
 
-## Fase C — Rendimiento y mundo
-- Perfilar en gama media y baja: CPU, GPU, tiempo de frame, memoria y temperatura.
-- Corregir cuellos de botella medidos antes de cambiar calidad visual.
-- Añadir checkpoints, tutorial, sonido y variedad de obstáculos.
-- Preparar escenarios modulares y carga por zonas cuando el mundo crezca.
+## Hito 3 — Arte y animación de producción
+- Personajes GLB con Skeleton3D, skinning y clips profesionales.
+- Entorno modular con recursos de procedencia/licencia registrada.
+- Materiales PBR, iluminación calibrada, vegetación, rocas, agua y props.
+- IK y locomoción adaptada al terreno.
+- Capturas de referencia desde dispositivos reales.
 
-**Salida:** recorrido estable con objetivo 60 FPS en dispositivos compatibles, con medidas reales.
+## Hito 4 — Rendimiento móvil medido
+- Presupuestos CPU/GPU, P50/P95/P99, memoria, temperatura y carga.
+- Instancing, LOD, culling, streaming y perfiles por hardware.
+- Pruebas térmicas de 15 minutos en móviles objetivo.
+- No reducir contenido ni calidad aprobada para ocultar cuellos de botella.
 
-## Fase D — Personajes y animaciones de producción
-- Integrar personajes GLB definitivos con esqueleto y clips coherentes.
-- Añadir selección y guardado de avatar.
-- Validar skinning, materiales, escala y LOD en Android.
+## Hito 5 — Juego completo
+- Campaña de varios niveles y progresión.
+- Inventario, equipamiento, recompensas y personalización.
+- Audio, opciones, accesibilidad, tutoriales y localización.
+- Minijuegos, logros y flujo de publicación.
+- Backend público con monitorización y operación.
 
-## Fase E — Más contenido y juego remoto
-- Minijuegos, campaña, progreso y menús de opciones.
-- Servicio de salas por código y transporte compatible con NAT.
-- Prueba entre redes distintas y posterior expansión a PC.
+Los hitos no se declaran completos por compilar. Cada uno exige pruebas funcionales y validación en dispositivos.
