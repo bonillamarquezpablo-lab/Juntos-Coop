@@ -143,7 +143,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore
-          key: juntos-android-debug-keystore-v1-\${{ runner.os }}
+          key: juntos-android-debug-keystore-v1-${{ runner.os }}
 
       - name: Prepare persistent Android debug keystore
         shell: bash
