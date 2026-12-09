@@ -41,15 +41,43 @@ func _run_online_test() -> void:
 		NetworkSession.shutdown(false)
 		get_tree().quit(1)
 		return
-	if not is_instance_valid(_main.get("hud")):
+	var hud: GameHUD = _main.get("hud")
+	if not is_instance_valid(hud):
 		push_error("JUNTOS_ONLINE_TEST: el HUD de partida no se creó tras autenticar.")
 		NetworkSession.shutdown(false)
 		get_tree().quit(1)
 		return
 
-	print("JUNTOS_ONLINE_TEST: PASS · cliente autenticado y dos avatares replicados.")
-	NetworkSession.shutdown(false)
+	var local_peer_id := multiplayer.get_unique_id()
+	var local_player: PlayerAvatar = players.get(local_peer_id)
+	var remote_player: PlayerAvatar
+	for peer_id: Variant in players.keys():
+		if int(peer_id) != local_peer_id:
+			remote_player = players[peer_id]
+	if not is_instance_valid(local_player) or not is_instance_valid(remote_player):
+		push_error("JUNTOS_ONLINE_TEST: no se pudo identificar el jugador local y el remoto.")
+		NetworkSession.shutdown(false)
+		get_tree().quit(1)
+		return
+
+	var local_start_z := local_player.global_position.z
+	var remote_start_z := remote_player.global_position.z
+	hud.move_vector = Vector2(0.0, -1.0)
+	await get_tree().create_timer(1.0).timeout
+	hud.move_vector = Vector2.ZERO
 	await get_tree().create_timer(0.25).timeout
+	var local_moved := absf(local_player.global_position.z - local_start_z)
+	var remote_moved := absf(remote_player.global_position.z - remote_start_z)
+	if local_moved < 0.5 or remote_moved < 0.5:
+		push_error("JUNTOS_ONLINE_TEST: movimiento no replicado (local %.2f m, remoto %.2f m)." % [local_moved, remote_moved])
+		NetworkSession.shutdown(false)
+		await get_tree().create_timer(1.1).timeout
+		get_tree().quit(1)
+		return
+
+	print("JUNTOS_ONLINE_TEST: PASS · código válido, dos avatares y movimiento remoto replicado (local %.2f m, remoto %.2f m)." % [local_moved, remote_moved])
+	NetworkSession.shutdown(false)
+	await get_tree().create_timer(1.1).timeout
 	get_tree().quit(0)
 
 func _on_connected() -> void:
