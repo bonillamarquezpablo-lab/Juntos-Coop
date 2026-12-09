@@ -37,6 +37,7 @@ func get_snapshot() -> Dictionary:
 	var average_ms := total_ms / float(_sample_count) if _sample_count > 0 else 0.0
 	var p50_ms := _percentile(samples, 0.50)
 	var p95_ms := _percentile(samples, 0.95)
+	var p99_ms := _percentile(samples, 0.99)
 	var max_ms: float = float(samples.back()) if not samples.is_empty() else 0.0
 
 	return {
@@ -45,6 +46,7 @@ func get_snapshot() -> Dictionary:
 		"frame_ms_avg": average_ms,
 		"frame_ms_p50": p50_ms,
 		"frame_ms_p95": p95_ms,
+		"frame_ms_p99": p99_ms,
 		"frame_ms_max": max_ms,
 		"render_objects": int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),
 		"draw_calls": int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
