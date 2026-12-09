@@ -188,6 +188,8 @@ func _watch_connection_timeout(attempt: int) -> void:
 
 func _on_peer_connected(peer_id: int) -> void:
 	if _mode == &"online_server":
+		if _authenticated_peers.has(peer_id):
+			return
 		if multiplayer.get_peers().size() > MAX_PLAYERS:
 			if _peer != null:
 				_peer.disconnect_peer(peer_id, true)
@@ -233,7 +235,7 @@ func request_room_auth(room_code: String) -> void:
 	if _mode != &"online_server" or not multiplayer.is_server():
 		return
 	var peer_id := multiplayer.get_remote_sender_id()
-	if peer_id <= 1 or _authenticated_peers.has(peer_id) or not _pending_auth_peers.has(peer_id):
+	if peer_id <= 1 or _authenticated_peers.has(peer_id) or not multiplayer.get_peers().has(peer_id):
 		return
 	var accepted := room_code == _server_room_code and _authenticated_peers.size() < MAX_PLAYERS
 	var message := "Código correcto. Entrando en la partida…" if accepted else "Código incorrecto o la partida ya está llena."
