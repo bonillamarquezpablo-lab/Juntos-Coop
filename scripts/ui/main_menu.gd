@@ -116,7 +116,8 @@ func _build_interface() -> void:
 	_layout = BoxContainer.new()
 	_layout.name = "MenuLayout"
 	var viewport_size := get_viewport().get_visible_rect().size
-	_layout.vertical = viewport_size.x < viewport_size.y * 1.05
+	var compact_vertical := viewport_size.x < viewport_size.y * 1.05
+	_layout.vertical = compact_vertical
 	_layout.add_theme_constant_override("separation", 26)
 	_layout.custom_minimum_size.x = minf(viewport_size.x - 48.0, 880.0)
 	center.add_child(_layout)
@@ -127,7 +128,7 @@ func _build_interface() -> void:
 	brand.add_theme_constant_override("separation", 8)
 	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	brand.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	brand.custom_minimum_size.x = 280.0
+	brand.custom_minimum_size.x = 0.0 if compact_vertical else 280.0
 	_layout.add_child(brand)
 
 	var brand_tag := Label.new()
@@ -166,7 +167,7 @@ func _build_interface() -> void:
 
 	var card := PanelContainer.new()
 	card.name = "MenuCard"
-	card.custom_minimum_size = Vector2(390.0, 0.0)
+	card.custom_minimum_size = Vector2(0.0, 0.0) if compact_vertical else Vector2(390.0, 0.0)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.add_theme_stylebox_override("panel", _card_style())
 	_layout.add_child(card)
