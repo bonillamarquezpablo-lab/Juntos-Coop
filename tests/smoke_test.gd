@@ -85,7 +85,7 @@ func _run_tests() -> void:
 	second_finger.pressed = true
 	second_finger.position = _viewport_position_for(joystick, joystick_center + Vector2(joystick_radius, 0.0))
 	hud.call("_input", second_finger)
-	_expect(int(joystick.get("_touch_index")) == 21, "Un segundo dedo no debe reemplazar la mano que controla el joystick.")
+	_expect(int(hud.get("_move_touch_index")) == 21, "Un segundo dedo no debe reemplazar la mano que controla el joystick.")
 	var second_finger_release := InputEventScreenTouch.new()
 	second_finger_release.index = 23
 	second_finger_release.pressed = false
