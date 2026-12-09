@@ -219,7 +219,6 @@ func _start_host() -> void:
 	_run_elapsed_seconds = 0.0
 	_elapsed_save_timer = 0.0
 	_run_timer_started = true
-	InventoryService.clear()
 	ObjectiveTracker.begin_level(true, world.HEART_POSITIONS.size())
 	world.set_active_checkpoint(0)
 	_gate_open = false
