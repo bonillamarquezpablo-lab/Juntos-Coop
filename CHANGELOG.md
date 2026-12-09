@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.3-natural-forest-pass — atmósfera y vegetación agrupada
+- Añade suelo de bosque a ambos lados del camino para integrar las barandillas con el entorno.
+- Añade 2.800 instancias de hierba agrupadas en un único MultiMesh, con un shader de viento sutil y sin sombras individuales.
+- Añade variación de tintes en troncos, copas y rocas manteniendo los árboles y rocas en lotes MultiMesh.
+- Ajusta la iluminación ambiental para recibir luz del cielo y añade niebla de profundidad suave, sin niebla volumétrica.
+- Amplía las pruebas para verificar densidad de hierba, bancos de suelo y atmósfera.
+- Este pase mejora la naturalidad del escenario existente; no sustituye todavía los modelos humanos, árboles escaneados ni texturas PBR fotográficas que faltan para fotorrealismo.
+
+
 ## 0.4.2-inventory-objectives — inventario y objetivos conectados
 - Añade un servicio de inventario extensible con catálogo, acumulación, consumo, límites de stack y snapshot.
 - Reconstruye el inventario de recuerdos a partir de los coleccionables guardados y de los snapshots de sesión.
