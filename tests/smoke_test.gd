@@ -78,9 +78,9 @@ func _run_tests() -> void:
 		release.position = center
 		joystick.call("_input", release)
 		_expect(joystick.get("value") == Vector2.ZERO, "El joystick debe volver al centro al soltar el dedo.")
-	player = main.get("local_player")
-	player.call("request_jump")
-	_expect(float(player.get("_jump_buffer_remaining")) > 0.0, "SALTAR debe guardar la pulsación para ejecutarla al tocar el suelo.")
+	var avatar_for_jump: Node = main.get("local_player")
+	avatar_for_jump.call("request_jump")
+	_expect(float(avatar_for_jump.get("_jump_buffer_remaining")) > 0.0, "SALTAR debe guardar la pulsación para ejecutarla al tocar el suelo.")
 
 
 	var player: Node = main.get("local_player")
