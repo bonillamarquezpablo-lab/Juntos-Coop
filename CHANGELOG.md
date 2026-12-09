@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.4-controls-preview — controles táctiles corregidos
+- Convierte las posiciones de toque del viewport a coordenadas locales del joystick; corrige la causa del mando que no respondía en pantalla.
+- Captura el dedo propietario y sigue su arrastre fuera del área visual; un segundo dedo no roba ni libera el control.
+- Rediseña el pad con mayor superficie, anillos de recorrido, zona muerta menor y curva de respuesta más progresiva.
+- El botón SALTAR procesa eventos táctiles explícitos en Android, independiente de la emulación de ratón.
+- Añade buffer de salto para no perder la pulsación durante el aterrizaje o el primer contacto con el suelo.
+- Limpia las entradas al pausar, perder el foco o salir de la partida.
+- Añade pruebas de integración que verifican movimiento real del jugador desde el HUD y salto simultáneo con el joystick.
+- Paquete de actualización: \`com.juntoscoop.game.preview.motion\`, código 5.
+
 ## 0.2.3-motion-preview — apoyo del pie e IK procedural
 - Sustituye el balanceo angular simple por una resolución procedural de dos segmentos para cadera, rodilla y tobillo.
 - Separa las fases de balanceo y apoyo: el pie avanza en arco y vuelve a una altura de contacto estable mientras el cuerpo pasa sobre él.
