@@ -8,6 +8,12 @@ signal hazard_contact(body: Node3D, damage: int)
 const PAD_POSITIONS: Array[Vector3] = [Vector3(-3.1, 0.0, -11.2), Vector3(3.1, 0.0, -11.2)]
 const HEART_POSITIONS: Array[Vector3] = [Vector3(4.0, 0.85, -4.5), Vector3(-4.0, 0.85, -28.0), Vector3(4.2, 0.85, -42.0)]
 
+const MAP_WORLD_SIZE: float = 520.0
+const FOREST_CENTER: Vector2 = Vector2(-137.0, -112.0)
+const MOUNTAIN_CENTER: Vector2 = Vector2(132.0, -150.0)
+const COAST_CENTER: Vector2 = Vector2(155.0, 100.0)
+const DEPTHS_CENTER: Vector2 = Vector2(-145.0, 135.0)
+
 var gate_body: StaticBody3D
 var gate_visual: MeshInstance3D
 var gate_collision: CollisionShape3D
@@ -66,6 +72,9 @@ func _build_level() -> void:
 	var trim_material := _material(Color("#e9d8ad"), 0.68)
 	var obstacle_material := _material(Color("#d87553"), 0.62)
 	var heart_material := _material(Color("#ef6d91"), 0.34)
+
+	# The original cooperative trial is retained inside a much larger continuous world.
+	_build_open_world(ground_material, path_material, forest_floor_material, stone_material)
 
 	_add_box(Vector3(0.0, -0.55, -22.0), Vector3(15.0, 1.0, 58.0), ground_material, true, "MainPath")
 	# Grass shoulders extend the forest floor beyond the playable path without
@@ -231,9 +240,9 @@ func _build_environment() -> void:
 	environment.fog_enabled = true
 	environment.fog_mode = Environment.FOG_MODE_DEPTH
 	environment.fog_light_color = sky_material.sky_horizon_color
-	environment.fog_density = 0.0045
-	environment.fog_depth_begin = 25.0
-	environment.fog_depth_end = 98.0
+	environment.fog_density = 0.0018
+	environment.fog_depth_begin = 58.0
+	environment.fog_depth_end = 500.0
 	environment.fog_sky_affect = 0.06
 	world_environment.environment = environment
 	add_child(world_environment)
@@ -787,3 +796,373 @@ func _build_surface_texture(base_color: Color, seed_value: int, contrast: float)
 			var rgb := base_color * (shade * fleck)
 			image.set_pixel(x, y, Color(rgb.r, rgb.g, rgb.b, 1.0))
 	return ImageTexture.create_from_image(image)
+
+
+func get_map_world_size() -> float:
+	return MAP_WORLD_SIZE
+
+func get_region_centers() -> Dictionary:
+	return {
+		"camp": Vector2.ZERO,
+		"forest": FOREST_CENTER,
+		"mountains": MOUNTAIN_CENTER,
+		"coast": COAST_CENTER,
+		"depths": DEPTHS_CENTER
+	}
+
+func _build_open_world(ground_material: StandardMaterial3D, path_material: StandardMaterial3D, forest_material: StandardMaterial3D, stone_material: StandardMaterial3D) -> void:
+	# One shared collision floor keeps the world continuous and avoids creating
+	# hundreds of terrain bodies. Biome surfaces and trails are visual overlays.
+	_add_box(
+		Vector3(0.0, -0.62, 0.0),
+		Vector3(MAP_WORLD_SIZE, 1.14, MAP_WORLD_SIZE),
+		ground_material,
+		true,
+		"WorldGround"
+	)
+
+	var camp_material := _material(Color("#bba98a"), 0.98)
+	camp_material.albedo_texture = _build_path_texture()
+	camp_material.uv1_scale = Vector3(34.0, 34.0, 1.0)
+	var mountain_floor := _material(Color("#85847c"), 0.96)
+	var shore_material := _material(Color("#d7c49b"), 0.98)
+	var depths_floor := _material(Color("#4b5553"), 0.98)
+
+	_add_box(Vector3(0.0, -0.038, 0.0), Vector3(92.0, 0.024, 88.0), camp_material, false, "CampClearing")
+	_add_box(Vector3(FOREST_CENTER.x, -0.038, FOREST_CENTER.y), Vector3(152.0, 0.024, 154.0), forest_material, false, "ForestRegion")
+	_add_box(Vector3(MOUNTAIN_CENTER.x, -0.038, MOUNTAIN_CENTER.y), Vector3(158.0, 0.024, 154.0), mountain_floor, false, "MountainRegion")
+	_add_box(Vector3(COAST_CENTER.x, -0.038, COAST_CENTER.y), Vector3(154.0, 0.024, 138.0), shore_material, false, "CoastRegion")
+	_add_box(Vector3(DEPTHS_CENTER.x, -0.038, DEPTHS_CENTER.y), Vector3(154.0, 0.024, 142.0), depths_floor, false, "DepthsRegion")
+
+	# Four broad, physical routes fan out from the camp. The continuous ground
+	# beneath them remains walkable even where the decorative trail ends.
+	_add_world_route(Vector3(-35.0, 0.0, -22.0), Vector3(-111.0, 0.0, -82.0), 16.0, path_material, "RouteToForest")
+	_add_world_route(Vector3(35.0, 0.0, -22.0), Vector3(105.0, 0.0, -96.0), 16.0, path_material, "RouteToMountains")
+	_add_world_route(Vector3(35.0, 0.0, 22.0), Vector3(118.0, 0.0, 72.0), 16.0, path_material, "RouteToCoast")
+	_add_world_route(Vector3(-35.0, 0.0, 22.0), Vector3(-118.0, 0.0, 86.0), 16.0, path_material, "RouteToDepths")
+
+	_add_label("CAMPAMENTO CENTRAL", Vector3(0.0, 4.4, -35.0), 0.90, Color("#fff0c8"))
+	_add_label("EL BOSQUE", Vector3(FOREST_CENTER.x, 5.0, FOREST_CENTER.y), 0.95, Color("#e8f0d7"))
+	_add_label("LAS MONTAÑAS", Vector3(MOUNTAIN_CENTER.x, 5.0, MOUNTAIN_CENTER.y), 0.95, Color("#f0eee8"))
+	_add_label("LA COSTA", Vector3(COAST_CENTER.x, 4.0, COAST_CENTER.y), 0.95, Color("#fff0d6"))
+	_add_label("LAS PROFUNDIDADES", Vector3(DEPTHS_CENTER.x, 4.0, DEPTHS_CENTER.y - 42.0), 0.82, Color("#d6e6e2"))
+
+	_build_central_camp()
+	_build_forest_grove()
+	_build_mountain_range(stone_material)
+	_build_coastline()
+	_build_depths_entrance(stone_material)
+
+func _add_world_route(start: Vector3, finish: Vector3, width: float, material: Material, node_name: String) -> void:
+	var direction := finish - start
+	var midpoint := (start + finish) * 0.5
+	var route := _add_box(
+		Vector3(midpoint.x, -0.033, midpoint.z),
+		Vector3(width, 0.035, direction.length() + width),
+		material,
+		false,
+		node_name
+	)
+	route.rotation.y = atan2(direction.x, direction.z)
+
+func _build_central_camp() -> void:
+	# Three shelter silhouettes and a lit fire make the hub readable from the
+	# four approaches without a high node count or extra physics bodies.
+	_create_camp_tent("CampTentNorth", Vector3(-18.0, 0.0, 21.0), Color("#8b9b80"))
+	_create_camp_tent("CampTentEast", Vector3(18.0, 0.0, 21.0), Color("#b28a62"))
+	_create_camp_tent("CampShelter", Vector3(0.0, 0.0, 35.0), Color("#777f83"))
+
+	var fire_root := Node3D.new()
+	fire_root.name = "Campfire"
+	fire_root.position = Vector3(-2.0, 0.0, 15.0)
+	add_child(fire_root)
+
+	var fire_ring_mesh := TorusMesh.new()
+	fire_ring_mesh.inner_radius = 1.05
+	fire_ring_mesh.outer_radius = 1.42
+	fire_ring_mesh.rings = 8
+	fire_ring_mesh.ring_segments = 20
+	var ring_material := _material(Color("#555b57"), 0.92)
+	var fire_ring := MeshInstance3D.new()
+	fire_ring.mesh = fire_ring_mesh
+	fire_ring.material_override = ring_material
+	fire_ring.rotation.x = PI * 0.5
+	fire_ring.position.y = 0.12
+	fire_root.add_child(fire_ring)
+
+	var ember_material := _material(Color("#ff9a49"), 0.45)
+	ember_material.emission_enabled = true
+	ember_material.emission = Color("#ff632c") * 0.85
+	var flame_mesh := SphereMesh.new()
+	flame_mesh.radius = 0.42
+	flame_mesh.height = 1.25
+	flame_mesh.radial_segments = 10
+	flame_mesh.rings = 6
+	var flame := MeshInstance3D.new()
+	flame.name = "CampfireFlame"
+	flame.mesh = flame_mesh
+	flame.material_override = ember_material
+	flame.scale = Vector3(0.64, 1.0, 0.64)
+	flame.position.y = 0.78
+	fire_root.add_child(flame)
+
+	var fire_light := OmniLight3D.new()
+	fire_light.name = "CampfireLight"
+	fire_light.position = Vector3(0.0, 2.0, 0.0)
+	fire_light.light_color = Color("#ffad68")
+	fire_light.light_energy = 1.35
+	fire_light.omni_range = 18.0
+	fire_light.shadow_enabled = false
+	fire_root.add_child(fire_light)
+
+func _create_camp_tent(node_name: String, world_position: Vector3, tint: Color) -> void:
+	var root := Node3D.new()
+	root.name = node_name
+	root.position = world_position
+	add_child(root)
+
+	var canvas := _material(tint, 0.92)
+	var tent_mesh := ConeMesh.new()
+	tent_mesh.top_radius = 0.08
+	tent_mesh.bottom_radius = 3.6
+	tent_mesh.height = 4.5
+	tent_mesh.radial_segments = 5
+	tent_mesh.rings = 1
+	var tent := MeshInstance3D.new()
+	tent.mesh = tent_mesh
+	tent.material_override = canvas
+	tent.position.y = 2.25
+	root.add_child(tent)
+
+	var entrance_material := _material(Color("#343a36"), 1.0)
+	var entrance_mesh := BoxMesh.new()
+	entrance_mesh.size = Vector3(0.92, 1.72, 0.08)
+	var entrance := MeshInstance3D.new()
+	entrance.mesh = entrance_mesh
+	entrance.material_override = entrance_material
+	entrance.position = Vector3(0.0, 0.86, 2.55)
+	root.add_child(entrance)
+
+func _build_forest_grove() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261212
+
+	var trunk_mesh := CylinderMesh.new()
+	trunk_mesh.top_radius = 0.16
+	trunk_mesh.bottom_radius = 0.24
+	trunk_mesh.height = 4.0
+	trunk_mesh.radial_segments = 9
+	var trunk_material := _material(Color.WHITE, 0.98)
+	trunk_material.vertex_color_use_as_albedo = true
+	trunk_mesh.material = trunk_material
+
+	var crown_mesh := SphereMesh.new()
+	crown_mesh.radius = 1.0
+	crown_mesh.height = 1.9
+	crown_mesh.radial_segments = 12
+	crown_mesh.rings = 7
+	var crown_material := _material(Color.WHITE, 0.96)
+	crown_material.vertex_color_use_as_albedo = true
+	crown_mesh.material = crown_material
+
+	var trunks := MultiMesh.new()
+	trunks.transform_format = MultiMesh.TRANSFORM_3D
+	trunks.use_colors = true
+	trunks.mesh = trunk_mesh
+	trunks.instance_count = 128
+
+	var crowns := MultiMesh.new()
+	crowns.transform_format = MultiMesh.TRANSFORM_3D
+	crowns.use_colors = true
+	crowns.mesh = crown_mesh
+	crowns.instance_count = 128
+
+	var index := 0
+	while index < 128:
+		var angle := rng.randf_range(0.0, TAU)
+		var radius := rng.randf_range(34.0, 70.0)
+		var x_position := FOREST_CENTER.x + cos(angle) * radius
+		var z_position := FOREST_CENTER.y + sin(angle) * radius
+		# Leave the approach trail and a small clearing around the grove open.
+		if Vector2(x_position + 111.0, z_position + 82.0).length() < 18.0:
+			continue
+		var scale_value := rng.randf_range(0.82, 1.30)
+		var tree_position := Vector3(x_position, 0.0, z_position)
+		var trunk_basis := Basis().scaled(Vector3.ONE * scale_value)
+		trunks.set_instance_transform(index, Transform3D(trunk_basis, tree_position + Vector3(0.0, 2.0 * scale_value, 0.0)))
+		crowns.set_instance_transform(
+			index,
+			Transform3D(
+				Basis().scaled(Vector3(3.4, 2.7, 3.4) * scale_value),
+				tree_position + Vector3(0.0, 4.85 * scale_value, 0.0)
+			)
+		)
+		var bark_tint := rng.randf_range(0.86, 1.08)
+		trunks.set_instance_color(index, Color(0.78, 0.63, 0.46, 1.0) * bark_tint)
+		var leaf_tint := rng.randf_range(0.82, 1.14)
+		crowns.set_instance_color(index, Color(0.28, 0.47, 0.26, 1.0) * leaf_tint)
+		index += 1
+
+	var trunk_instance := MultiMeshInstance3D.new()
+	trunk_instance.name = "ForestRegionTrunks"
+	trunk_instance.multimesh = trunks
+	add_child(trunk_instance)
+
+	var crown_instance := MultiMeshInstance3D.new()
+	crown_instance.name = "ForestRegionCanopies"
+	crown_instance.multimesh = crowns
+	add_child(crown_instance)
+
+func _build_mountain_range(stone_material: Material) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261213
+
+	var peak_mesh := ConeMesh.new()
+	peak_mesh.top_radius = 0.0
+	peak_mesh.bottom_radius = 1.0
+	peak_mesh.height = 1.0
+	peak_mesh.radial_segments = 7
+	peak_mesh.rings = 2
+	peak_mesh.material = stone_material
+
+	var peaks := MultiMesh.new()
+	peaks.transform_format = MultiMesh.TRANSFORM_3D
+	peaks.mesh = peak_mesh
+	peaks.use_colors = true
+	peaks.instance_count = 18
+
+	for index in range(peaks.instance_count):
+		var angle := TAU * float(index) / float(peaks.instance_count) + rng.randf_range(-0.15, 0.15)
+		var radius := rng.randf_range(42.0, 76.0)
+		var height := rng.randf_range(24.0, 58.0)
+		var width := rng.randf_range(15.0, 27.0)
+		var depth := width * rng.randf_range(0.82, 1.22)
+		var position_value := Vector3(
+			MOUNTAIN_CENTER.x + cos(angle) * radius,
+			height * 0.5 - 0.02,
+			MOUNTAIN_CENTER.y + sin(angle) * radius
+		)
+		var basis := Basis().scaled(Vector3(width, height, depth))
+		peaks.set_instance_transform(index, Transform3D(basis, position_value))
+		var variation := rng.randf_range(0.78, 1.12)
+		peaks.set_instance_color(index, Color(0.65, 0.67, 0.66, 1.0) * variation)
+
+	var peak_instance := MultiMeshInstance3D.new()
+	peak_instance.name = "MountainPeaks"
+	peak_instance.multimesh = peaks
+	add_child(peak_instance)
+
+func _build_coastline() -> void:
+	var water_shader := Shader.new()
+	water_shader.code = """
+shader_type spatial;
+render_mode cull_disabled;
+void vertex() {
+	float swell = sin(VERTEX.x * 0.075 + TIME * 0.82) * 0.055;
+	swell += cos(VERTEX.y * 0.092 - TIME * 0.61) * 0.035;
+	VERTEX.z += swell;
+}
+void fragment() {
+	float ripple = sin(UV.x * 92.0 + TIME * 0.9) * 0.025;
+	ALBEDO = vec3(0.075, 0.34, 0.39) + vec3(ripple, ripple * 1.4, ripple * 1.7);
+	ROUGHNESS = 0.24;
+	METALLIC = 0.08;
+	SPECULAR = 0.62;
+}
+"""
+	var water_material := ShaderMaterial.new()
+	water_material.shader = water_shader
+	var water_mesh := PlaneMesh.new()
+	water_mesh.size = Vector2(118.0, 154.0)
+	water_mesh.subdivide_width = 48
+	water_mesh.subdivide_depth = 48
+	var water := MeshInstance3D.new()
+	water.name = "OceanSurface"
+	water.mesh = water_mesh
+	water.material_override = water_material
+	water.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	water.position = Vector3(236.0, -0.025, 104.0)
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(water)
+
+	var shore_rock_mesh := SphereMesh.new()
+	shore_rock_mesh.radius = 0.9
+	shore_rock_mesh.height = 0.85
+	shore_rock_mesh.radial_segments = 10
+	var shore_rock_material := _material(Color.WHITE, 0.96)
+	shore_rock_material.vertex_color_use_as_albedo = true
+	shore_rock_mesh.material = shore_rock_material
+	var shore_rocks := MultiMesh.new()
+	shore_rocks.transform_format = MultiMesh.TRANSFORM_3D
+	shore_rocks.use_colors = true
+	shore_rocks.mesh = shore_rock_mesh
+	shore_rocks.instance_count = 28
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261214
+	for index in range(shore_rocks.instance_count):
+		var z_position := COAST_CENTER.y - 58.0 + float(index) * 4.2
+		var x_position := 185.0 + rng.randf_range(-4.0, 4.0)
+		var scale_value := rng.randf_range(0.7, 2.2)
+		var basis := Basis().scaled(Vector3(scale_value * 1.4, scale_value, scale_value))
+		shore_rocks.set_instance_transform(index, Transform3D(basis, Vector3(x_position, 0.55 * scale_value, z_position)))
+		shore_rocks.set_instance_color(index, Color(0.48, 0.52, 0.51, 1.0) * rng.randf_range(0.8, 1.15))
+	var shore_instance := MultiMeshInstance3D.new()
+	shore_instance.name = "CoastShoreRocks"
+	shore_instance.multimesh = shore_rocks
+	add_child(shore_instance)
+
+func _build_depths_entrance(stone_material: Material) -> void:
+	var wall_material := _material(Color("#303b3d"), 0.96)
+	var inner_material := _material(Color("#222d32"), 1.0)
+	# A broad cave hall is part of the same world: it has an open mouth, a
+	# walkable floor from WorldGround, collision on its sides and a solid roof.
+	_add_box(Vector3(-159.0, 4.2, 143.0), Vector3(1.6, 8.4, 88.0), stone_material, true, "DepthsLeftWall")
+	_add_box(Vector3(-131.0, 4.2, 143.0), Vector3(1.6, 8.4, 88.0), stone_material, true, "DepthsRightWall")
+	_add_box(Vector3(-145.0, 8.55, 143.0), Vector3(29.0, 1.3, 88.0), wall_material, true, "DepthsRoof")
+	_add_box(Vector3(-145.0, 4.2, 188.0), Vector3(29.0, 8.4, 1.6), wall_material, true, "DepthsBackWall")
+	_add_box(Vector3(-145.0, -0.035, 143.0), Vector3(27.5, 0.03, 86.0), inner_material, false, "DepthsInteriorFloor")
+
+	var arch_mesh := TorusMesh.new()
+	arch_mesh.inner_radius = 0.82
+	arch_mesh.outer_radius = 1.0
+	arch_mesh.rings = 12
+	arch_mesh.ring_segments = 24
+	var arch := MeshInstance3D.new()
+	arch.name = "DepthsEntranceArch"
+	arch.mesh = arch_mesh
+	arch.material_override = _material(Color("#63777a"), 0.82, 0.08)
+	arch.scale = Vector3(15.5, 9.5, 2.0)
+	arch.position = Vector3(-145.0, 4.5, 99.0)
+	add_child(arch)
+
+	var crystal_mesh := SphereMesh.new()
+	crystal_mesh.radius = 0.78
+	crystal_mesh.height = 1.8
+	crystal_mesh.radial_segments = 7
+	crystal_mesh.rings = 4
+	var crystal_material := _material(Color("#6dc9c6"), 0.28, 0.28)
+	crystal_material.emission_enabled = true
+	crystal_material.emission = Color("#2f9caa") * 0.45
+	crystal_mesh.material = crystal_material
+	var crystal_positions: Array[Vector3] = [
+		Vector3(-155.0, 2.0, 120.0),
+		Vector3(-135.0, 2.6, 145.0),
+		Vector3(-155.0, 2.2, 164.0),
+		Vector3(-135.0, 2.4, 178.0)
+	]
+	for index in range(crystal_positions.size()):
+		var crystal := MeshInstance3D.new()
+		crystal.name = "DepthCrystal%d" % index
+		crystal.mesh = crystal_mesh
+		crystal.position = crystal_positions[index]
+		crystal.scale = Vector3(0.75, 1.15, 0.75)
+		add_child(crystal)
+
+	var crystal_light := OmniLight3D.new()
+	crystal_light.name = "DepthCrystalLight"
+	crystal_light.position = Vector3(-145.0, 3.0, 143.0)
+	crystal_light.light_color = Color("#63c7d0")
+	crystal_light.light_energy = 0.58
+	crystal_light.omni_range = 24.0
+	crystal_light.shadow_enabled = false
+	add_child(crystal_light)
