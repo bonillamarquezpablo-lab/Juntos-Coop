@@ -466,7 +466,7 @@ func _run_tests() -> void:
 	locomotion.call("notify_takeoff")
 	locomotion.call("update_motion", 0.016, 0.0, &"Jump", 0.0, Vector3.UP, false)
 	_expect(float(locomotion.get("_takeoff_amount")) > 0.0, "El salto debe iniciar una anticipación corporal amortiguada.")
-	_expect(pelvis.position.y > 1.10, "La pelvis debe descargar peso durante la impulsión del salto.")
+	_expect(pelvis.position.y < 1.10, "La pelvis debe bajar brevemente para preparar la impulsión del salto.")
 
 	# Enter the physical finish zone with the actual player body.
 	player.global_position = Vector3(0.0, 0.0, -54.0)
