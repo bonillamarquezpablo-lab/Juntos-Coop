@@ -18,6 +18,7 @@ Las builds de TestFlight caducan a los 90 días. La primera build distribuida a 
 - Apple Team ID (10 caracteres).
 - Certificado **Apple Distribution** exportado como fichero P12.
 - Perfil de aprovisionamiento **App Store** que coincida con el Bundle ID.
+- Destino mínimo configurado: iOS 15.0.
 - Xcode en macOS. Godot exporta el proyecto de iOS y usa Xcode para generar el paquete firmado.
 
 No se deben guardar certificados, perfiles, claves privadas ni contraseñas en Git.
