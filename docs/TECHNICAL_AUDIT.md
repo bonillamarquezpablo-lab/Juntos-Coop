@@ -1,41 +1,39 @@
 # Auditoría técnica actual de Juntos
 
-Última revisión estática: 9 de diciembre de 2026.
-Rama revisada: `feat/android-foundation-v1`.
-Esta auditoría describe el código de esta rama. Las pruebas CI no sustituyen las pruebas físicas con dos teléfonos.
+Rama: `feat/android-foundation-v1`.
+Fecha de actualización: 9 de diciembre de 2026.
+Esta es una revisión del código de la rama, no una certificación de publicación.
 
-## Sistemas que existen y tienen lógica implementada
+## Sistemas implementados en código
 
-- **Práctica individual:** crea el avatar, el HUD y permite recorrer el nivel.
-- **Controles:** joystick táctil, salto, pausa y controles WASD/espacio para teclado.
-- **Movimiento:** aceleración, frenada, salto, caída, reaparición y giro.
-- **Mundo:** pista con colisiones, escalones, obstáculos, puerta, dos pulsadores y tres coleccionables.
-- **Pulsadores y puerta:** la partida LAN/online comprueba que dos jugadores distintos estén sobre cada pulsador; el servidor/host autoriza la apertura.
-- **Coleccionables:** se recogen por proximidad y el estado se sincroniza desde la autoridad de la partida.
-- **Multijugador LAN:** ENet sobre el puerto 7777.
-- **Transporte online:** cliente WebSocket seguro, código de sala y servidor dedicado de una sala y hasta dos jugadores.
-- **Telemetría:** FPS, tiempos de fotograma, objetos de renderizado, draw calls y memoria estática.
-- **Android:** workflow de CI importa, prueba, exporta y verifica un APK arm64.
+- **Perfil local:** ConfigFile en `user://juntos_profile.cfg`, ajustes y estado por nivel.
+- **Nueva partida/continuar:** el menú distingue partida pendiente de nivel completado.
+- **Guardado de progreso:** checkpoints, recuerdos, tiempo acumulado, intentos, completaciones y mejor tiempo.
+- **Checkpoint/reaparición:** dos zonas físicas; los jugadores guardan el punto de reaparición y lo recuperan al caer.
+- **Resultado de nivel:** cronómetro, mejor marca, cantidad de recuerdos y rango.
+- **Ajustes:** sensibilidad del joystick y respuesta de la cámara, persistentes.
+- **Control de jugador:** joystick, salto, aceleración, frenada, caída, orientación y locomoción procedural provisional.
+- **Mundo:** colisiones, escalones, obstáculo móvil, dos pulsadores, puerta, tres recuerdos y trigger de meta.
+- **Cooperación:** anfitrión LAN, cliente LAN y transporte cliente/servidor WebSocket con código privado y sala de dos jugadores.
+- **Telemetría:** FPS, media/P50/P95/máximo de frame time, objetos, draw calls, primitivas y memoria.
+- **Android:** workflow de CI importa, prueba, exporta y valida APK arm64.
 
-## Sistemas que estaban presentes pero necesitaban completarse
+## Mejoras de rendimiento en esta fase
 
-- **Pulsadores:** ahora tienen indicador luminoso y elevación visual. El cambio de estado se replica a ambos jugadores solo cuando cambia, sin enviar tráfico redundante cada tick.
-- **Meta:** antes la victoria se decidía por una coordenada longitudinal global, aunque había una línea dibujada. Se añade una zona física de llegada y se usa para contar a los jugadores.
-- **Obstáculo móvil:** debe sincronizar su transform con el ciclo de física para que la colisión acompañe el movimiento visual.
-- **Postura:** la cadera y el pie tenían una distancia objetivo demasiado corta para la longitud de los dos segmentos de pierna, obligando a flexionar las rodillas incluso al estar quieto. Se corrige la altura del rig y del objetivo de apoyo.
+- El seguimiento de cámara mantiene el suavizado por fotograma, pero reduce la consulta forzada de obstáculos a intervalos de 75 ms.
+- La telemetría del HUD se actualiza cada 500 ms, no cada fotograma.
+- Vegetación estática mediante MultiMesh y materiales compartidos.
+- No se reduce la calidad gráfica de forma automática.
 
-## Límites que siguen pendientes, sin presentarlos como terminados
+## Limitaciones importantes
 
-- **Personajes realistas:** el avatar sigue siendo un rig procedural hecho con cápsulas y piezas geométricas. No hay todavía un personaje GLB/Skeleton3D con clips humanos de captura o animación profesional.
-- **Online público:** el cliente y servidor están implementados y probados en localhost por CI; falta desplegar un servidor público con dominio y TLS.
-- **Prueba LAN física:** las pruebas automáticas de dos clientes no equivalen a probar dos móviles reales en la misma Wi-Fi.
-- **Contenido:** el nivel actual es una demostración corta, no una campaña. No hay todavía creador de personajes, guardado de progreso, minijuegos, audio, opciones completas ni selección de niveles.
-- **Rendimiento:** 60 FPS en una captura no garantizan estabilidad prolongada. Falta medir P95, temperatura, memoria y consumo durante partidas largas en varios móviles.
+- **Visuales:** el personaje continúa siendo un rig geométrico provisional; el bosque y el escenario siguen siendo una maqueta low-poly. No es fotorrealista.
+- **Animación:** la locomoción es procedural; no hay Skeleton3D/GLB final ni clips profesionales.
+- **Audio:** todavía no hay banda sonora ni banco de efectos de producción.
+- **Contenido:** solo existe un recorrido de prueba; no hay campaña ni selector de niveles múltiples.
+- **Online:** el protocolo pasa pruebas locales de CI, pero falta VPS/dominio/TLS público, lobby y prueba entre redes reales.
+- **Móviles:** CI no mide GPU, temperatura, consumo, latencia real ni estabilidad de 15 minutos en Android físico.
 
-## Siguiente orden de trabajo
+## Criterio de aceptación
 
-1. Validar postura, apoyo, marcha, carrera, giro, salto y aterrizaje en Android.
-2. Probar pulsadores, puerta, obstáculo, coleccionables y meta con dos dispositivos.
-3. Reemplazar el rig temporal por un personaje GLB riggeado y clips reales.
-4. Completar feedback audiovisual, recuperación de sesión y persistencia.
-5. Perfilar CPU/GPU en móvil sin bajar la calidad visual.
+La CI debe pasar importación, smoke tests, progresión, checkpoints, guardado, ajustes, red de dos clientes, exportación y firma del APK. Después se necesita prueba en dos Android reales. La calidad visual requiere una revisión artística con los recursos de producción, no solo pruebas de código.
