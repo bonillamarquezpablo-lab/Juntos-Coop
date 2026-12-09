@@ -82,8 +82,9 @@ func _process(delta: float) -> void:
 		# Closer shoulder camera: the character remains readable on a phone and
 		# velocity look-ahead gives the player room to see where they are heading.
 		var horizontal_velocity := Vector3(local_player.velocity.x, 0.0, local_player.velocity.z)
-		var desired_camera_position := local_player.global_position + Vector3(0.0, 5.8, 8.4)
-		_camera_look_target = local_player.global_position + Vector3(0.0, 1.08, 0.0) + horizontal_velocity * 0.14
+		var desired_camera_position := local_player.global_position + _camera_offset_for_yaw(local_player.facing_yaw)
+		desired_camera_position += horizontal_velocity * 0.10
+		_camera_look_target = local_player.global_position + Vector3(0.0, 1.12, 0.0) + horizontal_velocity * 0.17
 		_camera_obstruction_timer -= delta
 		if _camera_obstruction_timer <= 0.0:
 			_camera_obstruction_timer = 0.075
@@ -120,12 +121,19 @@ func _physics_process(_delta: float) -> void:
 	if not NetworkSession.is_active() or multiplayer.is_server():
 		_update_objectives()
 
+func _camera_offset_for_yaw(facing_yaw: float) -> Vector3:
+	# Keep the camera behind the avatar's facing direction, not behind a fixed
+	# world axis. A small shoulder offset improves depth perception on phones.
+	return Vector3(0.38, 5.15, 7.45).rotated(Vector3.UP, facing_yaw)
+
 func _build_camera() -> void:
 	main_camera = Camera3D.new()
 	main_camera.name = "GameCamera"
-	main_camera.position = Vector3(0.0, 5.8, 8.4)
+	main_camera.position = Vector3(0.38, 5.15, 7.45)
 	main_camera.current = true
-	main_camera.fov = 62.0
+	main_camera.fov = 58.0
+	main_camera.near = 0.06
+	main_camera.far = 140.0
 	add_child(main_camera)
 	_camera_raycast = RayCast3D.new()
 	_camera_raycast.name = "CameraObstructionRay"
@@ -397,9 +405,9 @@ func _find_local_player() -> void:
 	if is_instance_valid(local_player) and is_instance_valid(hud):
 		hud.bind_player(local_player)
 	if is_instance_valid(local_player) and is_instance_valid(main_camera):
-		main_camera.global_position = local_player.global_position + Vector3(0.0, 5.8, 8.4)
+		main_camera.global_position = local_player.global_position + _camera_offset_for_yaw(local_player.facing_yaw)
 		_camera_resolved_position = main_camera.global_position
-		_camera_look_target = local_player.global_position + Vector3(0.0, 1.08, 0.0)
+		_camera_look_target = local_player.global_position + Vector3(0.0, 1.12, 0.0)
 		_camera_obstruction_timer = 0.0
 		main_camera.look_at(_camera_look_target, Vector3.UP)
 
