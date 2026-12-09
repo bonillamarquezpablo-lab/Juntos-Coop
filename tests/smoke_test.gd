@@ -11,8 +11,8 @@ func _ready() -> void:
 func _run_tests() -> void:
 	# Persistent profile lifecycle: new run, checkpoint, collectible, elapsed time,
 	# completion record and bounded settings must all survive ConfigFile saves.
-	const PROFILE_TEST_ID := "ci_profile_lifecycle"
-	GameProfile.clear_level_progress(PROFILE_TEST_ID)
+	var profile_test_id := "ci_profile_lifecycle"
+	GameProfile.clear_level_progress(profile_test_id)
 	GameProfile.begin_new_run(PROFILE_TEST_ID)
 	_expect(GameProfile.has_saved_run(PROFILE_TEST_ID), "El perfil debe permitir continuar una partida iniciada.")
 	var saved_checkpoint := Vector3(1.0, 0.0, -18.0)
