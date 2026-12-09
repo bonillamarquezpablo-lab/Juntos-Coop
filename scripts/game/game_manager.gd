@@ -70,7 +70,7 @@ func _physics_process(_delta: float) -> void:
 		local_player.set_move_input(hud.move_vector)
 		if hud.consume_jump_request():
 			local_player.request_jump()
-	if multiplayer.is_server() or not NetworkSession.is_active():
+	if not NetworkSession.is_active() or multiplayer.is_server():
 		_update_objectives()
 
 func _build_camera() -> void:
