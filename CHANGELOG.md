@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.5-mobile-controls-fix — seguimiento táctil unificado
+- Centraliza en el HUD la captura de ambos dedos: joystick y SALTAR ya no compiten por el mismo evento táctil.
+- El dedo del joystick se sigue durante todo el arrastre aunque salga del área del mando; soltar el segundo dedo no corta el movimiento.
+- Restablece el joystick y los índices táctiles al pausar, perder el foco o volver al menú.
+- Añade tolerancia de salto al borde de plataformas (coyote time) y mantiene el buffer de pulsación.
+- Amplía las pruebas para recorrer la ruta real de entrada del HUD, movimiento del jugador y salto.
+
+
 ## 0.2.4-controls-preview — controles táctiles corregidos
 - Convierte las posiciones de toque del viewport a coordenadas locales del joystick; corrige la causa del mando que no respondía en pantalla.
 - Captura el dedo propietario y sigue su arrastre fuera del área visual; un segundo dedo no roba ni libera el control.
