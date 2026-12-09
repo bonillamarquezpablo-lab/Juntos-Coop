@@ -9,9 +9,12 @@ signal status_changed(message: String)
 
 const PORT: int = 7777
 const MAX_REMOTE_PLAYERS: int = 1
+const CONNECTION_TIMEOUT_SECONDS: float = 12.0
 
 var _peer: ENetMultiplayerPeer
 var _active: bool = false
+var _connection_pending: bool = false
+var _connection_attempt: int = 0
 
 func _ready() -> void:
 	multiplayer.peer_connected.connect(_on_peer_connected)
@@ -30,13 +33,13 @@ func start_host() -> Error:
 		return result
 	multiplayer.multiplayer_peer = _peer
 	_active = true
-	status_changed.emit("Partida local creada. Comparte tu IP Wi-Fi.")
+	status_changed.emit("Partida local creada. Comparte la IP Wi-Fi y el puerto %d." % PORT)
 	return OK
 
 func join_host(ip_address: String) -> Error:
 	var clean_ip := ip_address.strip_edges()
-	if clean_ip.is_empty():
-		status_changed.emit("Escribe la IP del anfitrión.")
+	if clean_ip.is_empty() or not IP.is_valid_ip_address(clean_ip):
+		status_changed.emit("Introduce una dirección IP válida del anfitrión.")
 		return ERR_INVALID_PARAMETER
 	shutdown(false)
 	_peer = ENetMultiplayerPeer.new()
@@ -47,10 +50,24 @@ func join_host(ip_address: String) -> Error:
 		return result
 	multiplayer.multiplayer_peer = _peer
 	_active = true
-	status_changed.emit("Conectando con %s:%d…" % [clean_ip, PORT])
+	_connection_pending = true
+	_connection_attempt += 1
+	status_changed.emit("Conectando con %s:%d… Comprueba que ambos móviles usan la misma Wi-Fi." % [clean_ip, PORT])
+	_watch_connection_timeout(_connection_attempt)
 	return OK
 
+func _watch_connection_timeout(attempt: int) -> void:
+	await get_tree().create_timer(CONNECTION_TIMEOUT_SECONDS).timeout
+	if attempt != _connection_attempt or not _connection_pending:
+		return
+	_connection_pending = false
+	shutdown(false)
+	status_changed.emit("Tiempo de espera agotado. Comprueba la IP, la misma Wi-Fi y que el anfitrión siga dentro.")
+	connection_failed.emit()
+
 func shutdown(show_status: bool = true) -> void:
+	_connection_attempt += 1
+	_connection_pending = false
 	if _peer != null:
 		_peer.close()
 		_peer = null
@@ -83,15 +100,19 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	peer_disconnected.emit(peer_id)
 
 func _on_connected_to_server() -> void:
+	_connection_pending = false
+	_connection_attempt += 1
 	status_changed.emit("Conectado a la partida.")
 	connected_to_server.emit()
 
 func _on_connection_failed() -> void:
+	_connection_pending = false
 	_active = false
 	status_changed.emit("No se pudo conectar. Comprueba la IP y la misma Wi-Fi.")
 	connection_failed.emit()
 
 func _on_server_disconnected() -> void:
+	_connection_pending = false
 	_active = false
 	status_changed.emit("Se ha perdido la conexión con el anfitrión.")
 	server_disconnected.emit()
