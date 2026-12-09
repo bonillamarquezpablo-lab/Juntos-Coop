@@ -2,7 +2,6 @@ extends Node
 
 const MAIN_SCENE: PackedScene = preload("res://scenes/main.tscn")
 const PERFORMANCE_MONITOR_SCRIPT = preload("res://scripts/core/performance_monitor.gd")
-const JOYSTICK_SCRIPT = preload("res://scripts/ui/virtual_joystick.gd")
 
 var _failed: bool = false
 
@@ -79,14 +78,19 @@ func _run_tests() -> void:
 	for _move_frame in range(12):
 		await get_tree().physics_frame
 	_expect(player.global_position.z < start_position.z - 0.12, "El joystick real del HUD debe desplazar al jugador hacia delante.")
-	var move_release := InputEventScreenTouch.new()
-	move_release.index = 21
-	move_release.pressed = false
-	move_release.position = _viewport_position_for(joystick, joystick_center)
-	joystick.call("_input", move_release)
-	_expect(hud.move_vector.is_zero_approx(), "Soltar el joystick real debe cortar la entrada de movimiento.")
-
 	var jump_button: Button = hud.get("_jump_button") as Button
+	var second_finger := InputEventScreenTouch.new()
+	second_finger.index = 23
+	second_finger.pressed = true
+	second_finger.position = _viewport_position_for(joystick, joystick_center + Vector2(joystick_radius, 0.0))
+	joystick.call("_input", second_finger)
+	_expect(int(joystick.get("_touch_index")) == 21, "Un segundo dedo no debe reemplazar la mano que controla el joystick.")
+	var second_finger_release := InputEventScreenTouch.new()
+	second_finger_release.index = 23
+	second_finger_release.pressed = false
+	joystick.call("_input", second_finger_release)
+	_expect(hud.move_vector.y < -0.8, "Liberar el segundo dedo no debe detener el joystick principal.")
+
 	var jump_touch := InputEventScreenTouch.new()
 	jump_touch.index = 22
 	jump_touch.pressed = true
@@ -101,6 +105,13 @@ func _run_tests() -> void:
 	jump_release.pressed = false
 	jump_release.position = _viewport_position_for(jump_button, jump_button.size * 0.5)
 	hud.call("_input", jump_release)
+
+	var move_release := InputEventScreenTouch.new()
+	move_release.index = 21
+	move_release.pressed = false
+	move_release.position = _viewport_position_for(joystick, joystick_center)
+	joystick.call("_input", move_release)
+	_expect(hud.move_vector.is_zero_approx(), "Soltar el joystick real debe cortar la entrada de movimiento.")
 
 	_expect(player.get_node_or_null("HumanoidLocomotion") != null, "El avatar debe cargar el controlador de locomoción procedural.")
 	_expect(player.get_node_or_null("VisualRoot/Pelvis/LeftHip/LeftKnee/LeftAnkle") != null, "La pierna debe contener cadera, rodilla y tobillo articulados.")
