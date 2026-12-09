@@ -45,9 +45,21 @@ func start_host() -> Error:
 	status_changed.emit("Partida local creada. Comparte la IP Wi-Fi y el puerto %d." % LAN_PORT)
 	return OK
 
+func _is_valid_ipv4_address(value: String) -> bool:
+	var parts := value.split(".", true)
+	if parts.size() != 4:
+		return false
+	for part: String in parts:
+		if part.is_empty() or part.length() > 3 or not part.is_valid_int():
+			return false
+		var octet := int(part)
+		if octet < 0 or octet > 255:
+			return false
+	return true
+
 func join_host(ip_address: String) -> Error:
 	var clean_ip := ip_address.strip_edges()
-	if clean_ip.is_empty() or not IP.is_valid_ip_address(clean_ip):
+	if not _is_valid_ipv4_address(clean_ip):
 		status_changed.emit("Introduce una dirección IP válida del anfitrión.")
 		return ERR_INVALID_PARAMETER
 	shutdown(false)
