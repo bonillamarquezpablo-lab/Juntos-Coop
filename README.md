@@ -10,8 +10,9 @@ Juntos es una aventura cooperativa 3D para dos personas, con Android como primer
 - Servidor dedicado Godot para una sala privada de hasta dos jugadores.
 - Menú con entradas separadas para práctica, LAN y conexión online.
 - Nivel de prueba con dos pulsadores, puerta cooperativa, obstáculo móvil y tres coleccionables.
+- Perfil local y progresión de nivel: nueva partida/continuar, checkpoints, reaparición, recuerdos persistentes, cronómetro, récord y rango final.
 - Métricas de FPS, percentiles de tiempo de fotograma, objetos, draw calls y memoria.
-- Avatar provisional; los personajes finales se incorporarán más adelante.
+- Avatar provisional y escenario de maqueta; el arte PBR y los personajes de producción siguen pendientes.
 
 **Importante:** el transporte online y el servidor ya están preparados en el código, pero no existe todavía una dirección pública desplegada. La partida remota no puede utilizarse hasta configurar el VPS/dominio, el código privado y TLS descritos en `server/README.md`. El flujo de CI prueba el protocolo en localhost; no sustituye la prueba con dos móviles en redes externas.
 
@@ -43,6 +44,10 @@ Juntos es una aventura cooperativa 3D para dos personas, con Android como primer
 - Pausar, salir o perder el foco limpia cualquier entrada retenida.
 
 La CI incluye una prueba de integración que inyecta toques en el HUD, confirma que el personaje se desplaza en el mundo y verifica que el botón produce velocidad vertical positiva. La prueba automatizada no reemplaza la comprobación táctil final en un dispositivo Android físico.
+
+## Progreso local
+
+En práctica individual puedes iniciar una partida nueva o continuar una partida pendiente. El perfil guarda el último checkpoint, los recuerdos recogidos y el tiempo acumulado; al alcanzar la meta registra el tiempo, el récord y el rango. El progreso se almacena en `user://juntos_profile.cfg` en cada dispositivo. El guardado local no constituye todavía sincronización de partidas entre dispositivos.
 
 ## Cómo jugar
 
