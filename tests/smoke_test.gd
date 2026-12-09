@@ -58,6 +58,7 @@ func _run_tests() -> void:
 	_expect(is_instance_valid(main.get("local_player")), "El modo práctica debe crear el jugador local.")
 	_expect(is_instance_valid(main.get("hud")), "El modo práctica debe crear el HUD.")
 	_expect(is_instance_valid(main.get("main_camera")), "La cámara de juego debe estar disponible.")
+	_expect(is_instance_valid(main.get("_camera_raycast")), "La cámara debe tener detección de obstáculos para evitar atravesar paredes.")
 	if is_instance_valid(main.get("main_camera")):
 		_expect(float(main.get("main_camera").fov) <= 64.0, "La cámara debe mantener al personaje suficientemente grande en pantalla.")
 
