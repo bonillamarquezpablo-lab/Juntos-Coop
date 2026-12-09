@@ -288,6 +288,8 @@ func _update_objectives() -> void:
 				first_owner = peer_id
 			if world.is_player_on_pad(player, 1):
 				second_owner = peer_id
+		world.set_pad_active(0, first_owner != -1)
+		world.set_pad_active(1, second_owner != -1)
 		if first_owner != -1 and second_owner != -1 and first_owner != second_owner:
 			if NetworkSession.is_active():
 				rpc("apply_gate_open", true)
@@ -311,7 +313,7 @@ func _update_objectives() -> void:
 		var arrived := 0
 		for player_value in players.values():
 			var player: PlayerAvatar = player_value
-			if is_instance_valid(player) and player.global_position.z < -52.0:
+			if is_instance_valid(player) and world.is_player_at_finish(player):
 				arrived += 1
 		if arrived >= required_players:
 			if NetworkSession.is_active():
@@ -323,6 +325,9 @@ func _update_objectives() -> void:
 func apply_gate_open(open: bool) -> void:
 	_gate_open = open
 	world.set_gate_open(open)
+	if open:
+		world.set_pad_active(0, true)
+		world.set_pad_active(1, true)
 	if is_instance_valid(hud):
 		hud.set_objective("¡Puerta abierta! Avanzad juntos." if open else "Pisad los dos pulsadores a la vez.")
 
