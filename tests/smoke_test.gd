@@ -174,6 +174,7 @@ func _run_tests() -> void:
 	main.call("_use_healing_item")
 	_expect(test_player.health == PlayerAvatar.MAX_HEALTH, "El botón de hierba debe curar al jugador.")
 	_expect(InventoryService.get_count(&"healing_herb") == 0, "Usar la hierba debe consumir una unidad del inventario.")
+	_expect(int(GameProfile.get_inventory_snapshot().get("healing_herb", -1)) == 0, "El consumo de una hierba debe guardarse para que no reaparezca al continuar.")
 
 	_expect(is_instance_valid(main.get("hud")), "El modo práctica debe crear el HUD.")
 	var gameplay_hud: GameHUD = main.get("hud") as GameHUD
