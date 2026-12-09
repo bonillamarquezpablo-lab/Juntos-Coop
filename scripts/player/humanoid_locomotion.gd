@@ -4,7 +4,8 @@ class_name HumanoidLocomotion
 # Lightweight procedural body animation. Foot contacts are held in world space
 # during stance, while the swing phase is driven by distance travelled.
 const TAU_VALUE: float = TAU
-const SWING_FRACTION: float = 0.42
+const WALK_SWING_FRACTION: float = 0.62
+const RUN_SWING_FRACTION: float = 0.72
 const HIP_LENGTH: float = 0.46
 const KNEE_LENGTH: float = 0.42
 
@@ -111,9 +112,10 @@ func update_motion(
 
 	# The cycle advances by travelled distance, not by a fixed animation clock.
 	# This keeps foot cadence matched to the player's actual speed.
-	var stride_length := lerpf(1.18, 2.30, run_weight)
+	var cadence := lerpf(1.25, 1.85, run_weight)
+	var swing_fraction := lerpf(WALK_SWING_FRACTION, RUN_SWING_FRACTION, run_weight)
 	if is_walking and grounded and _smoothed_speed > 0.08:
-		_phase = fposmod(_phase + _smoothed_speed * delta * TAU_VALUE / stride_length, TAU_VALUE)
+		_phase = fposmod(_phase + delta * TAU_VALUE * cadence, TAU_VALUE)
 
 	var left_phase := _phase
 	var right_phase := fposmod(_phase + PI, TAU_VALUE)
@@ -132,13 +134,13 @@ func update_motion(
 		_left_planted = false
 		_right_planted = false
 	else:
-		if left_cycle >= SWING_FRACTION:
+		if left_cycle >= swing_fraction:
 			if not _left_planted:
 				_left_plant_world = _left_ankle.global_position
 			_left_planted = true
 		else:
 			_left_planted = false
-		if right_cycle >= SWING_FRACTION:
+		if right_cycle >= swing_fraction:
 			if not _right_planted:
 				_right_plant_world = _right_ankle.global_position
 			_right_planted = true
@@ -188,9 +190,9 @@ func update_motion(
 	_visual_root.rotation.x = lerpf(_visual_root.rotation.x, slope_pitch, 1.0 - exp(-delta * 8.0))
 	_visual_root.rotation.z = lerpf(_visual_root.rotation.z, slope_roll, 1.0 - exp(-delta * 8.0))
 
-	var stride := stride_length * 0.46
-	var left_pose := _foot_pose_for_phase(left_cycle, stride, run_weight)
-	var right_pose := _foot_pose_for_phase(right_cycle, stride, run_weight)
+	var stride := lerpf(0.40, 0.54, run_weight)
+	var left_pose := _foot_pose_for_phase(left_cycle, stride, run_weight, swing_fraction)
+	var right_pose := _foot_pose_for_phase(right_cycle, stride, run_weight, swing_fraction)
 	var left_target := Vector3(0.0, -0.67 + left_pose.y, left_pose.x)
 	var right_target := Vector3(0.0, -0.67 + right_pose.y, right_pose.x)
 	if _left_planted:
@@ -265,22 +267,17 @@ func _apply_leg_pose(
 	ankle.position.y = lerpf(-0.42, -0.385, air_amount)
 	ankle.rotation = Vector3(lerpf(ground_ankle_angle, -0.20, air_amount), 0.0, side_roll * 0.65)
 
-func _foot_pose_for_phase(cycle: float, stride: float, run_weight: float) -> Vector3:
-	if cycle < SWING_FRACTION:
-		var swing_progress := _smooth_step_01(cycle / SWING_FRACTION)
+func _foot_pose_for_phase(cycle: float, stride: float, run_weight: float, swing_fraction: float) -> Vector3:
+	if cycle < swing_fraction:
+		var swing_progress := _smooth_step_01(cycle / swing_fraction)
 		var foot_z := lerpf(stride, -stride, swing_progress)
 		var foot_lift := sin(PI * swing_progress) * lerpf(0.17, 0.24, run_weight)
 		var foot_pitch := lerpf(-0.20, 0.16, swing_progress)
 		return Vector3(foot_z, foot_lift, foot_pitch)
 
-	var stance_progress := _smooth_step_01((cycle - SWING_FRACTION) / (1.0 - SWING_FRACTION))
+	var stance_progress := _smooth_step_01((cycle - swing_fraction) / (1.0 - swing_fraction))
 	var stance_pitch := lerpf(0.15, -0.18, stance_progress)
 	return Vector3(lerpf(-stride, stride, stance_progress), 0.0, stance_pitch)
-
-func _swing_lift(cycle: float) -> float:
-	if cycle >= SWING_FRACTION:
-		return 0.0
-	return sin(PI * _smooth_step_01(cycle / SWING_FRACTION))
 
 func _smooth_step_01(value: float) -> float:
 	var t := clampf(value, 0.0, 1.0)
