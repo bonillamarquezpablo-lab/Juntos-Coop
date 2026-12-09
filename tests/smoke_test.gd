@@ -168,8 +168,8 @@ func _run_tests() -> void:
 				ground_collision = ground_child as CollisionShape3D
 				break
 		var ground_shape := ground_collision.shape as BoxShape3D if is_instance_valid(ground_collision) else null
-		_expect(is_instance_valid(ground_shape) and ground_shape.size.x >= 1200.0 and ground_shape.size.z >= 1200.0, "El suelo continuo debe abarcar al menos 500 metros en ambos ejes.")
-	_expect(absf(float(world.call("get_map_world_size")) - 1200.0) < 0.01, "El mapa debe conservar la escala abierta prevista de 520 metros.")
+		_expect(is_instance_valid(ground_shape) and ground_shape.size.x >= 1200.0 and ground_shape.size.z >= 1200.0, "El suelo continuo debe abarcar al menos 1.200 metros en ambos ejes.")
+	_expect(absf(float(world.call("get_map_world_size")) - 1200.0) < 0.01, "El mapa debe conservar la nueva escala abierta de 1.200 metros.")
 	for region_name in ["CampClearing", "ForestRegion", "MountainRegion", "CoastRegion", "DepthsRegion"]:
 		_expect(world.get_node_or_null(region_name) != null, "Debe existir la zona del mundo: " + region_name)
 	for route_name in ["RouteToForest", "RouteToMountains", "RouteToCoast", "RouteToDepths"]:
