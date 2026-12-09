@@ -1,5 +1,15 @@
 # Changelog
 
+## Base de progresión persistente — trabajo en curso
+- Conecta los volúmenes de checkpoint del mundo al gestor de partida y replica el checkpoint desde la autoridad.
+- Actualiza el punto de reaparición de todos los avatares al activar un checkpoint.
+- Persiste checkpoint, coleccionables y tiempo de la partida individual.
+- Añade Continuar partida y restauración de posición/coleccionables desde el guardado.
+- Registra el tiempo y los coleccionables al completar el nivel.
+- Añade pruebas headless para checkpoints, guardado, restauración y continuación.
+- Documenta la brecha entre la demo actual y un juego de producción; define hitos de arte, sistemas, cooperativo y rendimiento.
+
+
 ## 0.3.2-world-systems-and-posture — postura, pulsadores y meta funcionales
 - Eleva la pelvis y ajusta la cápsula de colisión y la posición del pie para alinear mejor la longitud de la pierna con el apoyo; reduce la flexión permanente de rodillas en reposo.
 - Reduce la elevación del pie y acorta el paso provisional para transiciones menos exageradas.
