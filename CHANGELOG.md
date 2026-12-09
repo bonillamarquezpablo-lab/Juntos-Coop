@@ -2,10 +2,11 @@
 
 ## 0.3.1-grounded-motion-camera-preview — zancada por distancia y cámara con colisión
 - Sincroniza la fase de marcha con la distancia realmente recorrida; evita que los pies ciclen a una cadencia fija al variar la presión del joystick.
-- Captura el punto de apoyo del pie con una consulta física únicamente al entrar en fase de apoyo, excluyendo el cuerpo del jugador; mejora el contacto con escalones y superficies irregulares sin añadir raycasts por fotograma.
+- Captura el punto de apoyo del pie con una consulta física únicamente al entrar en fase de apoyo, excluyendo el cuerpo del jugador; eleva el pivote del tobillo hasta la altura de la suela para evitar que el pie se hunda, sin añadir raycasts por fotograma.
 - Ejecuta el IK y las consultas de apoyo en el tick de física, evitando consultar el espacio físico desde el render.
 - Mezcla toda la trayectoria del pie con el peso de locomoción para que ambos pies vuelvan a una pose neutra al detenerse.
 - Añade resolución de obstáculos para la cámara de tercera persona: acerca suavemente la cámara cuando una pared, puerta u objeto se interpone entre cámara y personaje.
+- Añade una comprobación de regresión que verifica que el tobillo conserva su anclaje mientras el personaje avanza.
 - Mantiene la cámara amortiguada y el objetivo adelantado por velocidad.
 
 
