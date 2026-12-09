@@ -39,6 +39,12 @@ var _left_planted: bool = false
 var _right_planted: bool = false
 var _left_plant_world: Vector3 = Vector3.ZERO
 var _right_plant_world: Vector3 = Vector3.ZERO
+var _previous_local_velocity: Vector3 = Vector3.ZERO
+var _has_velocity_sample: bool = false
+var _takeoff_amount: float = 0.0
+var _takeoff_spring_velocity: float = 0.0
+var _left_contact_amount: float = 0.0
+var _right_contact_amount: float = 0.0
 
 func bind_rig(rig: Dictionary) -> bool:
 	_visual_root = rig.get("visual_root") as Node3D
@@ -71,8 +77,16 @@ func bind_rig(rig: Dictionary) -> bool:
 	return _bound
 
 func notify_landing(impact_speed: float = 0.0) -> void:
-	_landing_amount = clampf(impact_speed / 11.0, 0.42, 1.0)
-	_landing_spring_velocity = -2.2 * _landing_amount
+	# A stronger initial compression and a critically damped recovery make
+	# contact with the floor feel weighty without leaving the rig wobbling.
+	_landing_amount = clampf(impact_speed / 13.0, 0.32, 1.0)
+	_landing_spring_velocity = -3.0 * _landing_amount
+	_left_planted = false
+	_right_planted = false
+
+func notify_takeoff() -> void:
+	_takeoff_amount = 0.72
+	_takeoff_spring_velocity = 1.8
 	_left_planted = false
 	_right_planted = false
 
@@ -82,7 +96,8 @@ func update_motion(
 	state: StringName,
 	facing_yaw: float = 0.0,
 	floor_normal: Vector3 = Vector3.UP,
-	grounded: bool = true
+	grounded: bool = true,
+	travelled_distance: float = -1.0
 ) -> void:
 	if not _bound or delta <= 0.0:
 		return
@@ -93,18 +108,40 @@ func update_motion(
 	var is_falling: bool = state == &"Fall"
 	var is_airborne: bool = is_jumping or is_falling or not grounded
 	var air_amount: float = 1.0 if is_airborne else 0.0
-	var target_gait: float = 1.0 if is_walking and grounded else 0.0
-	_gait_blend = lerpf(_gait_blend, target_gait, 1.0 - exp(-delta * 8.5))
+	var target_gait: float = 1.0 if is_walking and grounded and horizontal_speed > 0.12 else 0.0
+	_gait_blend = lerpf(_gait_blend, target_gait, 1.0 - exp(-delta * 10.0))
 
-	# A damped spring gives landings a quick compression and a softer recovery.
-	_landing_spring_velocity += (-42.0 * _landing_amount - 12.0 * _landing_spring_velocity) * delta
+	# Springs are integrated in physics time so landings and takeoffs react
+	# consistently at different frame rates.
+	_landing_spring_velocity += (-48.0 * _landing_amount - 13.5 * _landing_spring_velocity) * delta
 	_landing_amount = clampf(_landing_amount + _landing_spring_velocity * delta, 0.0, 1.0)
+	_takeoff_spring_velocity += (-34.0 * _takeoff_amount - 11.0 * _takeoff_spring_velocity) * delta
+	_takeoff_amount = clampf(_takeoff_amount + _takeoff_spring_velocity * delta, 0.0, 1.0)
 
-	_smoothed_speed = lerpf(_smoothed_speed, horizontal_speed, 1.0 - exp(-delta * 10.0))
-	var speed_ratio := clampf(_smoothed_speed / 6.2, 0.0, 1.0)
-	var run_weight := _smooth_step_01(clampf((_smoothed_speed - 2.5) / 3.2, 0.0, 1.0))
-	var acceleration := clampf((_smoothed_speed - _previous_speed) / delta, -18.0, 18.0)
-	var braking_amount := clampf(-acceleration / 17.0, 0.0, 1.0)
+	_smoothed_speed = lerpf(_smoothed_speed, horizontal_speed, 1.0 - exp(-delta * 12.0))
+	var speed_ratio := clampf(_smoothed_speed / 6.7, 0.0, 1.0)
+	var run_weight := _smooth_step_01(clampf((_smoothed_speed - 2.4) / 3.6, 0.0, 1.0))
+
+	# Read acceleration in the character's local frame. Magnitude-only
+	# acceleration misses lateral load and braking direction, both of which
+	# are essential to convincing body weight shifts.
+	var body := get_parent() as CharacterBody3D
+	var world_velocity := Vector3.ZERO
+	if is_instance_valid(body):
+		world_velocity = Vector3(body.velocity.x, 0.0, body.velocity.z)
+	var local_velocity := Basis(Vector3.UP, -facing_yaw) * world_velocity
+	var local_acceleration := Vector3.ZERO
+	if _has_velocity_sample:
+		local_acceleration = (local_velocity - _previous_local_velocity) / maxf(delta, 0.001)
+	local_acceleration.x = clampf(local_acceleration.x, -22.0, 22.0)
+	local_acceleration.z = clampf(local_acceleration.z, -26.0, 26.0)
+	_previous_local_velocity = local_velocity
+	_has_velocity_sample = true
+	var forward_acceleration := clampf(-local_acceleration.z, -26.0, 26.0)
+	var lateral_acceleration := clampf(local_acceleration.x, -22.0, 22.0)
+	var braking_amount := clampf(-forward_acceleration / 18.0, 0.0, 1.0)
+	var acceleration_lean := clampf(forward_acceleration / 24.0, -1.0, 1.0) * 0.12
+	var lateral_lean := clampf(lateral_acceleration / 20.0, -1.0, 1.0) * 0.105
 
 	var yaw_delta := wrapf(facing_yaw - _previous_facing_yaw + PI, 0.0, TAU_VALUE) - PI
 	var turn_rate := clampf(yaw_delta / delta, -6.0, 6.0)
@@ -114,10 +151,14 @@ func update_motion(
 	# Advance the gait by actual distance travelled. The old fixed cadence
 	# made the feet cycle at almost the same rate at every joystick pressure,
 	# which caused visible skating during slow walks and acceleration.
-	var cycle_distance := lerpf(1.45, 2.85, run_weight)
+	var cycle_distance := lerpf(1.35, 2.55, run_weight)
 	var swing_fraction := lerpf(WALK_SWING_FRACTION, RUN_SWING_FRACTION, run_weight)
-	if is_walking and grounded and _smoothed_speed > 0.08:
-		_phase = fposmod(_phase + (_smoothed_speed * delta * TAU_VALUE / cycle_distance), TAU_VALUE)
+	# Advance the feet using measured displacement from move_and_slide(), not
+	# an estimated speed. This is the key anti-skate correction: the gait phase
+	# tracks the distance the capsule really covered this physics tick.
+	var step_distance := travelled_distance if travelled_distance >= 0.0 else horizontal_speed * delta
+	if grounded and step_distance > 0.0005:
+		_phase = fposmod(_phase + (step_distance * TAU_VALUE / cycle_distance), TAU_VALUE)
 
 	var left_phase := _phase
 	var right_phase := fposmod(_phase + PI, TAU_VALUE)
@@ -139,12 +180,14 @@ func update_motion(
 		if left_cycle >= swing_fraction:
 			if not _left_planted:
 				_left_plant_world = _capture_ground_contact(_left_ankle)
+				_left_contact_amount = 0.34
 			_left_planted = true
 		else:
 			_left_planted = false
 		if right_cycle >= swing_fraction:
 			if not _right_planted:
 				_right_plant_world = _capture_ground_contact(_right_ankle)
+				_right_contact_amount = 0.34
 			_right_planted = true
 		else:
 			_right_planted = false
@@ -160,28 +203,36 @@ func update_motion(
 	var acceleration_lean := clampf(acceleration / 18.0, -1.0, 1.0) * 0.075
 	var braking_counterbalance := braking_amount * 0.065
 	var turn_weight := _turn_blend
+	var turn_load := clampf(turn_weight * speed_ratio, -1.0, 1.0)
+	var jump_anticipation := _takeoff_amount
 
-	# The pelvis carries the gait; the chest and head counter-rotate to stay stable.
-	_pelvis.position.y = 1.10 + run_bob + idle_breath - pelvis_drop - 0.085 * _landing_amount
-	_pelvis.position.x = idle_weight_shift + side_sway * 0.18
+	# The pelvis carries the body's centre of mass. It shifts into a turn, drops
+	# before takeoff and absorbs ground contact. The chest counterbalances the
+	# pelvis so the body does not look like a single rigid capsule.
+	_pelvis.position.y = 1.10 + run_bob + idle_breath - pelvis_drop - 0.105 * _landing_amount + 0.055 * jump_anticipation
+	_pelvis.position.x = idle_weight_shift + side_sway * 0.18 + turn_load * 0.035
 	_pelvis.rotation = Vector3(
-		0.018 * acceleration_lean,
-		sin(_phase) * 0.045 * gait + turn_weight * 0.055,
-		side_sway * 0.82
+		-acceleration_lean * 0.30 + 0.025 * jump_anticipation,
+		sin(_phase) * 0.045 * gait + turn_weight * 0.085,
+		side_sway * 0.82 + lateral_lean * 0.24 - turn_load * 0.075
 	)
 	_torso.position.y = 0.20 + idle_breath * 0.45
 	_torso.rotation = Vector3(
-		-0.025 * speed_ratio - acceleration_lean + braking_counterbalance - 0.045 * gait + air_pitch + 0.13 * _landing_amount,
-		-sin(_phase) * 0.034 * gait - turn_weight * 0.065,
-		-side_sway * 0.82 - turn_weight * 0.105
+		-0.025 * speed_ratio - acceleration_lean + braking_counterbalance - 0.042 * gait + air_pitch + 0.17 * _landing_amount - 0.055 * jump_anticipation,
+		-sin(_phase) * 0.042 * gait - turn_weight * 0.105,
+		-side_sway * 0.82 - turn_weight * 0.135 - lateral_lean * 0.78
 	)
-	_torso.scale.y = 1.0 - 0.045 * _landing_amount
+	_torso.scale = Vector3(
+		1.0 + 0.018 * _landing_amount,
+		1.0 - 0.065 * _landing_amount - 0.025 * jump_anticipation,
+		1.0 + 0.025 * _landing_amount
+	)
 	_head.rotation = Vector3(
-		-_torso.rotation.x * 0.48 + sin(_idle_clock * 1.45) * 0.004,
-		-turn_weight * 0.16,
-		-_torso.rotation.z * 0.45 - side_sway * 0.12
+		-_torso.rotation.x * 0.52 + sin(_idle_clock * 1.45) * 0.006,
+		-turn_weight * 0.22,
+		-_torso.rotation.z * 0.48 - side_sway * 0.12
 	)
-	_visual_root.position.x = side_sway * 0.26
+	_visual_root.position.x = side_sway * 0.26 + lateral_lean * 0.012
 
 	# Align the rendered body slightly to the supporting surface without tilting
 	# the collision capsule. The character remains upright on steep surfaces.
@@ -200,6 +251,8 @@ func update_motion(
 	# whichever swing phase happened to be active when input was released.
 	var left_target := Vector3(0.0, -0.85 + left_pose.y * gait, left_pose.x * gait)
 	var right_target := Vector3(0.0, -0.85 + right_pose.y * gait, right_pose.x * gait)
+	_left_contact_amount = move_toward(_left_contact_amount, 0.0, delta * 3.8)
+	_right_contact_amount = move_toward(_right_contact_amount, 0.0, delta * 3.8)
 	if _left_planted:
 		var left_anchor_local := _pelvis.to_local(_left_plant_world)
 		left_target = left_anchor_local - Vector3(-0.16, -0.12, 0.0)
@@ -207,23 +260,24 @@ func update_motion(
 		var right_anchor_local := _pelvis.to_local(_right_plant_world)
 		right_target = right_anchor_local - Vector3(0.16, -0.12, 0.0)
 
-	_apply_leg_pose(left_target, left_pose.z * gait, air_amount, _left_hip, _left_knee, _left_ankle, -0.025, left_stance_load, braking_amount)
-	_apply_leg_pose(right_target, right_pose.z * gait, air_amount, _right_hip, _right_knee, _right_ankle, 0.025, right_stance_load, braking_amount)
+	_apply_leg_pose(left_target, left_pose.z * gait, air_amount, _left_hip, _left_knee, _left_ankle, -0.025, left_stance_load, braking_amount, _landing_amount, _left_contact_amount, jump_anticipation)
+	_apply_leg_pose(right_target, right_pose.z * gait, air_amount, _right_hip, _right_knee, _right_ankle, 0.025, right_stance_load, braking_amount, _landing_amount, _right_contact_amount, jump_anticipation)
 
-	# Arms oppose the legs and bend more under acceleration, braking and flight.
-	var arm_swing := lerpf(0.24, 0.58, run_weight)
+	# Arms oppose the legs and tuck closer to the body while sprinting. Landing
+	# opens the elbows to counterbalance the torso's downward compression.
+	var arm_swing := lerpf(0.28, 0.66, run_weight)
 	_left_shoulder.rotation = Vector3(
-		-right_step * arm_swing * gait - 0.20 * air_amount,
+		-right_step * arm_swing * gait - 0.24 * air_amount - 0.10 * jump_anticipation,
 		0.0,
-		-0.055 - turn_weight * 0.045 - 0.24 * air_amount
+		-0.055 - turn_weight * 0.055 - 0.24 * air_amount + lateral_lean * 0.22
 	)
 	_right_shoulder.rotation = Vector3(
-		-left_step * arm_swing * gait - 0.20 * air_amount,
+		-left_step * arm_swing * gait - 0.24 * air_amount - 0.10 * jump_anticipation,
 		0.0,
-		0.055 - turn_weight * 0.045 + 0.24 * air_amount
+		0.055 - turn_weight * 0.055 + 0.24 * air_amount + lateral_lean * 0.22
 	)
-	_left_elbow.rotation = Vector3(-0.16 - 0.25 * right_lift * gait - 0.18 * air_amount, 0.0, 0.0)
-	_right_elbow.rotation = Vector3(-0.16 - 0.25 * left_lift * gait - 0.18 * air_amount, 0.0, 0.0)
+	_left_elbow.rotation = Vector3(-0.18 - 0.30 * right_lift * gait - 0.26 * air_amount - 0.22 * _landing_amount, 0.0, 0.0)
+	_right_elbow.rotation = Vector3(-0.18 - 0.30 * left_lift * gait - 0.26 * air_amount - 0.22 * _landing_amount, 0.0, 0.0)
 
 	_previous_speed = _smoothed_speed
 	_previous_facing_yaw = facing_yaw
@@ -259,7 +313,10 @@ func _apply_leg_pose(
 	ankle: Node3D,
 	side_roll: float,
 	stance_load: float,
-	braking_amount: float
+	braking_amount: float,
+	landing_amount: float = 0.0,
+	contact_amount: float = 0.0,
+	takeoff_amount: float = 0.0
 ) -> void:
 	var target_y := target_from_hip.y
 	var target_z := target_from_hip.z
@@ -284,15 +341,22 @@ func _apply_leg_pose(
 	)
 	var ground_hip_angle := direction_angle + acos(hip_cosine)
 	var ground_knee_angle := -(PI - acos(knee_cosine))
-	ground_knee_angle -= 0.11 * stance_load * braking_amount
-	ground_knee_angle -= 0.25 * _landing_amount
+	ground_knee_angle -= 0.08 * stance_load
+	ground_knee_angle -= 0.13 * stance_load * braking_amount
+	ground_knee_angle -= 0.30 * landing_amount
+	ground_knee_angle -= 0.10 * takeoff_amount
+	ground_knee_angle -= 0.12 * contact_amount
 	var lateral_correction := clampf(atan2(target_x, maxf(-target_y, 0.16)), -0.20, 0.20)
 	var ground_ankle_angle := -ground_hip_angle - ground_knee_angle + foot_pitch
 
 	hip.rotation = Vector3(lerpf(ground_hip_angle, 0.12, air_amount), 0.0, side_roll - lateral_correction)
 	knee.rotation = Vector3(lerpf(ground_knee_angle, -0.50, air_amount), 0.0, 0.0)
 	ankle.position.y = lerpf(-0.42, -0.385, air_amount)
-	ankle.rotation = Vector3(lerpf(ground_ankle_angle, -0.20, air_amount), 0.0, side_roll * 0.65)
+	ankle.rotation = Vector3(
+		lerpf(ground_ankle_angle, -0.28, air_amount) + landing_amount * 0.10 - contact_amount * 0.08,
+		0.0,
+		side_roll * 0.65
+	)
 
 func _foot_pose_for_phase(cycle: float, stride: float, run_weight: float, swing_fraction: float) -> Vector3:
 	if cycle < swing_fraction:
