@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.3-natural-forest-pass — menú, sistemas de juego y entorno
+- Consolida el menú principal visual y navegación por pantallas para Jugar, Multijugador y Ajustes.
+- Añade inventario inicial y tracker de objetivos conectados a los recuerdos, puerta, sesiones y meta.
+- Incorpora bancos de suelo de bosque, variación por instancia, 2.800 briznas agrupadas con viento y niebla ligera.
+- Mantiene la calidad del renderizador Mobile y evita crear nodos/colliders por brizna.
+- No se declara fotorrealismo: el personaje humano final, árboles escaneados y texturas PBR fotográficas siguen pendientes.
+
+
 ## 0.4.3-natural-forest-pass — atmósfera y vegetación agrupada
 - Añade suelo de bosque a ambos lados del camino para integrar las barandillas con el entorno.
 - Añade 2.800 instancias de hierba agrupadas en un único MultiMesh, con un shader de viento sutil y sin sombras individuales.
