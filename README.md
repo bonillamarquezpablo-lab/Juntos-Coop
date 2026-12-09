@@ -22,9 +22,9 @@ Juntos es una aventura cooperativa 3D para dos personas. Android es la plataform
 
 
 
-## Estado técnico — 0.8.0
+## Estado técnico — 0.8.2 (build 21)
 
-Esta fase prioriza rendimiento y comportamiento: locomoción remota animada, salto con altura variable, aceleración/frenada revisadas, apoyo estable en pendientes, seguimiento de cámara más continuo, iluminación direccional con tonemapping filmic y métricas de frame time hasta P99. No se han añadido objetos decorativos ni se han retirado sistemas. Las pruebas CI no sustituyen la comprobación en teléfonos físicos.
+Esta build empaqueta la integración consolidada de 0.8.1 como versionCode 21 para facilitar la actualización desde la build 20. Incluye mundo continuo, sistemas de progreso e inventario, controles y locomoción revisados, animación procedural remota, salto de altura variable, cámara optimizada, ciclo día/noche de 30 minutos, sombras dinámicas de dos cascadas y telemetría hasta P99. No se han eliminado funciones ni reducido la calidad gráfica. La 0.8.2 es una build de integración y empaquetado, no una nueva tanda de mecánicas frente a 0.8.1. La CI no sustituye las pruebas físicas de rendimiento, temperatura y calidad visual en móviles.
 
 ## Mundo abierto — 0.7.0
 
