@@ -1,3 +1,11 @@
+## Character locomotion prototype
+- Replaces the placeholder AnimationPlayer swing with a reusable procedural humanoid locomotion controller.
+- Adds articulated pelvis, torso, neck/head, shoulders, elbows, hips, knees, ankles and feet to the temporary avatar.
+- Adds idle breathing, variable walk/run gait, opposite arm swing, jump/fall poses and landing compression.
+- Replicates horizontal locomotion speed with animation state so remote clients can reproduce the gait locally instead of transmitting per-joint rotations.
+- Adds headless regression checks for articulated chains and visible gait/landing pose changes.
+- Final GLB characters are intentionally not integrated in this phase; a bone adapter and retargeting validation are documented for the next stage.
+
 # Changelog
 
 ## 0.2.0-online-preview — preparación online y menú
