@@ -69,6 +69,7 @@ func _default_level_state() -> Dictionary:
 		"checkpoint_position": DEFAULT_CHECKPOINT_POSITION,
 		"collectibles": [],
 		"last_time_seconds": 0.0,
+		"elapsed_seconds": 0.0,
 		"best_time_seconds": 0.0,
 		"best_collectibles": 0
 	}
@@ -100,6 +101,7 @@ func begin_new_run(level_id: String = DEFAULT_LEVEL_ID) -> void:
 	state["checkpoint_position"] = DEFAULT_CHECKPOINT_POSITION
 	state["collectibles"] = []
 	state["last_time_seconds"] = 0.0
+	state["elapsed_seconds"] = 0.0
 	_levels[level_id] = state
 	save_profile()
 
@@ -141,6 +143,17 @@ func record_collectible(collectible_id: int, level_id: String = DEFAULT_LEVEL_ID
 	_levels[level_id] = state
 	save_profile()
 	return true
+
+func get_elapsed_seconds(level_id: String = DEFAULT_LEVEL_ID) -> float:
+	return maxf(float(_level_state(level_id).get("elapsed_seconds", 0.0)), 0.0)
+
+func save_elapsed_seconds(elapsed_seconds: float, level_id: String = DEFAULT_LEVEL_ID) -> void:
+	var state := _level_state(level_id)
+	if not bool(state.get("started", false)) or bool(state.get("completed", false)):
+		return
+	state["elapsed_seconds"] = maxf(elapsed_seconds, float(state.get("elapsed_seconds", 0.0)))
+	_levels[level_id] = state
+	save_profile()
 
 func complete_level(
 	elapsed_seconds: float,
