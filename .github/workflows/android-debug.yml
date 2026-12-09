@@ -1,6 +1,8 @@
 name: Android debug APK
 
 on:
+  push:
+    branches: [feat/persistent-gameplay-foundation]
   pull_request:
     branches: [main]
   workflow_dispatch:
