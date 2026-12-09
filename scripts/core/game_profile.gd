@@ -68,6 +68,7 @@ func _default_level_state() -> Dictionary:
 		"checkpoint_id": 0,
 		"checkpoint_position": DEFAULT_CHECKPOINT_POSITION,
 		"collectibles": [],
+		"inventory": {},
 		"last_time_seconds": 0.0,
 		"elapsed_seconds": 0.0,
 		"best_time_seconds": 0.0,
@@ -143,6 +144,21 @@ func record_collectible(collectible_id: int, level_id: String = DEFAULT_LEVEL_ID
 	_levels[level_id] = state
 	save_profile()
 	return true
+
+func get_inventory_snapshot(level_id: String = DEFAULT_LEVEL_ID) -> Dictionary:
+	var snapshot: Variant = _level_state(level_id).get("inventory", {})
+	return snapshot.duplicate(true) if typeof(snapshot) == TYPE_DICTIONARY else {}
+
+func set_inventory_item_count(item_id: StringName, quantity: int, level_id: String = DEFAULT_LEVEL_ID) -> void:
+	var state := _level_state(level_id)
+	var inventory: Dictionary = state.get("inventory", {})
+	if quantity <= 0:
+		inventory.erase(String(item_id))
+	else:
+		inventory[String(item_id)] = quantity
+	state["inventory"] = inventory
+	_levels[level_id] = state
+	save_profile()
 
 func get_elapsed_seconds(level_id: String = DEFAULT_LEVEL_ID) -> float:
 	return maxf(float(_level_state(level_id).get("elapsed_seconds", 0.0)), 0.0)
