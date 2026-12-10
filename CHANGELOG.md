@@ -1,6 +1,8 @@
 # Cambios
 
 ## 0.8.20 Android — Multijugador estable y recuperación ante desconexiones (build 39)
+- Corrige el desplazamiento lateral de animación: el balanceo procedural se aplica a la pelvis y ya no sobrescribe la posición mundial interpolada del avatar remoto.
+- Cierra las sesiones de prueba WebSocket separando antes el peer de MultiplayerAPI, sondeando el handshake hasta STATE_CLOSED y exigiendo CLEAN/PASS para los dos clientes en CI.
 - Añade una cola de snapshots remotos con 85 ms de retardo de interpolación, interpolación angular de orientación y extrapolación limitada a 40 ms; teletransportes y reapariciones se aplican como correcciones inmediatas.
 - Separa el render del avatar remoto de la posición física replicada: el root conserva los datos de red y el rig visible sigue una trayectoria suavizada a la frecuencia de pantalla.
 - Conserva posiciones y velocidades como replicación continua no fiable a 30 Hz; anima estado, salud y cambios discretos mediante sincronización fiable solo al cambiar.
