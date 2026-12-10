@@ -750,6 +750,7 @@ func _build_forest_edges() -> void:
 	broadleaf_crowns.mesh = broadleaf_mesh
 	broadleaf_crowns.instance_count = 70
 
+	var pathside_collision_faces := PackedVector3Array()
 	var pine_tiers := MultiMesh.new()
 	pine_tiers.transform_format = MultiMesh.TRANSFORM_3D
 	pine_tiers.use_colors = true
@@ -783,9 +784,19 @@ func _build_forest_edges() -> void:
 			var x_position := side * rng.randf_range(8.85, 10.20)
 			var tree_position := Vector3(x_position, 0.0, z_position)
 			var trunk_basis := Basis().scaled(Vector3.ONE * scale_value)
-			trunks.set_instance_transform(
-				tree_index,
-				Transform3D(trunk_basis, tree_position + Vector3(0.0, 1.575 * scale_value, 0.0))
+			var edge_trunk_transform := Transform3D(
+				trunk_basis,
+				tree_position + Vector3(0.0, 1.575 * scale_value, 0.0)
+			)
+			trunks.set_instance_transform(tree_index, edge_trunk_transform)
+			pathside_collision_faces.append_array(
+				_build_frustum_collision_faces(
+					edge_trunk_transform.origin,
+					0.205 * scale_value,
+					0.105 * scale_value,
+					3.15 * scale_value,
+					8
+				)
 			)
 			var bark_tint := rng.randf_range(0.88, 1.08)
 			trunks.set_instance_color(tree_index, Color(0.78, 0.64, 0.49, 1.0) * bark_tint)
@@ -853,7 +864,9 @@ func _build_forest_edges() -> void:
 		var z_position := 6.0 - float(row) * 6.7
 		var scale_value := 0.45 + float((row * 7) % 5) * 0.12
 		var basis := Basis().scaled(Vector3(scale_value * 1.35, scale_value, scale_value))
-		rocks.set_instance_transform(index, Transform3D(basis, Vector3(x_position, 0.12 * scale_value, z_position)))
+		var rock_transform := Transform3D(basis, Vector3(x_position, 0.12 * scale_value, z_position))
+		rocks.set_instance_transform(index, rock_transform)
+		_append_octahedron_collision_faces(pathside_collision_faces, rock_transform, 0.65 / (2.0 * 0.7))
 		var rock_tint := 0.78 + float((row * 3) % 5) * 0.055
 		rocks.set_instance_color(index, Color(0.68, 0.72, 0.70, 1.0) * rock_tint)
 
@@ -861,6 +874,11 @@ func _build_forest_edges() -> void:
 	rock_instance.name = "PathsideRocks"
 	rock_instance.multimesh = rocks
 	add_child(rock_instance)
+	var pathside_collision := _create_batched_static_collision(
+		"PathsideObstacleCollision",
+		pathside_collision_faces
+	)
+	add_child(pathside_collision)
 
 func _build_ground_texture() -> Texture2D:
 	if is_instance_valid(_ground_texture):
@@ -1256,6 +1274,37 @@ func _build_frustum_collision_faces(
 		]))
 	return faces
 
+func _append_octahedron_collision_faces(
+	faces: PackedVector3Array,
+	instance_transform: Transform3D,
+	vertical_ratio: float
+) -> void:
+	# A closed eight-triangle hull approximates each rounded boulder. Transforming
+	# vertices into world space lets an entire MultiMesh share one static collider.
+	var top := instance_transform * Vector3(0.0, vertical_ratio, 0.0)
+	var bottom := instance_transform * Vector3(0.0, -vertical_ratio, 0.0)
+	for sign_x in [-1.0, 1.0]:
+		for sign_z in [-1.0, 1.0]:
+			var x_point := instance_transform * Vector3(sign_x, 0.0, 0.0)
+			var z_point := instance_transform * Vector3(0.0, 0.0, sign_z)
+			faces.append_array(PackedVector3Array([
+				top, z_point, x_point,
+				bottom, x_point, z_point
+			]))
+
+func _create_batched_static_collision(node_name: String, faces: PackedVector3Array) -> StaticBody3D:
+	var collision_shape := ConcavePolygonShape3D.new()
+	collision_shape.set_faces(faces)
+	var collision_node := CollisionShape3D.new()
+	collision_node.name = "BatchedCollisionShape"
+	collision_node.shape = collision_shape
+	var collision_body := StaticBody3D.new()
+	collision_body.name = node_name
+	collision_body.collision_layer = PhysicsLayers.WORLD
+	collision_body.collision_mask = PhysicsLayers.PLAYER
+	collision_body.add_child(collision_node)
+	return collision_body
+
 func _build_mountain_range(stone_material: Material) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261213
@@ -1379,6 +1428,7 @@ void fragment() {
 	var shore_rock_material := _material(Color.WHITE, 0.96)
 	shore_rock_material.vertex_color_use_as_albedo = true
 	shore_rock_mesh.material = shore_rock_material
+	var shore_collision_faces := PackedVector3Array()
 	var shore_rocks := MultiMesh.new()
 	shore_rocks.transform_format = MultiMesh.TRANSFORM_3D
 	shore_rocks.use_colors = true
@@ -1391,12 +1441,19 @@ void fragment() {
 		var x_position := 365.0 + rng.randf_range(-7.0, 7.0)
 		var scale_value := rng.randf_range(0.8, 3.0)
 		var basis := Basis().scaled(Vector3(scale_value * 1.5, scale_value, scale_value))
-		shore_rocks.set_instance_transform(index, Transform3D(basis, Vector3(x_position, 0.55 * scale_value, z_position)))
+		var shore_transform := Transform3D(basis, Vector3(x_position, 0.55 * scale_value, z_position))
+		shore_rocks.set_instance_transform(index, shore_transform)
+		_append_octahedron_collision_faces(shore_collision_faces, shore_transform, 0.85 / (2.0 * 0.9))
 		shore_rocks.set_instance_color(index, Color(0.48, 0.52, 0.51, 1.0) * rng.randf_range(0.78, 1.18))
 	var shore_instance := MultiMeshInstance3D.new()
 	shore_instance.name = "CoastShoreRocks"
 	shore_instance.multimesh = shore_rocks
 	add_child(shore_instance)
+	var shore_collision := _create_batched_static_collision(
+		"CoastRockCollision",
+		shore_collision_faces
+	)
+	add_child(shore_collision)
 
 	# A lighthouse marks the far edge of the coast and is visible from the sea.
 	var lighthouse := Node3D.new()
@@ -1590,7 +1647,7 @@ func _build_forest_understory() -> void:
 
 func _build_mountain_foothills(stone_material: Material) -> void:
 	# Low-poly boulder groups soften the transition from the central plain to
-	# the high peaks. They are instanced and deliberately non-colliding.
+	# the high peaks. One simplified collider represents the whole instanced group.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261217
 	var boulder_mesh := SphereMesh.new()
@@ -1599,6 +1656,7 @@ func _build_mountain_foothills(stone_material: Material) -> void:
 	boulder_mesh.radial_segments = 8
 	boulder_mesh.rings = 5
 	boulder_mesh.material = stone_material
+	var boulder_collision_faces := PackedVector3Array()
 	var boulders := MultiMesh.new()
 	boulders.transform_format = MultiMesh.TRANSFORM_3D
 	boulders.mesh = boulder_mesh
@@ -1625,10 +1683,9 @@ func _build_mountain_foothills(stone_material: Material) -> void:
 		var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(
 			Vector3(scale_value * rng.randf_range(1.0, 1.65), scale_value * 0.72, scale_value)
 		)
-		boulders.set_instance_transform(
-			index,
-			Transform3D(basis, Vector3(xz.x, scale_value * 0.36, xz.y))
-		)
+		var boulder_transform := Transform3D(basis, Vector3(xz.x, scale_value * 0.36, xz.y))
+		boulders.set_instance_transform(index, boulder_transform)
+		_append_octahedron_collision_faces(boulder_collision_faces, boulder_transform, 1.15 / 2.0)
 		boulders.set_instance_color(index, Color(0.58, 0.61, 0.62, 1.0) * rng.randf_range(0.76, 1.18))
 		index += 1
 
@@ -1636,6 +1693,11 @@ func _build_mountain_foothills(stone_material: Material) -> void:
 	boulder_instance.name = "MountainFoothillBoulders"
 	boulder_instance.multimesh = boulders
 	add_child(boulder_instance)
+	var boulder_collision := _create_batched_static_collision(
+		"MountainBoulderCollision",
+		boulder_collision_faces
+	)
+	add_child(boulder_collision)
 
 
 func _build_coast_foam() -> void:

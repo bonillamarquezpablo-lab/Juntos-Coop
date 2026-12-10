@@ -1,6 +1,6 @@
 # Hoja de ruta actual de Juntos
 
-## Base actual — 0.8.9
+## Base actual — 0.8.10
 
 La base jugable conserva práctica individual, LAN, un servidor WebSocket de una sala, perfil local, checkpoints, inventario inicial, objetivos, recorrido cooperativo y mundo continuo de 1.200 × 1.200 m. La locomoción y la iluminación son funcionales, pero el avatar y gran parte del entorno siguen siendo procedurales/low-poly.
 
@@ -12,7 +12,7 @@ La base jugable conserva práctica individual, LAN, un servidor WebSocket de una
 - Mantener la detección de checkpoints, daño, objetos, puerta y meta con máscaras explícitas.
 - Cubrir esas reglas con regresiones y mantener la firma/identidad de actualización Android.
 
-## Siguiente hito — Personajes y locomoción de producción
+## Trabajo aplazado — Personajes y arte humanoide
 
 - Integrar un GLB humanoide con Skeleton3D y skinning revisado.
 - Añadir clips separados para Idle, Walk, Jog, Run, Start, Stop, Turn, JumpStart, JumpLoop, Fall, Land, Interact y Celebrate.
@@ -25,6 +25,13 @@ La base jugable conserva práctica individual, LAN, un servidor WebSocket de una
 - Los 480 troncos y el roble antiguo tienen una superficie de colisión agrupada en un único cuerpo estático.
 - Se conserva el instancing visual y no se crean nodos físicos por árbol.
 - El sotobosque y las copas continúan siendo elementos visuales sin colisión para evitar que la vegetación bloquee el movimiento.
+
+## 0.8.11 — Colisiones naturales agrupadas (build 30)
+
+- Los 28 árboles del borde del recorrido y 18 rocas laterales quedan en un solo collider estático.
+- Las 160 rocas de montaña y las 64 rocas de costa también usan una colisión agrupada por región.
+- La geometría física es aproximada y no altera los meshes visibles ni las instancias MultiMesh.
+- Hierba, arbustos, copas y troncos caídos no bloquean el paso; se mantienen como detalle visual deliberado.
 
 ## Siguiente hito — Mundo y colisiones
 
