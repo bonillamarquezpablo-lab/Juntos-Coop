@@ -658,12 +658,15 @@ func _run_tests() -> void:
 		var native_vector := Input.get_vector("touch_move_left", "touch_move_right", "touch_move_up", "touch_move_down", 0.0)
 		_expect(native_vector.y < -0.63 and native_vector.y > -0.70, "La acción analógica nativa debe conservar la intensidad del eje vertical.")
 		_expect(hud.move_vector.y < -0.63, "El HUD debe transformar la entrada analógica nativa en vector de movimiento.")
-		# A separate gameplay action such as jump must not alter joystick axes.
-		Input.action_press(&"ui_accept")
+		# A test-only secondary touch action must not alter joystick axes or
+		# leak a real gameplay action into the following jump-height regression.
+		InputMap.add_action("test_second_touch_probe")
+		Input.action_press(&"test_second_touch_probe")
 		hud.call("_process", 0.0)
 		var vector_after_second_action := Input.get_vector("touch_move_left", "touch_move_right", "touch_move_up", "touch_move_down", 0.0)
 		_expect(vector_after_second_action.distance_to(native_vector) < 0.02, "Una acción táctil independiente no debe alterar el vector del joystick.")
-		Input.action_release(&"ui_accept")
+		Input.action_release(&"test_second_touch_probe")
+		InputMap.erase_action("test_second_touch_probe")
 		Input.action_release(&"touch_move_up")
 		hud.call("_process", 0.0)
 		var native_released_vector := Input.get_vector("touch_move_left", "touch_move_right", "touch_move_up", "touch_move_down", 0.0)
