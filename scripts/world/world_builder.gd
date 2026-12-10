@@ -1,6 +1,8 @@
 extends Node3D
 class_name WorldBuilder
 
+signal build_progress(progress: float, stage: String)
+signal world_ready
 signal checkpoint_activated(checkpoint_id: int, respawn_position: Vector3)
 signal item_collected(body: Node3D, item_id: StringName, pickup_id: int)
 signal hazard_contact(body: Node3D, damage: int)
@@ -42,9 +44,192 @@ var _sun_light: DirectionalLight3D
 var _moon_light: DirectionalLight3D
 var _sky_material: ProceduralSkyMaterial
 var _environment: Environment
+var is_world_ready: bool = false
+@export_storage var _is_cached_snapshot: bool = false
 
 func _ready() -> void:
-	_build_level()
+	set_process(false)
+	set_physics_process(false)
+	if _is_cached_snapshot:
+		if _restore_cached_references():
+			call_deferred("_activate_cached_world")
+			return
+		_is_cached_snapshot = false
+		_clear_cached_children()
+		call_deferred("_build_level")
+		return
+	if _try_restore_cached_world():
+		return
+	call_deferred("_build_level")
+
+func _try_restore_cached_world() -> bool:
+	var snapshot := AssetCache.load_world_snapshot()
+	if not is_instance_valid(snapshot):
+		return false
+	var restored_world := snapshot.instantiate() as WorldBuilder
+	if not is_instance_valid(restored_world):
+		push_warning("Juntos: la copia local no contiene un mundo compatible; se reconstruirá.")
+		return false
+	if not restored_world._is_cached_snapshot or not restored_world._is_valid_cached_world():
+		restored_world.free()
+		push_warning("Juntos: la copia local del mundo no está completa; se reconstruirá.")
+		return false
+	var parent := get_parent()
+	if not is_instance_valid(parent):
+		restored_world.free()
+		return false
+	var sibling_index := get_index()
+	restored_world.name = name
+	parent.remove_child(self)
+	parent.add_child(restored_world)
+	parent.move_child(restored_world, sibling_index)
+	queue_free()
+	return true
+
+func _is_valid_cached_world() -> bool:
+	return (
+		get_node_or_null("WorldGround") is StaticBody3D
+		and get_node_or_null("ForestRegionTrunks") is MultiMeshInstance3D
+		and get_node_or_null("MountainPeaks") is MultiMeshInstance3D
+		and get_node_or_null("OceanSurface") is MeshInstance3D
+		and get_node_or_null("DepthsLowerHall") is Node3D
+		and get_node_or_null("FinishTrigger") is Area3D
+		and get_node_or_null("CoopGate/GateVisual") is MeshInstance3D
+		and get_node_or_null("CoopGate/GateCollision") is CollisionShape3D
+		and get_node_or_null("SwingObstacle/DamageArea") is Area3D
+		and get_node_or_null("Sun") is DirectionalLight3D
+		and get_node_or_null("Moon") is DirectionalLight3D
+		and get_node_or_null("WorldEnvironment") is WorldEnvironment
+		and get_node_or_null("CheckpointTrigger1") is Area3D
+		and get_node_or_null("CheckpointTrigger2") is Area3D
+		and get_node_or_null("Pickup_healing_herb") is Area3D
+		and get_node_or_null("Pickup_ancient_key") is Area3D
+	)
+
+func _restore_cached_references() -> bool:
+	if not _is_valid_cached_world():
+		push_warning("Juntos: la copia carece de nodos principales del mundo.")
+		return false
+	gate_body = get_node("CoopGate") as StaticBody3D
+	gate_visual = gate_body.get_node("GateVisual") as MeshInstance3D
+	gate_collision = gate_body.get_node("GateCollision") as CollisionShape3D
+	moving_bar = get_node("SwingObstacle") as AnimatableBody3D
+	finish_area = get_node("FinishTrigger") as Area3D
+	heart_nodes.clear()
+	for index in range(HEART_POSITIONS.size()):
+		var heart := get_node_or_null("Collectible%d" % index) as MeshInstance3D
+		if not is_instance_valid(heart):
+			push_warning("Juntos: falta el coleccionable %d en la copia del mundo." % index)
+			return false
+		heart_nodes.append(heart)
+	pad_visuals.clear()
+	pad_materials.clear()
+	for index in range(PAD_POSITIONS.size()):
+		var pad_root := get_node_or_null("CoopPad%d" % index) as Node3D
+		if not is_instance_valid(pad_root) or pad_root.get_child_count() == 0:
+			push_warning("Juntos: falta la plataforma cooperativa %d en la copia del mundo." % index)
+			return false
+		var pad_visual := pad_root.get_child(0) as MeshInstance3D
+		var pad_material := pad_visual.material_override as StandardMaterial3D if is_instance_valid(pad_visual) else null
+		if not is_instance_valid(pad_visual) or not is_instance_valid(pad_material):
+			push_warning("Juntos: faltan los materiales de la plataforma cooperativa %d." % index)
+			return false
+		pad_visuals.append(pad_visual)
+		pad_materials.append(pad_material)
+	checkpoint_areas.clear()
+	_checkpoint_materials.clear()
+	for checkpoint_id in [1, 2]:
+		var checkpoint_area := get_node("CheckpointTrigger%d" % checkpoint_id) as Area3D
+		var marker := get_node_or_null("CheckpointMarker%d" % checkpoint_id) as Node3D
+		if not is_instance_valid(marker) or marker.get_child_count() < 2:
+			push_warning("Juntos: falta el marcador del punto de control %d." % checkpoint_id)
+			return false
+		var flag := marker.get_child(1) as MeshInstance3D
+		var flag_material := flag.material_override as StandardMaterial3D if is_instance_valid(flag) else null
+		if not is_instance_valid(flag_material):
+			push_warning("Juntos: falta el material de la bandera del punto de control %d." % checkpoint_id)
+			return false
+		checkpoint_areas.append(checkpoint_area)
+		_checkpoint_materials.append(flag_material)
+	item_pickups.clear()
+	item_pickups[0] = get_node("Pickup_healing_herb") as Area3D
+	item_pickups[1] = get_node("Pickup_ancient_key") as Area3D
+	_sun_light = get_node("Sun") as DirectionalLight3D
+	_moon_light = get_node("Moon") as DirectionalLight3D
+	var world_environment := get_node("WorldEnvironment") as WorldEnvironment
+	_environment = world_environment.environment
+	if not is_instance_valid(_environment) or not is_instance_valid(_environment.sky):
+		push_warning("Juntos: falta el entorno o el cielo en la copia del mundo.")
+		return false
+	_sky_material = _environment.sky.sky_material as ProceduralSkyMaterial
+	if not is_instance_valid(_sky_material):
+		push_warning("Juntos: falta el material del cielo en la copia del mundo.")
+		return false
+	_materials.clear()
+	_players_at_finish.clear()
+	_pad_active = [false, false]
+	_active_checkpoint_id = 0
+	_obstacle_phase = 0.0
+	_day_cycle_elapsed = 0.0
+	_environment_update_remaining = 0.0
+	_connect_cached_world_signals()
+	return true
+
+func _connect_cached_world_signals() -> void:
+	var damage_area := get_node("SwingObstacle/DamageArea") as Area3D
+	var hazard_callback := Callable(self, "_on_hazard_body_entered")
+	if not damage_area.body_entered.is_connected(hazard_callback):
+		damage_area.body_entered.connect(hazard_callback)
+	var finish_enter_callback := Callable(self, "_on_finish_body_entered")
+	var finish_exit_callback := Callable(self, "_on_finish_body_exited")
+	if not finish_area.body_entered.is_connected(finish_enter_callback):
+		finish_area.body_entered.connect(finish_enter_callback)
+	if not finish_area.body_exited.is_connected(finish_exit_callback):
+		finish_area.body_exited.connect(finish_exit_callback)
+	for checkpoint_index in range(checkpoint_areas.size()):
+		var checkpoint_id := checkpoint_index + 1
+		var spawn_z := -32.0 if checkpoint_id == 1 else -45.0
+		var checkpoint_callback := Callable(self, "_on_checkpoint_body_entered").bind(checkpoint_id, Vector3(0.0, 0.0, spawn_z))
+		if not checkpoint_areas[checkpoint_index].body_entered.is_connected(checkpoint_callback):
+			checkpoint_areas[checkpoint_index].body_entered.connect(checkpoint_callback)
+	for pickup_id in [0, 1]:
+		var pickup := item_pickups[pickup_id] as Area3D
+		var item_id: StringName = &"healing_herb" if pickup_id == 0 else &"ancient_key"
+		var pickup_callback := Callable(self, "_on_item_pickup_body_entered").bind(item_id, pickup_id)
+		if not pickup.body_entered.is_connected(pickup_callback):
+			pickup.body_entered.connect(pickup_callback)
+
+func _activate_cached_world() -> void:
+	if not is_inside_tree():
+		return
+	is_world_ready = true
+	set_process(true)
+	set_physics_process(true)
+	_report_build_progress(1.0, "Mundo cargado desde el teléfono")
+	world_ready.emit()
+
+func _clear_cached_children() -> void:
+	for child in get_children():
+		remove_child(child)
+		child.queue_free()
+
+func _save_world_snapshot() -> void:
+	_report_build_progress(0.99, "Guardando el mundo en el teléfono")
+	_assign_cached_owners(self)
+	_is_cached_snapshot = true
+	var snapshot := PackedScene.new()
+	var pack_error := snapshot.pack(self)
+	_is_cached_snapshot = false
+	if pack_error != OK:
+		push_warning("Juntos: no se pudo preparar la copia del mundo (%s)." % error_string(pack_error))
+		return
+	if not AssetCache.save_world_snapshot(snapshot):
+		push_warning("Juntos: se continuará con el mundo en memoria; la copia local no se ha podido guardar.")
+
+func _assign_cached_owners(parent_node: Node) -> void:
+	for child in parent_node.get_children():
+		child.owner = self
+		_assign_cached_owners(child)
 
 func _process(delta: float) -> void:
 	# Decorative collectibles do not participate in physics; animate them at render rate.
@@ -75,8 +260,11 @@ func _physics_process(delta: float) -> void:
 		moving_bar.rotation.y = sin(_obstacle_phase) * 0.88
 
 func _build_level() -> void:
+	_report_build_progress(0.02, "Preparando los recursos del terreno")
 	var ground_material := _material(Color("#b2c5a5"), 0.94)
 	ground_material.albedo_texture = _build_ground_texture()
+	_report_build_progress(0.04, "Guardando los materiales del terreno")
+	await get_tree().process_frame
 	ground_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	ground_material.uv1_scale = Vector3(22.0, 22.0, 1.0)
 	var path_material := _material(Color("#b8a987"), 0.88)
@@ -95,7 +283,11 @@ func _build_level() -> void:
 	var heart_material := _material(Color("#ef6d91"), 0.34)
 
 	# The original cooperative trial is retained inside a much larger continuous world.
-	_build_open_world(ground_material, path_material, forest_floor_material, stone_material)
+	_report_build_progress(0.10, "Construyendo el mundo abierto")
+	await get_tree().process_frame
+	await _build_open_world(ground_material, path_material, forest_floor_material, stone_material)
+	_report_build_progress(0.93, "Terminando el recorrido cooperativo")
+	await get_tree().process_frame
 
 	# WorldGround is the sole continuous floor collider. MainPath is only a
 	# visual material overlay; a second coplanar StaticBody caused ambiguous contacts.
@@ -149,6 +341,7 @@ func _build_level() -> void:
 	gate_visual.mesh = gate_mesh
 	gate_body.add_child(gate_visual)
 	gate_collision = CollisionShape3D.new()
+	gate_collision.name = "GateCollision"
 	var gate_shape := BoxShape3D.new()
 	gate_shape.size = gate_mesh.size
 	gate_collision.shape = gate_shape
@@ -206,7 +399,17 @@ func _build_level() -> void:
 	_build_finish_area()
 	_build_checkpoints()
 	_build_item_pickups()
-	_build_environment()
+	_report_build_progress(0.95, "Preparando la iluminación y el entorno")
+	await _build_environment()
+	_report_build_progress(0.98, "Calentando gráficos y materiales")
+	for _warmup_frame in range(3):
+		await get_tree().process_frame
+	_save_world_snapshot()
+	is_world_ready = true
+	set_process(true)
+	set_physics_process(true)
+	_report_build_progress(1.0, "Mundo preparado")
+	world_ready.emit()
 
 func _build_lantern_caps(material: Material) -> void:
 	var mesh := BoxMesh.new()
@@ -301,7 +504,11 @@ func _build_environment() -> void:
 	_sky_material = sky_material
 	_environment = environment
 	_update_day_night()
+	_report_build_progress(0.965, "Preparando vegetación y cielo")
+	await get_tree().process_frame
 	_build_forest_edges()
+	_report_build_progress(0.975, "Preparando los detalles del paisaje")
+	await get_tree().process_frame
 	_build_grass_banks()
 
 func get_day_cycle_phase() -> float:
@@ -887,14 +1094,26 @@ func _build_forest_edges() -> void:
 func _build_ground_texture() -> Texture2D:
 	if is_instance_valid(_ground_texture):
 		return _ground_texture
-	_ground_texture = _build_surface_texture(Color("#e0dbc9"), 20261209, 0.22)
+	_ground_texture = AssetCache.load_or_build_texture("ground_surface", Callable(self, "_generate_ground_texture"))
+	if not is_instance_valid(_ground_texture):
+		_ground_texture = _generate_ground_texture()
 	return _ground_texture
+
+
+func _generate_ground_texture() -> Texture2D:
+	return _build_surface_texture(Color("#e0dbc9"), 20261209, 0.22)
 
 func _build_path_texture() -> Texture2D:
 	if is_instance_valid(_path_texture):
 		return _path_texture
-	_path_texture = _build_surface_texture(Color("#ead8bd"), 20261211, 0.19)
+	_path_texture = AssetCache.load_or_build_texture("path_surface", Callable(self, "_generate_path_texture"))
+	if not is_instance_valid(_path_texture):
+		_path_texture = _generate_path_texture()
 	return _path_texture
+
+
+func _generate_path_texture() -> Texture2D:
+	return _build_surface_texture(Color("#ead8bd"), 20261211, 0.19)
 
 func _build_surface_texture(base_color: Color, seed_value: int, contrast: float) -> Texture2D:
 	# Layered seamless noise creates broad earth variation, compact soil grain
@@ -986,15 +1205,37 @@ func _build_open_world(ground_material: StandardMaterial3D, path_material: Stand
 	_add_label("LA COSTA", Vector3(COAST_CENTER.x, 6.0, COAST_CENTER.y), 1.15, Color("#fff0d6"))
 	_add_label("LAS PROFUNDIDADES", Vector3(DEPTHS_CENTER.x, 7.0, DEPTHS_CENTER.y - 70.0), 1.0, Color("#d6e6e2"))
 
+	_report_build_progress(0.14, "Creando el campamento central")
+	await get_tree().process_frame
 	_build_central_camp()
+	_report_build_progress(0.22, "Preparando el bosque")
+	await get_tree().process_frame
 	_build_forest_grove()
+	_report_build_progress(0.36, "Preparando la vegetación del bosque")
+	await get_tree().process_frame
 	_build_forest_understory()
+	_report_build_progress(0.49, "Construyendo las montañas")
+	await get_tree().process_frame
 	_build_mountain_range(stone_material)
+	_report_build_progress(0.61, "Terminando las rutas de montaña")
+	await get_tree().process_frame
 	_build_mountain_foothills(stone_material)
+	_report_build_progress(0.70, "Construyendo la costa")
+	await get_tree().process_frame
 	_build_coastline()
+	_report_build_progress(0.79, "Añadiendo agua y espuma")
+	await get_tree().process_frame
 	_build_coast_foam()
+	_report_build_progress(0.85, "Abriendo las profundidades")
+	await get_tree().process_frame
 	_build_depths_entrance(stone_material)
+	_report_build_progress(0.90, "Terminando el mundo")
+	await get_tree().process_frame
 	_build_depths_details(stone_material)
+
+func _report_build_progress(progress: float, stage: String) -> void:
+	build_progress.emit(clampf(progress, 0.0, 1.0), stage)
+
 
 func _add_world_route(start: Vector3, finish: Vector3, width: float, material: Material, node_name: String) -> void:
 	var direction := finish - start

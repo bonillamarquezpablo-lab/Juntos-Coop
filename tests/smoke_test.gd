@@ -93,6 +93,34 @@ func _run_tests() -> void:
 	_expect(AudioManager.get_node_or_null("GameSFX").stream is AudioStreamWAV, "La interfaz debe generar un sonido de confirmación ligero sin depender de recursos externos.")
 
 	var world: Node = main.get_node("World")
+	if not bool(world.get("is_world_ready")):
+		main.call("_start_solo")
+		_expect(not bool(main.get("_game_started")), "No se debe entrar en una partida antes de terminar la preparación del mundo.")
+		await world.world_ready
+	_expect(bool(world.get("is_world_ready")), "La partida no debe habilitarse hasta que el mundo haya terminado de prepararse.")
+	_expect(main.get("_startup_overlay") == null, "La pantalla de preparación debe ocultarse cuando el mundo está listo.")
+	var cache_probe := AssetCache.load_or_build_texture("ci_smoke_probe", Callable(self, "_build_cache_probe_texture"))
+	_expect(is_instance_valid(cache_probe) and cache_probe.get_width() == 128, "La caché debe crear y guardar una textura de prueba válida.")
+	var cache_hits_before := int(AssetCache.get_cache_stats().get("hits", 0))
+	var cache_probe_reloaded := AssetCache.load_or_build_texture("ci_smoke_probe", Callable(self, "_unexpected_cache_rebuild"))
+	_expect(is_instance_valid(cache_probe_reloaded) and int(AssetCache.get_cache_stats().get("hits", 0)) > cache_hits_before, "La segunda lectura debe reutilizar la textura persistida sin regenerarla.")
+	_expect(AssetCache.has_world_snapshot(), "La preparación inicial debe guardar una copia persistente del mundo completo.")
+	var cached_world_scene := AssetCache.load_world_snapshot()
+	_expect(is_instance_valid(cached_world_scene), "La copia guardada del mundo debe poder cargarse como escena.")
+	if is_instance_valid(cached_world_scene):
+		var cached_world_probe := cached_world_scene.instantiate() as WorldBuilder
+		_expect(is_instance_valid(cached_world_probe), "La copia persistente debe contener un WorldBuilder válido.")
+		if is_instance_valid(cached_world_probe):
+			_expect(bool(cached_world_probe.get("_is_cached_snapshot")), "La copia guardada debe identificarse como una escena preparada.")
+			var cache_probe_paths := ["WorldGround", "ForestRegionTrunks", "MountainPeaks", "OceanSurface", "DepthsLowerHall", "FinishTrigger", "CoopGate/GateVisual", "CoopGate/GateCollision", "SwingObstacle/DamageArea", "Sun", "Moon", "WorldEnvironment", "CheckpointTrigger1", "CheckpointTrigger2", "CheckpointMarker1", "CheckpointMarker2", "Pickup_healing_herb", "Pickup_ancient_key", "CoopPad0", "CoopPad1", "Collectible0", "Collectible1", "Collectible2"]
+			var cache_probe_report := PackedStringArray()
+			for cache_path in cache_probe_paths:
+				cache_probe_report.append("%s=%s" % [cache_path, str(cached_world_probe.get_node_or_null(cache_path))])
+			print("JUNTOS_WORLD_CACHE_DIAGNOSTIC: valid=", cached_world_probe.call("_is_valid_cached_world"), " | ", " | ".join(cache_probe_report))
+			_expect(bool(cached_world_probe.call("_restore_cached_references")), "La copia persistente debe reconstruir las referencias de juego y sus colisiones.")
+			_expect(cached_world_probe.get("gate_body") is StaticBody3D and cached_world_probe.get("moving_bar") is AnimatableBody3D, "La copia debe conservar las referencias de puertas y obstáculos.")
+			_expect(cached_world_probe.get("heart_nodes").size() == 3 and cached_world_probe.get("item_pickups").size() == 2, "La copia debe conservar coleccionables y objetos interactivos.")
+			cached_world_probe.free()
 	main.call("apply_game_snapshot", true, PackedInt32Array([0, 2]), false, 1, Vector3(0.0, 0.0, -32.0), 47.5)
 	_expect(absf(float(main.get("_run_elapsed_seconds")) - 47.5) < 0.01, "El snapshot de sesión debe sincronizar el cronómetro autoritativo para el cliente.")
 	_expect(bool(main.get("_gate_open")), "El snapshot debe restaurar el estado de la puerta.")
@@ -761,6 +789,17 @@ func _run_tests() -> void:
 
 func _viewport_position_for(control: CanvasItem, local_position: Vector2) -> Vector2:
 	return control.get_global_transform_with_canvas() * local_position
+
+func _build_cache_probe_texture() -> Texture2D:
+	var image := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+	image.fill(Color(0.24, 0.48, 0.72, 1.0))
+	return ImageTexture.create_from_image(image)
+
+
+func _unexpected_cache_rebuild() -> Texture2D:
+	push_error("La caché de prueba no debería regenerar una textura ya guardada.")
+	return null
+
 
 func _expect(condition: bool, message: String) -> void:
 	if condition:

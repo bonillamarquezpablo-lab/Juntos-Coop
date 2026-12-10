@@ -7,6 +7,7 @@ run/main_scene="res://scenes/main.tscn"
 run/max_fps=60
 
 [autoload]
+AssetCache="*res://scripts/core/asset_cache.gd"
 NetworkSession="*res://scripts/core/network_session.gd"
 GameProfile="*res://scripts/core/game_profile.gd"
 InventoryService="*res://scripts/core/inventory_service.gd"

@@ -33,6 +33,9 @@ var _camera_obstruction_timer: float = 0.0
 var _camera_has_obstruction: bool = false
 var _camera_obstruction_distance: float = INF
 var _camera_cast_excluded_player: Node3D
+var _startup_overlay: CanvasLayer
+var _startup_progress_bar: ProgressBar
+var _startup_stage_label: Label
 var _camera_yaw: float = 0.0
 var _camera_pitch: float = 0.0
 var _current_checkpoint_id: int = 0
@@ -55,6 +58,8 @@ func _ready() -> void:
 	world.checkpoint_activated.connect(_on_checkpoint_activated)
 	world.item_collected.connect(_on_world_item_collected)
 	world.hazard_contact.connect(_on_hazard_contact)
+	world.build_progress.connect(_on_world_build_progress)
+	world.world_ready.connect(_on_world_ready)
 
 	if _dedicated_server:
 		var result := NetworkSession.start_online_server(
@@ -70,6 +75,8 @@ func _ready() -> void:
 
 	_build_camera()
 	_build_menu()
+	_build_startup_overlay()
+	_on_world_build_progress(0.02, "Preparando el mundo…")
 
 func _process(delta: float) -> void:
 	if _game_started and is_instance_valid(performance_monitor):
@@ -215,6 +222,81 @@ func _build_menu() -> void:
 	menu.join_requested.connect(_join_host)
 	menu.online_join_requested.connect(_join_online)
 
+func _build_startup_overlay() -> void:
+	_startup_overlay = CanvasLayer.new()
+	_startup_overlay.name = "WorldPreparationOverlay"
+	_startup_overlay.layer = 100
+	add_child(_startup_overlay)
+
+	var root := Control.new()
+	root.name = "OverlayRoot"
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_STOP
+	_startup_overlay.add_child(root)
+
+	var backdrop := ColorRect.new()
+	backdrop.color = Color(0.018, 0.045, 0.060, 0.96)
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+	root.add_child(backdrop)
+
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(center)
+
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(290.0, 0.0)
+	center.add_child(panel)
+
+	var layout := VBoxContainer.new()
+	layout.add_theme_constant_override("separation", 14)
+	panel.add_child(layout)
+
+	var heading := Label.new()
+	heading.text = "PREPARANDO JUNTOS"
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heading.add_theme_font_size_override("font_size", 22)
+	layout.add_child(heading)
+
+	_startup_stage_label = Label.new()
+	_startup_stage_label.name = "PreparationStage"
+	_startup_stage_label.text = "Preparando el mundo…"
+	_startup_stage_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_startup_stage_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	layout.add_child(_startup_stage_label)
+
+	_startup_progress_bar = ProgressBar.new()
+	_startup_progress_bar.name = "PreparationProgress"
+	_startup_progress_bar.min_value = 0.0
+	_startup_progress_bar.max_value = 100.0
+	_startup_progress_bar.value = 2.0
+	_startup_progress_bar.show_percentage = true
+	_startup_progress_bar.custom_minimum_size = Vector2(250.0, 22.0)
+	layout.add_child(_startup_progress_bar)
+
+
+func _on_world_build_progress(progress: float, stage: String) -> void:
+	if is_instance_valid(_startup_progress_bar):
+		_startup_progress_bar.value = progress * 100.0
+	if is_instance_valid(_startup_stage_label):
+		_startup_stage_label.text = stage
+
+
+func _on_world_ready() -> void:
+	_on_world_build_progress(1.0, "Mundo preparado")
+	if is_instance_valid(_startup_overlay):
+		_startup_overlay.queue_free()
+	_startup_overlay = null
+
+
+func _world_is_ready_for_game() -> bool:
+	if is_instance_valid(world) and world.is_world_ready:
+		return true
+	if is_instance_valid(menu):
+		menu.show_status("El mundo todavía se está preparando. Podrás entrar en cuanto termine.")
+	return false
+
+
 func _connect_network_signals() -> void:
 	NetworkSession.peer_connected.connect(_on_peer_connected)
 	NetworkSession.peer_disconnected.connect(_on_peer_disconnected)
@@ -224,10 +306,14 @@ func _connect_network_signals() -> void:
 	NetworkSession.status_changed.connect(_on_network_status_changed)
 
 func _start_solo() -> void:
+	if not _world_is_ready_for_game():
+		return
 	GameProfile.begin_new_run(LEVEL_ID)
 	_start_solo_from_profile(false)
 
 func _continue_solo() -> void:
+	if not _world_is_ready_for_game():
+		return
 	if not GameProfile.has_saved_run(LEVEL_ID):
 		_start_solo()
 		return
@@ -274,6 +360,8 @@ func _start_solo_from_profile(resume_saved_run: bool) -> void:
 	_start_game_ui(status)
 
 func _start_host() -> void:
+	if not _world_is_ready_for_game():
+		return
 	var result: Error = NetworkSession.start_host()
 	if result != OK:
 		menu.show_status("No se pudo crear la partida. Prueba de nuevo.")
@@ -304,6 +392,8 @@ func _start_host() -> void:
 	_start_game_ui(status)
 
 func _join_host(ip_address: String) -> void:
+	if not _world_is_ready_for_game():
+		return
 	var result: Error = NetworkSession.join_host(ip_address)
 	if result != OK:
 		menu.show_status("Escribe una IP válida y comprueba la misma Wi-Fi.")
@@ -311,6 +401,8 @@ func _join_host(ip_address: String) -> void:
 		menu.show_status("Conectando por Wi-Fi local…")
 
 func _join_online(server_url: String, room_code: String) -> void:
+	if not _world_is_ready_for_game():
+		return
 	var result: Error = NetworkSession.join_online(server_url, room_code)
 	if result != OK:
 		menu.show_status("Revisa la dirección segura y el código privado.")

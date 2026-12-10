@@ -1,5 +1,16 @@
 # Cambios
 
+## 0.8.15 — Caché persistente y preparación anticipada del mundo (build 34)
+- Añade una caché privada y persistente en `user://juntos_cache`, separada del perfil y de la progresión. Guarda las texturas procedurales del terreno y los caminos, y una copia comprimida del mundo completo (bosque, montañas, costa, profundidades, luces, objetos y colisiones).
+- La primera ejecución construye el mundo y lo guarda en el teléfono. En siguientes arranques se recupera esa escena preparada y se restauran sus referencias y señales de juego, evitando repetir la generación procedural. La copia usa un número de versión y se reconstruye automáticamente si falta, está incompleta o no puede abrirse.
+- Los archivos temporales se guardan aparte y la copia principal solo se reemplaza cuando el nuevo archivo se ha escrito correctamente.
+- El mundo se construye por fases con pausas entre regiones para que la interfaz siga respondiendo. Se prepara el campamento, bosque, vegetación, montañas, costa, profundidades, iluminación y detalles antes de permitir entrar en una partida.
+- Añade pantalla de preparación con progreso real y bloquea práctica y conexiones cooperativas hasta que el mundo esté completo.
+- Ejecuta varios fotogramas de preparación gráfica antes de retirar la pantalla, para adelantar la creación de recursos de renderizado y reducir tirones de primera aparición.
+- Mantiene los 1.200 × 1.200 m del mundo, la densidad visual, los materiales, las sombras, la física y el contenido. No descarga recursos externos: el APK continúa incluyendo los recursos del proyecto.
+- Añade regresiones para la lectura persistente de la caché, la finalización de la preparación y el bloqueo de inicio prematuro. La CI no sustituye pruebas de FPS, memoria y temperatura en móviles físicos.
+
+
 ## 0.8.14 — Cierre WebSocket limpio (build 33)
 - Al cerrar una sesión online, se desacopla primero el WebSocket de MultiplayerAPI para evitar que el bombeo normal de paquetes intente enviar datos durante STATE_CLOSING.
 - El cierre ordenado continúa sondeando WebSocketPeer.poll() hasta STATE_CLOSED, con un límite de 2 segundos y salida forzada explícita si el par remoto no completa el handshake.

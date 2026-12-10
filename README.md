@@ -2,6 +2,14 @@
 
 Juntos es una aventura cooperativa 3D para dos personas. Android es la plataforma de pruebas actual y el proyecto ya incluye la preparación de exportación nativa para iPhone mediante TestFlight. La rama de desarrollo mantiene el modo práctica, la partida LAN y añade la base de conexión online mediante servidor dedicado WebSocket seguro.
 
+## Estado de la versión 0.8.15
+
+- Caché local persistente de texturas procedurales y una copia comprimida del mundo completo (geometría, luces, objetos y colisiones), para no reconstruir el mundo desde cero en cada arranque.
+- Preparación del mundo por etapas, con progreso visible; no permite iniciar la partida ni entrar en cooperativo hasta que la escena esté lista.
+- Calentamiento inicial de renderizado antes de mostrar el menú jugable.
+- El APK incluye todos los recursos del proyecto mediante el preset `all_resources`; no se descarga contenido durante la partida.
+- El caché se guarda en el espacio privado de la aplicación y no toca el perfil, las partidas ni la progresión. Se conserva al actualizar la aplicación; Android lo elimina al borrar los datos o desinstalarla.
+
 ## Estado real de esta rama
 
 - Modo práctica individual.
