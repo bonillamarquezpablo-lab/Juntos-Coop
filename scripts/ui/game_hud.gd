@@ -524,13 +524,13 @@ func update_run_status(
 		return
 	var current_text := _format_run_time(elapsed_seconds)
 	var best_text := _format_run_time(best_time_seconds) if best_time_seconds > 0.0 else "--:--"
-	_run_label.text = "Tiempo %s · Récord %s · Punto %d · Recuerdos %d/3 · Puntos %d" % [
+	_run_label.text = "Tiempo %s · Récord %s · Punto %d · Recuerdos %d/3" % [
 		current_text,
 		best_text,
 		checkpoint_id,
-		collectibles_found,
-		maxi(score_points, 0)
+		collectibles_found
 	]
+	update_score(score_points)
 
 func show_victory(
 	elapsed_seconds: float = 0.0,
