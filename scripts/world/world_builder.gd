@@ -162,7 +162,7 @@ func _build_level() -> void:
 	moving_bar = AnimatableBody3D.new()
 	moving_bar.name = "SwingObstacle"
 	moving_bar.collision_layer = PhysicsLayers.WORLD
-	moving_bar.collision_mask = PhysicsLayers.WORLD
+	moving_bar.collision_mask = PhysicsLayers.PLAYER
 	moving_bar.sync_to_physics = true
 	moving_bar.position = Vector3(0.0, 1.1, -28.0)
 	add_child(moving_bar)
