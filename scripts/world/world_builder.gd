@@ -1242,7 +1242,7 @@ func _build_central_camp() -> void:
 	fire_light.name = "CampfireLight"
 	fire_light.position = Vector3(0.0, 2.0, 0.0)
 	fire_light.light_color = Color("#ffad68")
-	fire_light.light_energy = 1.35
+	fire_light.light_energy = 0.88
 	fire_light.omni_range = 18.0
 	fire_light.shadow_enabled = false
 	fire_root.add_child(fire_light)
@@ -1668,7 +1668,7 @@ func _build_mountain_range(stone_material: Material) -> void:
 	beacon_light.name = "SummitBeaconLight"
 	beacon_light.position.y = 5.0
 	beacon_light.light_color = Color("#ffc66b")
-	beacon_light.light_energy = 1.1
+	beacon_light.light_energy = 0.78
 	beacon_light.omni_range = 36.0
 	beacon_light.shadow_enabled = false
 	tower.add_child(beacon_light)
@@ -1787,7 +1787,7 @@ void fragment() {
 	beacon.name = "CoastBeacon"
 	beacon.position.y = 19.0
 	beacon.light_color = Color("#ffd08a")
-	beacon.light_energy = 1.25
+	beacon.light_energy = 0.82
 	beacon.omni_range = 70.0
 	beacon.shadow_enabled = false
 	lighthouse.add_child(beacon)
@@ -1855,7 +1855,7 @@ func _build_depths_entrance(stone_material: Material) -> void:
 	crystal_light.name = "DepthCrystalLight"
 	crystal_light.position = Vector3(-290.0, 3.0, 325.0)
 	crystal_light.light_color = Color("#63c7d0")
-	crystal_light.light_energy = 0.65
+	crystal_light.light_energy = 0.42
 	crystal_light.omni_range = 42.0
 	crystal_light.shadow_enabled = false
 	add_child(crystal_light)
