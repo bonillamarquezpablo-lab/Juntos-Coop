@@ -100,7 +100,7 @@ func join_online(server_url: String, room_code: String) -> Error:
 	peer.handshake_timeout = 8.0
 	peer.inbound_buffer_size = 131072
 	peer.outbound_buffer_size = 131072
-	peer.max_queued_packets = 256
+	peer.max_queued_packets = 64
 	var result: Error = peer.create_client(clean_url)
 	if result != OK:
 		status_changed.emit("No se pudo iniciar la conexión online (error %d)." % result)
@@ -126,7 +126,7 @@ func start_online_server(port: int = ONLINE_PORT, bind_address: String = "0.0.0.
 	var peer := WebSocketMultiplayerPeer.new()
 	peer.inbound_buffer_size = 131072
 	peer.outbound_buffer_size = 131072
-	peer.max_queued_packets = 256
+	peer.max_queued_packets = 64
 	var result: Error = peer.create_server(port, bind_address)
 	if result != OK:
 		push_error("JUNTOS_SERVER: no se pudo abrir WebSocket en %s:%d (error %d)." % [bind_address, port, result])
@@ -160,6 +160,16 @@ func is_online_server() -> bool:
 func is_online_client() -> bool:
 	return _mode == &"online_client"
 
+func is_lan_client() -> bool:
+	return _mode == &"lan_client"
+
+func promote_lan_client_to_host() -> Error:
+	if _mode != &"lan_client":
+		return ERR_UNAVAILABLE
+	# The previous host is gone. Keep this device's world and let it become
+	# the new LAN authority so the other player can rejoin using the new IP.
+	return start_host()
+
 func is_active() -> bool:
 	return _active and multiplayer.multiplayer_peer != null
 
@@ -176,12 +186,45 @@ func get_local_ipv4_addresses() -> PackedStringArray:
 		addresses.append(address)
 	return addresses
 
+func _reset_session_state() -> void:
+	_connection_attempt += 1
+	_connection_pending = false
+	_pending_room_code = ""
+	_authenticated_peers.clear()
+	_pending_auth_peers.clear()
+	_server_room_code = ""
+	_peer = null
+	_mode = &""
+	_active = false
+
 func shutdown(show_status: bool = true) -> void:
-	# Finish any older close before replacing the MultiplayerPeer.
+	# Session replacement remains synchronous for host/join entry points.
+	# Graceful close is an explicit opt-in via shutdown_gracefully().
 	if _closing_peer != null:
-		_closing_peer.close()
 		if multiplayer.multiplayer_peer == _closing_peer:
 			multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+		_closing_peer.close()
+		_closing_peer = null
+		_intentional_shutdown = false
+
+	var previous_peer := _peer
+	_reset_session_state()
+	if previous_peer != null:
+		# Detach before close so MultiplayerAPI cannot keep sending on a closing peer.
+		if multiplayer.multiplayer_peer == previous_peer:
+			multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+		previous_peer.close()
+	elif not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer):
+		multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+
+	if show_status:
+		status_changed.emit("Desconectado.")
+
+func shutdown_gracefully(show_status: bool = true) -> void:
+	if _closing_peer != null:
+		if multiplayer.multiplayer_peer == _closing_peer:
+			multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+		_closing_peer.close()
 		_closing_peer = null
 		_intentional_shutdown = false
 
@@ -195,25 +238,20 @@ func shutdown(show_status: bool = true) -> void:
 	if can_close_gracefully:
 		previous_websocket_peer = (previous_peer as WebSocketMultiplayerPeer).get_peer(1)
 
-	_connection_attempt += 1
-	_connection_pending = false
-	_pending_room_code = ""
-	_authenticated_peers.clear()
-	_pending_auth_peers.clear()
-	_server_room_code = ""
-	_peer = null
-	_mode = &""
-	_active = false
-
+	_reset_session_state()
 	if can_close_gracefully:
 		_intentional_shutdown = true
 		_closing_peer = previous_peer as WebSocketMultiplayerPeer
+		# Detach before initiating the WebSocket close handshake. The normal
+		# MultiplayerAPI packet pump must not send while the socket is closing.
+		if multiplayer.multiplayer_peer == _closing_peer:
+			multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 		_closing_peer.disconnect_peer(1, false)
-		_finish_client_websocket_shutdown(_closing_peer, previous_websocket_peer)
+		await _finish_client_websocket_shutdown(_closing_peer, previous_websocket_peer)
 	elif previous_peer != null:
-		previous_peer.close()
 		if multiplayer.multiplayer_peer == previous_peer:
 			multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+		previous_peer.close()
 	elif not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer):
 		multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 
@@ -221,9 +259,14 @@ func shutdown(show_status: bool = true) -> void:
 		status_changed.emit("Desconectado.")
 
 func _finish_client_websocket_shutdown(peer: WebSocketMultiplayerPeer, remote_peer: WebSocketPeer) -> void:
-	var deadline := get_tree().create_timer(1.0)
-	while deadline.time_left > 0.0:
-		if remote_peer == null or remote_peer.get_ready_state() == WebSocketPeer.STATE_CLOSED:
+	var clean_close := remote_peer == null
+	var deadline := get_tree().create_timer(2.0)
+	while deadline.time_left > 0.0 and not clean_close:
+		# MultiplayerAPI is detached, so poll the WebSocket directly until its
+		# close handshake reaches STATE_CLOSED or the bounded timeout expires.
+		remote_peer.poll()
+		clean_close = remote_peer.get_ready_state() == WebSocketPeer.STATE_CLOSED
+		if clean_close:
 			break
 		await get_tree().process_frame
 	if multiplayer.multiplayer_peer == peer:
@@ -232,6 +275,7 @@ func _finish_client_websocket_shutdown(peer: WebSocketMultiplayerPeer, remote_pe
 	if _closing_peer == peer:
 		_closing_peer = null
 		_intentional_shutdown = false
+	print("JUNTOS_NETWORK_CLOSE: %s" % ("CLEAN" if clean_close else "FORCED_TIMEOUT"))
 
 func _watch_connection_timeout(attempt: int) -> void:
 	await get_tree().create_timer(CONNECTION_TIMEOUT_SECONDS).timeout

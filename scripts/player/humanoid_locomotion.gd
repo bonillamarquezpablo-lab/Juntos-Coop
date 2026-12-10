@@ -452,7 +452,9 @@ func update_motion(
 		-_torso.rotation.z * 0.62 - side_sway * 0.28 - _neck.rotation.z * 0.45
 	)
 	_head.rotation = _head.rotation.lerp(head_rotation_target, 1.0 - exp(-delta * 7.5))
-	_visual_root.position.x = side_sway * 0.26 + lateral_lean * 0.012
+	# VisualRoot is top-level so its transform is the interpolated world anchor.
+	# Add lateral sway to the existing pelvis pose; preserve procedural height, turn and IK offsets.
+	_pelvis.position.x += side_sway * 0.26 + lateral_lean * 0.012
 
 	# Align the rendered body slightly to the supporting surface without tilting
 	# the collision capsule. The character remains upright on steep surfaces.

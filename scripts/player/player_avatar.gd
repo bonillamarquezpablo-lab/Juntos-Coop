@@ -27,6 +27,11 @@ const HUMANOID_LOCOMOTION_SCRIPT = preload("res://scripts/player/humanoid_locomo
 
 const JUMP_BUFFER_SECONDS: float = 0.24
 const COYOTE_SECONDS: float = 0.12
+const REMOTE_INTERPOLATION_DELAY_SECONDS: float = 0.085
+const REMOTE_MAX_EXTRAPOLATION_SECONDS: float = 0.04
+const REMOTE_TELEPORT_DISTANCE: float = 2.5
+const REMOTE_MAX_VISUAL_SPEED_FACTOR: float = 1.40
+const REMOTE_SNAPSHOT_CAPACITY: int = 8
 
 var health: int = MAX_HEALTH
 var _damage_cooldown: float = 0.0
@@ -48,6 +53,12 @@ var _locomotion: HumanoidLocomotion
 var _synchronizer: MultiplayerSynchronizer
 var _visual_sample_position: Vector3 = Vector3.ZERO
 var _visual_sample_initialized: bool = false
+var _remote_snapshot_buffer: Array[Dictionary] = []
+var _remote_last_snapshot_position: Vector3 = Vector3.ZERO
+var _remote_last_snapshot_yaw: float = 0.0
+var _remote_snapshot_capture_initialized: bool = false
+var _remote_render_position: Vector3 = Vector3.ZERO
+var _remote_render_initialized: bool = false
 
 func _init() -> void:
 	_create_synchronizer_before_tree_entry()
@@ -79,6 +90,15 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not is_instance_valid(_visual_root):
 		return
+	if _is_remote_network_replica():
+		# Dedicated servers do not render avatars. Clients render remote avatars
+		# from a short snapshot buffer instead of snapping to each 30 Hz update.
+		if not NetworkSession.is_online_server():
+			_update_remote_interpolation(delta)
+		return
+	# Local avatars follow the physics body. Remote avatars use the independent
+	# presentation transform updated by the snapshot interpolator above.
+	_visual_root.global_position = global_position
 	if not _facing_initialized:
 		_rendered_facing_yaw = facing_yaw
 		_facing_initialized = true
@@ -115,7 +135,7 @@ func _physics_process(delta: float) -> void:
 	# session only the owning peer applies movement and sends the replicated state.
 	var active_peer: MultiplayerPeer = get_multiplayer().multiplayer_peer
 	if NetworkSession.is_active() and active_peer != null and not is_multiplayer_authority():
-		_update_remote_visuals(delta)
+		# Remote movement is rendered in _process from buffered network snapshots.
 		return
 	hit_reaction_weight = move_toward(hit_reaction_weight, 0.0, delta * 2.8)
 
@@ -200,6 +220,9 @@ func _physics_process(delta: float) -> void:
 	var impact_velocity := velocity.y
 	var previous_position := global_position
 	move_and_slide()
+	# The local visual rig is independent from the network body, but it must
+	# follow the resolved physics transform before foot planting/IK is updated.
+	_visual_root.global_position = global_position
 
 	locomotion_speed = Vector2(velocity.x, velocity.z).length()
 	var travelled_distance := Vector2(
@@ -298,32 +321,182 @@ func _set_animation(animation_name: StringName) -> void:
 	if animation_state != animation_name:
 		animation_state = animation_name
 
-func _update_remote_visuals(delta: float) -> void:
-	# The synchronizer owns remote transforms and state; the remote body must
-	# still evaluate its local rig or the other player remains visually frozen.
+func _is_remote_network_replica() -> bool:
+	var active_peer: MultiplayerPeer = get_multiplayer().multiplayer_peer
+	return NetworkSession.is_active() and active_peer != null and not is_multiplayer_authority()
+
+func _capture_remote_snapshot() -> void:
+	var current_position := global_position
+	var current_yaw := facing_yaw
+	var now_usec := Time.get_ticks_usec()
+	if not _remote_snapshot_capture_initialized:
+		_remote_snapshot_capture_initialized = true
+		_remote_last_snapshot_position = current_position
+		_remote_last_snapshot_yaw = current_yaw
+		_remote_snapshot_buffer.clear()
+		_remote_snapshot_buffer.append({
+			"timestamp_usec": now_usec,
+			"position": current_position,
+			"yaw": current_yaw
+		})
+		_remote_render_position = current_position
+		_remote_render_initialized = true
+		return
+
+	var travelled := _remote_last_snapshot_position.distance_to(current_position)
+	var yaw_change := absf(wrapf(current_yaw - _remote_last_snapshot_yaw + PI, 0.0, TAU) - PI)
+	if travelled < 0.001 and yaw_change < 0.001:
+		return
+
+	if travelled > REMOTE_TELEPORT_DISTANCE:
+		# Respawns and checkpoint teleports are corrections, not movement to blend.
+		_remote_snapshot_buffer.clear()
+		_remote_render_position = current_position
+		_remote_render_initialized = true
+		_visual_root.global_position = current_position
+
+	_remote_snapshot_buffer.append({
+		"timestamp_usec": now_usec,
+		"position": current_position,
+		"yaw": current_yaw
+	})
+	while _remote_snapshot_buffer.size() > REMOTE_SNAPSHOT_CAPACITY:
+		_remote_snapshot_buffer.pop_front()
+	_remote_last_snapshot_position = current_position
+	_remote_last_snapshot_yaw = current_yaw
+
+func _sample_remote_snapshot_at(render_time_usec: int, snapshots: Array[Dictionary] = []) -> Dictionary:
+	var sample_buffer: Array[Dictionary] = _remote_snapshot_buffer if snapshots.is_empty() else snapshots
+	if sample_buffer.is_empty():
+		return {}
+	if sample_buffer.size() == 1:
+		return sample_buffer[0]
+
+	var first: Dictionary = sample_buffer[0]
+	if render_time_usec <= int(first["timestamp_usec"]):
+		return first
+
+	for sample_index in range(sample_buffer.size() - 1):
+		var older: Dictionary = sample_buffer[sample_index]
+		var newer: Dictionary = sample_buffer[sample_index + 1]
+		var older_time := int(older["timestamp_usec"])
+		var newer_time := int(newer["timestamp_usec"])
+		if render_time_usec <= newer_time:
+			var span_usec := maxi(newer_time - older_time, 1)
+			var blend := clampf(float(render_time_usec - older_time) / float(span_usec), 0.0, 1.0)
+			var older_position: Vector3 = older["position"]
+			var newer_position: Vector3 = newer["position"]
+			return {
+				"position": older_position.lerp(newer_position, blend),
+				"yaw": lerp_angle(float(older["yaw"]), float(newer["yaw"]), blend)
+			}
+
+	var latest: Dictionary = sample_buffer[sample_buffer.size() - 1]
+	var previous: Dictionary = sample_buffer[sample_buffer.size() - 2]
+	var age_seconds := maxf(float(render_time_usec - int(latest["timestamp_usec"])) / 1000000.0, 0.0)
+	var latest_position: Vector3 = latest["position"]
+	if age_seconds <= REMOTE_MAX_EXTRAPOLATION_SECONDS:
+		var sample_span := maxf(float(int(latest["timestamp_usec"]) - int(previous["timestamp_usec"])) / 1000000.0, 0.001)
+		var previous_position: Vector3 = previous["position"]
+		var estimated_velocity := ((latest_position - previous_position) / sample_span).limit_length(RUN_SPEED * 1.35)
+		return {
+			"position": latest_position + estimated_velocity * age_seconds,
+			"yaw": float(latest["yaw"])
+		}
+	return latest
+
+func _limit_remote_visual_step(current_position: Vector3, target_position: Vector3, delta: float) -> Vector3:
+	var safe_delta := maxf(delta, 0.0)
+	var horizontal := Vector2(
+		target_position.x - current_position.x,
+		target_position.z - current_position.z
+	)
+	var maximum_horizontal_step := RUN_SPEED * REMOTE_MAX_VISUAL_SPEED_FACTOR * safe_delta
+	if horizontal.length() > maximum_horizontal_step and maximum_horizontal_step > 0.0:
+		horizontal = horizontal.normalized() * maximum_horizontal_step
+
+	# Falling can be much faster than running. Limit it independently so a
+	# smooth horizontal correction never makes an airborne avatar appear to float.
+	var maximum_vertical_step := MAX_FALL_SPEED * 1.15 * safe_delta
+	var vertical := clampf(
+		target_position.y - current_position.y,
+		-maximum_vertical_step,
+		maximum_vertical_step
+	)
+	return Vector3(
+		current_position.x + horizontal.x,
+		current_position.y + vertical,
+		current_position.z + horizontal.y
+	)
+
+func _update_remote_interpolation(delta: float) -> void:
+	_capture_remote_snapshot()
+	if _remote_snapshot_buffer.is_empty():
+		return
+	var render_time_usec := Time.get_ticks_usec() - int(REMOTE_INTERPOLATION_DELAY_SECONDS * 1000000.0)
+	var sample := _sample_remote_snapshot_at(render_time_usec)
+	if sample.is_empty():
+		return
+	var target_position: Vector3 = sample["position"]
+	if not _remote_render_initialized:
+		_remote_render_position = target_position
+		_remote_render_initialized = true
+
+	# A delayed or burst-arriving packet must never pull the visible avatar
+	# across a large distance in a single rendered frame. Horizontal travel is
+	# bounded by run speed while falls retain their much higher natural speed.
+	var next_position := _limit_remote_visual_step(_remote_render_position, target_position, delta)
+	var travelled := Vector2(
+		next_position.x - _remote_render_position.x,
+		next_position.z - _remote_render_position.z
+	).length()
+	_remote_render_position = next_position
+	_visual_root.global_position = next_position
+	_rendered_facing_yaw = float(sample["yaw"])
+	_facing_initialized = true
+	_visual_root.rotation.y = _rendered_facing_yaw
+	_update_remote_visuals(delta, travelled)
+
+func _update_remote_visuals(delta: float, travelled_distance: float = -1.0) -> void:
+	# The authoritative body receives network snapshots; only the visible rig is
+	# interpolated locally. Its gait follows rendered displacement, not packet arrival.
 	if not is_instance_valid(_locomotion):
 		return
-	var current_position := global_position
-	if not _visual_sample_initialized:
-		_visual_sample_position = current_position
-		_visual_sample_initialized = true
-	var travelled := Vector2(
-		current_position.x - _visual_sample_position.x,
-		current_position.z - _visual_sample_position.z
-	).length()
-	_visual_sample_position = current_position
+	if travelled_distance < 0.0:
+		travelled_distance = 0.0
 	var remote_grounded := animation_state != &"Jump" and animation_state != &"Fall"
-	if hit_reaction_weight > 0.01:
-		_locomotion.notify_hit(hit_reaction_weight, hit_reaction_side)
+	var support_normal := Vector3.UP
+	if is_inside_tree() and is_instance_valid(_visual_root):
+		var query := PhysicsRayQueryParameters3D.create(
+			_visual_root.global_position + Vector3.UP * 0.35,
+			_visual_root.global_position - Vector3.UP * 0.65
+		)
+		query.collision_mask = PhysicsLayers.WORLD
+		query.collide_with_areas = false
+		query.exclude = [get_rid()]
+		var support_hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
+		if not support_hit.is_empty():
+			var support_normal_value: Vector3 = support_hit["normal"]
+			support_normal = support_normal_value.normalized()
+		if hit_reaction_weight > 0.01:
+			_locomotion.notify_hit(hit_reaction_weight, hit_reaction_side)
 	_locomotion.update_motion(
 		delta,
 		locomotion_speed,
 		animation_state,
-		facing_yaw,
-		Vector3.UP,
+		_rendered_facing_yaw,
+		support_normal,
 		remote_grounded,
-		travelled
+		travelled_distance
 	)
+
+func set_session_authority(peer_id: int) -> void:
+	set_multiplayer_authority(peer_id, true)
+	if is_instance_valid(_synchronizer):
+		_synchronizer.set_multiplayer_authority(peer_id)
+	_remote_snapshot_buffer.clear()
+	_remote_snapshot_capture_initialized = false
+	_remote_render_initialized = false
 
 func _build_character() -> void:
 	var collision := CollisionShape3D.new()
@@ -337,6 +510,10 @@ func _build_character() -> void:
 	_visual_root = Node3D.new()
 	_visual_root.name = "VisualRoot"
 	add_child(_visual_root)
+	# Keep the visual rig in the avatar's node tree, but prevent CharacterBody3D
+	# network transform updates from moving it before the interpolation runs.
+	_visual_root.top_level = true
+	_visual_root.global_transform = global_transform
 
 	var torso_material := _make_material(player_color, 0.78)
 	var accent_material := _make_material(player_color.lightened(0.22), 0.76)
@@ -727,15 +904,26 @@ func _create_synchronizer_before_tree_entry() -> void:
 	_synchronizer.name = "Synchronizer"
 	_synchronizer.root_path = NodePath("..")
 	_synchronizer.replication_interval = 1.0 / 30.0
+	_synchronizer.delta_interval = 0.05
 	var replication := SceneReplicationConfig.new()
-	replication.add_property(NodePath(".:position"))
-	replication.add_property(NodePath(".:rotation"))
-	replication.add_property(NodePath(".:animation_state"))
-	replication.add_property(NodePath(".:locomotion_speed"))
-	replication.add_property(NodePath(".:facing_yaw"))
-	replication.add_property(NodePath(".:hit_reaction_weight"))
-	replication.add_property(NodePath(".:hit_reaction_side"))
-	replication.add_property(NodePath(".:health"))
+	var continuous_properties: Array[NodePath] = [
+		NodePath(".:position"),
+		NodePath(".:facing_yaw"),
+		NodePath(".:locomotion_speed"),
+		NodePath(".:hit_reaction_weight")
+	]
+	for property_path: NodePath in continuous_properties:
+		replication.add_property(property_path)
+		replication.property_set_replication_mode(property_path, SceneReplicationConfig.REPLICATION_MODE_ALWAYS)
+	var change_properties: Array[NodePath] = [
+		NodePath(".:rotation"),
+		NodePath(".:animation_state"),
+		NodePath(".:hit_reaction_side"),
+		NodePath(".:health")
+	]
+	for property_path: NodePath in change_properties:
+		replication.add_property(property_path)
+		replication.property_set_replication_mode(property_path, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
 	_synchronizer.replication_config = replication
 	# Authority is assigned in _enter_tree, before this child enters the scene tree.
 	add_child(_synchronizer)

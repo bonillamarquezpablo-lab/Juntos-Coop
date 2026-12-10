@@ -127,6 +127,112 @@ func _run_tests() -> void:
 	_expect(not bool(main.get("_gate_open")), "Un snapshot nuevo debe poder cerrar la puerta.")
 	_expect(int(world.call("get_visible_hearts")) == 3, "Un snapshot vacío debe restaurar los tres coleccionables.")
 	_expect(InventoryService.get_count(&"memory_fragment") == 0, "Un snapshot vacío debe limpiar el inventario de recuerdos.")
+
+	# Disconnect recovery must keep the surviving player, inventory and collected
+	# progress, and a delayed exit from the old avatar must not erase a rejoin.
+	InventoryService.add_item(&"memory_fragment", 2)
+	main.set("_collected_hearts", {0: true})
+	var recovery_local := main.call("_spawn_player", 1) as PlayerAvatar
+	main.add_child(recovery_local)
+	var old_remote := main.call("_spawn_player", 2) as PlayerAvatar
+	main.add_child(old_remote)
+	old_remote.queue_free()
+	var rejoined_remote := main.call("_spawn_player", 2) as PlayerAvatar
+	main.add_child(rejoined_remote)
+	await get_tree().process_frame
+	var recovery_players: Dictionary = main.get("players")
+	var recovery_hearts: Dictionary = main.get("_collected_hearts")
+	_expect(
+		recovery_players.get(2) == rejoined_remote,
+		"A la reconexión no debe borrarse el avatar nuevo por la salida retrasada del anterior."
+	)
+	main.set("_gate_open", false)
+	main.set("is_solo_mode", false)
+	main.call("_on_peer_disconnected", 2)
+	_expect(
+		recovery_players.size() == 1
+			and recovery_players.get(1) == recovery_local,
+		"Al desconectarse el compañero debe permanecer el jugador local."
+	)
+	_expect(bool(main.get("is_solo_mode")) and bool(main.get("_gate_open")), "La partida debe pasar a recuperación individual y abrir la puerta cooperativa.")
+	_expect(InventoryService.get_count(&"memory_fragment") == 2, "La desconexión no debe vaciar el inventario.")
+	_expect(recovery_hearts.has(0), "La desconexión no debe borrar los recuerdos recogidos.")
+	recovery_local.queue_free()
+	await get_tree().process_frame
+	recovery_players.clear()
+	main.set("local_player", null)
+	main.set("is_solo_mode", false)
+	main.set("_gate_open", false)
+	world.set_gate_open(false)
+	InventoryService.clear()
+	ObjectiveTracker.begin_level(true, world.HEART_POSITIONS.size())
+	ObjectiveTracker.restore_progress(0, false, false)
+
+	# Host migration restores the in-memory state onto the newly spawned owner.
+	var migrated_probe := PlayerAvatar.new()
+	main.add_child(migrated_probe)
+	var migrated_position := Vector3(7.0, 0.0, -19.0)
+	var migrated_velocity := Vector3(1.5, 0.0, -3.0)
+	main.call("_restore_migrated_player", migrated_probe, {
+		"position": migrated_position,
+		"velocity": migrated_velocity,
+		"facing_yaw": 1.1,
+		"health": 65,
+		"hit_reaction_weight": 0.35,
+		"hit_reaction_side": -1.0
+	})
+	_expect(migrated_probe.global_position.distance_to(migrated_position) < 0.001, "La migración debe conservar la posición del jugador.")
+	_expect(migrated_probe.velocity.distance_to(migrated_velocity) < 0.001, "La migración debe conservar su velocidad.")
+	_expect(migrated_probe.health == 65 and absf(migrated_probe.facing_yaw - 1.1) < 0.001, "La migración debe conservar la salud y la orientación.")
+	migrated_probe.queue_free()
+	await get_tree().process_frame
+
+	# A dedicated server must also enable solo recovery for its remaining peer,
+	# and switch the session back to co-op when another player reconnects.
+	_expect(NetworkSession.start_host() == OK, "La prueba de recuperación debe poder iniciar un anfitrión LAN temporal.")
+	main.set("_dedicated_server", true)
+	main.set("_run_timer_started", true)
+	main.set("is_solo_mode", false)
+	main.set("_gate_open", false)
+	world.set_gate_open(false)
+	var server_survivor := main.call("_spawn_player", 20) as PlayerAvatar
+	main.add_child(server_survivor)
+	var server_departed := main.call("_spawn_player", 21) as PlayerAvatar
+	main.add_child(server_departed)
+	main.call("_on_peer_disconnected", 21)
+	_expect(
+		bool(main.get("is_solo_mode")) and bool(main.get("_gate_open")),
+		"El servidor dedicado debe activar la continuación individual cuando queda un jugador."
+	)
+	main.call("apply_solo_recovery_state")
+	_expect(
+		bool(main.get("is_solo_mode")) and bool(main.get("_gate_open")),
+		"El cliente debe poder aplicar el aviso de recuperación enviado por el servidor."
+	)
+	main.call("_on_peer_connected", 22)
+	_expect(
+		not bool(main.get("is_solo_mode")),
+		"El servidor debe recuperar el modo cooperativo cuando vuelve a entrar el compañero."
+	)
+	main.call("apply_coop_rejoin_state")
+	_expect(
+		not bool(main.get("is_solo_mode")),
+		"El cliente debe poder aplicar el aviso de regreso al modo cooperativo."
+	)
+	server_survivor.queue_free()
+	var dedicated_test_players: Dictionary = main.get("players")
+	var server_rejoined: PlayerAvatar = dedicated_test_players.get(22) as PlayerAvatar
+	if is_instance_valid(server_rejoined):
+		server_rejoined.queue_free()
+	await get_tree().process_frame
+	dedicated_test_players.clear()
+	NetworkSession.shutdown(false)
+	main.set("_dedicated_server", false)
+	main.set("_run_timer_started", false)
+	main.set("is_solo_mode", false)
+	main.set("_gate_open", false)
+	world.set_gate_open(false)
+
 	var hearts: Array = world.get("heart_nodes")
 	_expect(hearts.size() == 3, "El recorrido debe crear los tres coleccionables.")
 	world.call("set_heart_collected", 0)
@@ -438,19 +544,76 @@ func _run_tests() -> void:
 	_expect(hud.find_child("MovementSensitivity", true, false) is HSlider, "La pausa debe exponer el ajuste real de sensibilidad del joystick.")
 	_expect(hud.find_child("CameraResponse", true, false) is HSlider, "La pausa debe exponer el ajuste real de respuesta de cámara.")
 	_expect(player.get_node_or_null("HumanoidLocomotion") != null, "El avatar debe cargar el controlador de locomoción procedural.")
+	var presentation_root := player.get_node("VisualRoot") as Node3D
+	_expect(presentation_root.top_level, "El modelo visible debe estar separado de los cambios de posición recibidos por red.")
+	var presentation_position_before := presentation_root.global_position
+	player.global_position += Vector3(0.4, 0.0, 0.0)
+	_expect(
+		presentation_root.global_position.distance_to(presentation_position_before) < 0.001,
+		"Un cambio instantáneo del cuerpo de red no debe arrastrar el modelo visible."
+	)
+	player.global_position -= Vector3(0.4, 0.0, 0.0)
+	var limited_horizontal_step: Vector3 = player.call(
+		"_limit_remote_visual_step",
+		Vector3.ZERO,
+		Vector3(20.0, 0.0, 0.0),
+		1.0 / 60.0
+	)
+	_expect(
+		Vector2(limited_horizontal_step.x, limited_horizontal_step.z).length()
+			<= PlayerAvatar.RUN_SPEED * 1.40 / 60.0 + 0.001,
+		"El avatar remoto debe limitar las correcciones horizontales por fotograma."
+	)
+	var limited_fall_step: Vector3 = player.call(
+		"_limit_remote_visual_step",
+		Vector3.ZERO,
+		Vector3(0.0, -30.0, 0.0),
+		1.0 / 60.0
+	)
+	_expect(
+		absf(limited_fall_step.y) <= PlayerAvatar.MAX_FALL_SPEED * 1.15 / 60.0 + 0.001,
+		"La suavización horizontal no debe impedir una caída vertical normal."
+	)
 	_expect(player.floor_constant_speed and player.floor_stop_on_slope, "La locomoción debe conservar velocidad y apoyo estable en pendientes.")
 	_expect(absf(player.safe_margin - 0.015) < 0.001 and absf(player.floor_snap_length - 0.30) < 0.001, "La cápsula debe usar margen de contacto y snap ampliados para resolver mejor escalones y terreno irregular.")
 	_expect(player.max_slides >= 8, "El cuerpo debe disponer de iteraciones suficientes para resolver contactos encadenados.")
 	_expect(absf(player.floor_max_angle - deg_to_rad(45.0)) < 0.01, "El límite de pendiente debe permitir laderas naturales sin tratar paredes como suelo.")
-	# A replicated remote player must still animate locally from synchronized movement.
+	# Continuous motion uses unreliable snapshots; discrete values use reliable on-change replication.
+	var synchronizer := player.get_node("Synchronizer") as MultiplayerSynchronizer
+	var replication_config := synchronizer.replication_config
+	_expect(
+		replication_config.property_get_replication_mode(NodePath(".:position")) == SceneReplicationConfig.REPLICATION_MODE_ALWAYS,
+		"La posición debe usar actualizaciones continuas no fiables para evitar colas de retransmisión."
+	)
+	_expect(
+		replication_config.property_get_replication_mode(NodePath(".:animation_state")) == SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE,
+		"El estado de animación debe enviarse de forma fiable solo cuando cambia."
+	)
+	_expect(
+		replication_config.property_get_replication_mode(NodePath(".:health")) == SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE,
+		"La salud debe enviarse de forma fiable solo cuando cambia."
+	)
+
+	# Snapshot interpolation must produce positions between samples and interpolate heading without jumps.
 	var remote_previous_position := player.global_position
+	var interpolation_samples: Array[Dictionary] = [
+		{"timestamp_usec": 1000000, "position": Vector3.ZERO, "yaw": 0.0},
+		{"timestamp_usec": 2000000, "position": Vector3(10.0, 0.0, 0.0), "yaw": PI * 0.5}
+	]
+	var interpolated_snapshot: Dictionary = player.call("_sample_remote_snapshot_at", 1500000, interpolation_samples)
+	var interpolated_position: Vector3 = interpolated_snapshot["position"]
+	_expect(
+		interpolated_position.distance_to(Vector3(5.0, 0.0, 0.0)) < 0.001,
+		"El render remoto debe interpolar entre dos posiciones recibidas, no saltar al último paquete."
+	)
+	_expect(absf(float(interpolated_snapshot["yaw"]) - PI * 0.25) < 0.001, "La orientación remota debe interpolarse entre muestras.")
 	player.animation_state = &"Run"
 	player.locomotion_speed = 5.4
 	player.global_position += Vector3(0.0, 0.0, -0.12)
-	player.call("_update_remote_visuals", 1.0 / 30.0)
+	player.call("_update_remote_visuals", 1.0 / 30.0, 0.12)
 	var remote_locomotion: Node = player.get_node("HumanoidLocomotion")
 	_expect(float(remote_locomotion.get("_gait_blend")) > 0.0, "Un avatar remoto debe reproducir locomoción al recibir movimiento sincronizado.")
-	_expect(float(remote_locomotion.get("_phase")) > 0.0, "La zancada remota debe avanzar con la distancia replicada.")
+	_expect(float(remote_locomotion.get("_phase")) > 0.0, "La zancada remota debe avanzar con la distancia interpolada.")
 	player.global_position = remote_previous_position
 	player.animation_state = &"Idle"
 	player.locomotion_speed = 0.0
