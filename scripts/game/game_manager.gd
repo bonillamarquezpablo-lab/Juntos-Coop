@@ -5,6 +5,8 @@ const PERFORMANCE_MONITOR_SCRIPT = preload("res://scripts/core/performance_monit
 const ADAPTIVE_RENDER_QUALITY_SCRIPT = preload("res://scripts/core/adaptive_render_quality.gd")
 const MAX_PLAYERS: int = 2
 const LEVEL_ID: String = "forest_trial_01"
+const CAMERA_COLLISION_INTERVAL: float = 1.0 / 30.0
+const CAMERA_CLEARANCE_RADIUS: float = 0.22
 const DEFAULT_CHECKPOINT_POSITION: Vector3 = Vector3(0.0, 0.0, 2.0)
 
 @onready var world: WorldBuilder = $World
@@ -108,10 +110,18 @@ func _process(delta: float) -> void:
 		var horizontal_velocity := Vector3(local_player.velocity.x, 0.0, local_player.velocity.z)
 		var desired_camera_position := local_player.global_position + _camera_offset_for_yaw(_camera_yaw, _camera_pitch)
 		desired_camera_position += horizontal_velocity * 0.10
-		_camera_look_target = local_player.global_position + Vector3(0.0, 1.12, 0.0) + horizontal_velocity * 0.17
+		var support_normal := local_player.get_floor_normal() if local_player.is_on_floor() else Vector3.UP
+		var vertical_lead := clampf(local_player.velocity.y * 0.025, -0.10, 0.12)
+		var desired_look_target := local_player.global_position + Vector3(0.0, 1.14 + vertical_lead, 0.0)
+		desired_look_target += horizontal_velocity * 0.17
+		desired_look_target += (support_normal - Vector3.UP) * 0.12
+		if _camera_look_target == Vector3.ZERO:
+			_camera_look_target = desired_look_target
+		else:
+			_camera_look_target = _camera_look_target.lerp(desired_look_target, 1.0 - exp(-delta * 18.0))
 		_camera_obstruction_timer -= delta
 		if _camera_obstruction_timer <= 0.0:
-			_camera_obstruction_timer = 0.075
+			_camera_obstruction_timer = CAMERA_COLLISION_INTERVAL
 			if is_instance_valid(_camera_shapecast):
 				if _camera_cast_excluded_player != local_player:
 					_camera_shapecast.clear_exceptions()
@@ -128,9 +138,11 @@ func _process(delta: float) -> void:
 						1.0
 					)
 					_camera_obstruction_distance = maxf(
-						_camera_look_target.distance_to(desired_camera_position) * safe_fraction - 0.04,
-						0.25
+						_camera_look_target.distance_to(desired_camera_position) * safe_fraction - 0.055,
+						0.28
 					)
+				else:
+					_camera_obstruction_distance = INF
 		var camera_target := desired_camera_position
 		var camera_vector := desired_camera_position - _camera_look_target
 		var camera_distance := camera_vector.length()
@@ -213,9 +225,9 @@ func _build_camera() -> void:
 	_camera_shapecast.collide_with_areas = false
 	_camera_shapecast.collide_with_bodies = true
 	_camera_shapecast.max_results = 1
-	_camera_shapecast.margin = 0.04
+	_camera_shapecast.margin = 0.03
 	var camera_clearance_shape := SphereShape3D.new()
-	camera_clearance_shape.radius = 0.18
+	camera_clearance_shape.radius = CAMERA_CLEARANCE_RADIUS
 	_camera_shapecast.shape = camera_clearance_shape
 	_camera_shapecast.enabled = true
 	add_child(_camera_shapecast)
@@ -568,7 +580,7 @@ func _find_local_player() -> void:
 		_camera_pitch = 0.0
 		main_camera.global_position = local_player.global_position + _camera_offset_for_yaw(_camera_yaw, _camera_pitch)
 		_camera_resolved_position = main_camera.global_position
-		_camera_look_target = local_player.global_position + Vector3(0.0, 1.12, 0.0)
+		_camera_look_target = local_player.global_position + Vector3(0.0, 1.14, 0.0)
 		_camera_obstruction_timer = 0.0
 		main_camera.look_at(_camera_look_target, Vector3.UP)
 
