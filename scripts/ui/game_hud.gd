@@ -74,14 +74,20 @@ func _ready() -> void:
 	_objective_label.add_theme_color_override("font_color", Color("#b8d5d3"))
 	header_column.add_child(_objective_label)
 
+	var metrics_panel := PanelContainer.new()
+	metrics_panel.name = "PerformancePanel"
+	metrics_panel.position = Vector2(24.0, 130.0)
+	metrics_panel.custom_minimum_size = Vector2(690.0, 30.0)
+	metrics_panel.add_theme_stylebox_override("panel", _hud_panel_style())
+	metrics_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(metrics_panel)
 	_metrics_label = Label.new()
-	_metrics_label.custom_minimum_size = Vector2(680.0, 24.0)
-	_metrics_label.offset_left = 26.0
-	_metrics_label.offset_top = 132.0
-	_metrics_label.add_theme_font_size_override("font_size", 12)
+	_metrics_label.name = "PerformanceMetrics"
+	_metrics_label.custom_minimum_size = Vector2(670.0, 24.0)
+	_metrics_label.add_theme_font_size_override("font_size", 11)
 	_metrics_label.add_theme_color_override("font_color", Color("#d4e4e0"))
 	_metrics_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.add_child(_metrics_label)
+	metrics_panel.add_child(_metrics_label)
 
 	var inventory_panel := PanelContainer.new()
 	inventory_panel.name = "InventoryPanel"
