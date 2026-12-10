@@ -510,7 +510,7 @@ func _run_tests() -> void:
 		for _slow_frame in range(120):
 			adaptive_quality.call("_process", 0.020)
 		var reduced_scale := get_viewport().scaling_3d_scale
-		_expect(reduced_scale < 1.0 and reduced_scale >= 0.82, "La resolución 3D debe poder bajar de forma gradual cuando el móvil mantiene caídas de fotogramas.")
+		_expect(reduced_scale < 1.0 and reduced_scale >= 0.88, "La resolución 3D debe poder bajar de forma gradual cuando el móvil mantiene caídas de fotogramas.")
 		for _stable_frame in range(240):
 			adaptive_quality.call("_process", 1.0 / 60.0)
 		_expect(get_viewport().scaling_3d_scale >= reduced_scale, "La resolución 3D debe recuperarse cuando vuelve el margen de rendimiento.")
