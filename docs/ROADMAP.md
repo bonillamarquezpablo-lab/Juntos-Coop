@@ -1,6 +1,6 @@
 # Hoja de ruta actual de Juntos
 
-## Base actual — 0.8.8
+## Base actual — 0.8.9
 
 La base jugable conserva práctica individual, LAN, un servidor WebSocket de una sala, perfil local, checkpoints, inventario inicial, objetivos, recorrido cooperativo y mundo continuo de 1.200 × 1.200 m. La locomoción y la iluminación son funcionales, pero el avatar y gran parte del entorno siguen siendo procedurales/low-poly.
 
@@ -20,9 +20,15 @@ La base jugable conserva práctica individual, LAN, un servidor WebSocket de una
 - Retargeting, IK de pies y ajuste a pendientes sin introducir cuerpos físicos por articulación.
 - Comparar el personaje en reposo, aceleración, frenada, giro, salto y multijugador.
 
+## 0.8.10 — Colisión agrupada del bosque (build 29)
+
+- Los 480 troncos y el roble antiguo tienen una superficie de colisión agrupada en un único cuerpo estático.
+- Se conserva el instancing visual y no se crean nodos físicos por árbol.
+- El sotobosque y las copas continúan siendo elementos visuales sin colisión para evitar que la vegetación bloquee el movimiento.
+
 ## Siguiente hito — Mundo y colisiones
 
-- Ampliar gradualmente el terreno físico por sectores y añadir colisiones simplificadas solo a elementos interactivos.
+- Ampliar gradualmente el terreno físico por sectores y añadir colisiones simplificadas a los elementos naturales que deban bloquear al jugador.
 - Mantener meshes visuales y colisiones de juego separadas.
 - Probar escalones, rampas, bordes, obstáculos móviles y contacto entre dos jugadores.
 - Añadir LOD y streaming por región sin eliminar regiones, vegetación o detalle.
