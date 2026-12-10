@@ -95,7 +95,7 @@ func _is_valid_cached_world() -> bool:
 		and get_node_or_null("DepthsLowerHall") is Node3D
 		and get_node_or_null("FinishTrigger") is Area3D
 		and get_node_or_null("CoopGate/GateVisual") is MeshInstance3D
-		and get_node_or_null("CoopGate/CollisionShape3D") is CollisionShape3D
+		and get_node_or_null("CoopGate/GateCollision") is CollisionShape3D
 		and get_node_or_null("SwingObstacle/DamageArea") is Area3D
 		and get_node_or_null("Sun") is DirectionalLight3D
 		and get_node_or_null("Moon") is DirectionalLight3D
@@ -112,7 +112,7 @@ func _restore_cached_references() -> bool:
 		return false
 	gate_body = get_node("CoopGate") as StaticBody3D
 	gate_visual = gate_body.get_node("GateVisual") as MeshInstance3D
-	gate_collision = gate_body.get_node("CollisionShape3D") as CollisionShape3D
+	gate_collision = gate_body.get_node("GateCollision") as CollisionShape3D
 	moving_bar = get_node("SwingObstacle") as AnimatableBody3D
 	finish_area = get_node("FinishTrigger") as Area3D
 	heart_nodes.clear()
@@ -341,6 +341,7 @@ func _build_level() -> void:
 	gate_visual.mesh = gate_mesh
 	gate_body.add_child(gate_visual)
 	gate_collision = CollisionShape3D.new()
+	gate_collision.name = "GateCollision"
 	var gate_shape := BoxShape3D.new()
 	gate_shape.size = gate_mesh.size
 	gate_collision.shape = gate_shape
