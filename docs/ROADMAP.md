@@ -1,8 +1,16 @@
 # Hoja de ruta actual de Juntos
 
-## Base Android actual — 0.8.16
+## Base Android actual — 0.8.17
 
 La base jugable conserva práctica individual, LAN, servidor WebSocket de una sala, perfil local, checkpoints, inventario inicial, objetivos, recorrido cooperativo y mundo continuo de 1.200 × 1.200 m. Android es la plataforma activa; iOS queda aparcado temporalmente. El avatar continúa siendo procedural, ahora con un Skeleton3D ampliado y nuevas capas de animación.
+
+## 0.8.17 Android — Contacto de pies, audio 3D y sincronización de impacto (build 36)
+
+- Contactos de pie con posición y normal de superficie persistidas durante el apoyo; ajuste de tobillos para rampas y terreno inclinado.
+- Eventos de pisada en el instante de transición swing-to-stance y sonido 3D posicional con muestras procedurales reutilizables para ambos jugadores.
+- Reacción al daño como capa aditiva replicada, separada del estado locomotor para conservar Jump/Fall/Walk/Run y el estado de suelo.
+- Regresiones de contacto normalizado, eventos, esqueleto remoto y sincronización de impactos.
+- Siguientes pasos: gait direccional, giro sobre pie de apoyo, IK de manos para interacción y medición de coste CPU/temperatura en Android físico.
 
 ## 0.8.16 Android — Rig humanoide ampliado y animación procedural avanzada (build 35)
 
