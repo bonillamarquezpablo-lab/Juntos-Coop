@@ -194,7 +194,6 @@ func _connect_cached_world_signals() -> void:
 func _activate_cached_world() -> void:
 	if not is_inside_tree():
 		return
-	_save_world_snapshot()
 	is_world_ready = true
 	set_process(true)
 	set_physics_process(true)
