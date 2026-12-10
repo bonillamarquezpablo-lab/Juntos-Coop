@@ -1,8 +1,8 @@
 # Cambios
 
 ## 0.8.14 — Caché persistente de recursos del mundo (build 33)
-- Las texturas procedurales del suelo y los caminos se generan una sola vez y se guardan como PNG en el almacenamiento privado de la aplicación (`user://cache/world`).
-- En siguientes arranques se recuperan desde disco, evitando repetir el cálculo de ruido y píxel a píxel.
+- Las texturas procedurales del suelo y los caminos se generan durante la compilación y se incluyen dentro del APK/paquete de la aplicación, listas desde la primera instalación.
+- En el primer uso se copian al almacenamiento privado (`user://cache/world`); en siguientes arranques se recuperan desde disco, evitando repetir el cálculo de ruido y píxel a píxel.
 - La caché comprueba resolución y formato, reconstruye mipmaps para el renderizador activo y regenera automáticamente archivos ausentes o inválidos.
 - Se mantiene una copia en memoria durante la sesión para evitar lecturas y conversiones repetidas.
 - No requiere conexión, no descarga recursos y no elimina contenido, densidad visual ni calidad. El tamaño ocupado adicional es pequeño y se limita a las texturas cacheadas.
