@@ -29,6 +29,7 @@ var _bound: bool = false
 var _phase: float = 0.0
 var _idle_clock: float = 0.0
 var _gait_blend: float = 0.0
+var _run_weight: float = 0.0
 var _landing_amount: float = 0.0
 var _landing_spring_velocity: float = 0.0
 var _previous_speed: float = 0.0
@@ -120,7 +121,12 @@ func update_motion(
 
 	_smoothed_speed = lerpf(_smoothed_speed, horizontal_speed, 1.0 - exp(-delta * 9.0))
 	var speed_ratio := clampf(_smoothed_speed / 6.7, 0.0, 1.0)
-	var run_weight := _smooth_step_01(clampf((_smoothed_speed - 2.4) / 3.6, 0.0, 1.0))
+	var speed_run_weight := _smooth_step_01(clampf((_smoothed_speed - 2.4) / 3.6, 0.0, 1.0))
+	# Sprint is an explicit movement mode. Do not let a partly tilted stick
+	# leave the torso/arms in a walk pose after the gameplay state is already Run.
+	var run_intent_weight := 0.62 if state == &"Run" and _smoothed_speed > 0.8 else 0.0
+	_run_weight = maxf(speed_run_weight, run_intent_weight)
+	var run_weight := _run_weight
 
 	# Read acceleration in the character's local frame. Magnitude-only
 	# acceleration misses lateral load and braking direction, both of which
@@ -151,7 +157,9 @@ func update_motion(
 	# Advance the gait by actual distance travelled. The old fixed cadence
 	# made the feet cycle at almost the same rate at every joystick pressure,
 	# which caused visible skating during slow walks and acceleration.
-	var cycle_distance := lerpf(2.25, 3.35, run_weight)
+	# Step length/cadence follows actual speed; the run pose blend is kept
+	# separate so a low-intensity jog does not inherit a full-sprint stride.
+	var cycle_distance := lerpf(1.65, 3.35, speed_ratio)
 	var swing_fraction := lerpf(WALK_SWING_FRACTION, RUN_SWING_FRACTION, run_weight)
 	# Advance the feet using measured displacement from move_and_slide(), not
 	# an estimated speed. This is the key anti-skate correction: the gait phase
