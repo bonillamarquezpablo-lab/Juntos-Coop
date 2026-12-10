@@ -2,7 +2,7 @@ name: Android debug APK
 
 on:
   push:
-    branches: [main, feat/persistent-gameplay-foundation, "release/**", "fix/android-signing-pinned-certificate"]
+    branches: [main, feat/persistent-gameplay-foundation, "release/**", "fix/android-signing-pinned-certificate", "fix/mobile-controls-animation-lighting"]
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
@@ -217,8 +217,8 @@ jobs:
           test "$APP_ID" = "com.juntoscoop.game.preview.motion"
           test "$MIN_SDK" = "24"
           test -n "$TARGET_SDK"
-          test "$VERSION" = "0.8.3-stable-signing"
-          test "$VERSION_CODE" = "22"
+          test "$VERSION" = "0.8.4-mobile-polish"
+          test "$VERSION_CODE" = "23"
 
       - name: Upload debug APK
         if: steps.android_signing.outputs.path != ''
