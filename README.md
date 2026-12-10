@@ -22,9 +22,9 @@ Juntos es una aventura cooperativa 3D para dos personas. Android es la plataform
 
 
 
-## Estado técnico — 0.8.6 (build 25)
+## Estado técnico — 0.8.7 (build 26)
 
-La versión 0.8.6 conserva los cambios jugables y visuales de 0.8.5 y corrige la instalación en Android usando el identificador permanente `com.juntoscoop.game.preview` junto con la clave de firma estable. Se instala como una segunda aplicación y deja intacta la antigua `com.juntoscoop.game.preview.motion`, incluidos sus datos locales; el progreso no se transfiere automáticamente entre paquetes. CORRER sigue usando el botón nativo de alternancia de Godot, la locomoción añade seguimiento amortiguado de pelvis, torso y brazos, y se mantiene la iluminación dinámica con reducción selectiva del coste de sombras. La CI comprueba el paquete, la firma y las regresiones automáticas. El rendimiento real y la calidad en pantalla todavía requieren pruebas físicas.
+La versión 0.8.7 invierte los ejes horizontal y vertical de la cámara en controles táctiles y mando. Incorpora regulación adaptativa de la resolución 3D, con recuperación de la resolución nativa cuando el tiempo de fotograma vuelve a estar dentro del objetivo, y mejora el filtrado de las texturas del terreno y los caminos con mipmaps y anisotropía 4x. Mantiene el renderizador Mobile, la escena, densidad de vegetación, las dos cascadas de sombras y el tope de 60 FPS. La CI prueba el sentido de los ejes y la respuesta del regulador; los FPS reales y el equilibrio visual deben verificarse en dispositivos físicos.
 
 ## Mundo abierto — 0.7.0
 
