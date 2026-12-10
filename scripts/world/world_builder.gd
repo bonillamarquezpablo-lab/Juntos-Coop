@@ -1323,8 +1323,9 @@ func _build_forest_grove() -> void:
 	crown_mesh.material = crown_material
 
 	var tree_count: int = 480
-	# All tree trunks share one static concave collider. Rendering remains fully
-	# instanced and foliage stays non-colliding, avoiding hundreds of physics bodies.
+	# Tree trunks and foliage each use one batched static concave collider.
+	# Rendering remains fully instanced; this prevents canopy entry without
+	# creating hundreds of separate physics bodies.
 	var trunk_collision_faces := PackedVector3Array()
 	var canopy_collision_faces := PackedVector3Array()
 	var trunks := MultiMesh.new()
