@@ -237,9 +237,9 @@ func _build_environment() -> void:
 	# Keep the mobile-friendly two-cascade shadow setup, concentrating the
 	# useful range around the playable route and softening its far transition.
 	light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	# Extend useful shadow coverage around the shoulder camera while retaining
-	# the two-cascade mobile budget and the single shadow-casting sun.
-	light.directional_shadow_max_distance = 44.0
+	# Keep the established 38 m mobile shadow budget; improve edge softness
+	# and nearby contrast instead of expanding the shadow-map coverage.
+	light.directional_shadow_max_distance = 38.0
 	light.directional_shadow_split_1 = 0.30
 	light.directional_shadow_fade_start = 0.82
 	add_child(light)
