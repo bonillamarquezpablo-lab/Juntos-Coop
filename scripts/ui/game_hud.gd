@@ -28,6 +28,7 @@ var _status_label: Label
 var _run_label: Label
 var _metrics_label: Label
 var _inventory_label: Label
+var _score_label: Label
 var _health_bar: ProgressBar
 var _health_label: Label
 var _healing_button: Button
@@ -87,12 +88,18 @@ func _ready() -> void:
 	inventory_panel.offset_left = -228.0
 	inventory_panel.offset_right = -24.0
 	inventory_panel.offset_top = 94.0
-	inventory_panel.offset_bottom = 214.0
+	inventory_panel.offset_bottom = 238.0
 	inventory_panel.add_theme_stylebox_override("panel", _hud_panel_style())
 	_root.add_child(inventory_panel)
 	var inventory_column := VBoxContainer.new()
 	inventory_column.add_theme_constant_override("separation", 4)
 	inventory_panel.add_child(inventory_column)
+	_score_label = Label.new()
+	_score_label.name = "ScoreDisplay"
+	_score_label.text = "PUNTOS  0"
+	_score_label.add_theme_font_size_override("font_size", 15)
+	_score_label.add_theme_color_override("font_color", Color("#f0c878"))
+	inventory_column.add_child(_score_label)
 	_health_label = Label.new()
 	_health_label.text = "VIDA 100%"
 	_health_label.add_theme_font_size_override("font_size", 10)
@@ -482,6 +489,10 @@ func bind_player(player: PlayerAvatar) -> void:
 		player.health_changed.connect(update_health)
 	update_health(player.health, PlayerAvatar.MAX_HEALTH)
 
+func update_score(points: int) -> void:
+	if is_instance_valid(_score_label):
+		_score_label.text = "PUNTOS  %d" % maxi(points, 0)
+
 func update_health(current_health: int, maximum_health: int) -> void:
 	if is_instance_valid(_health_bar):
 		_health_bar.max_value = maxi(maximum_health, 1)
@@ -519,10 +530,12 @@ func show_victory(
 	collectibles_found: int = 0,
 	total_collectibles: int = 3,
 	best_time_seconds: float = 0.0,
-	rank: String = "BRONCE"
+	rank: String = "BRONCE",
+	score_points: int = 0
 ) -> void:
 	_status_label.text = "NIVEL COMPLETADO · RANGO %s" % rank
-	_objective_label.text = "¡Lo habéis conseguido! Recuerdos: %d/%d." % [collectibles_found, total_collectibles]
+	_objective_label.text = "¡Lo habéis conseguido! Recuerdos: %d/%d · Puntos: %d." % [collectibles_found, total_collectibles, maxi(score_points, 0)]
+	update_score(score_points)
 	update_run_status(elapsed_seconds, 2, collectibles_found, best_time_seconds)
 
 func _format_run_time(seconds: float) -> String:
