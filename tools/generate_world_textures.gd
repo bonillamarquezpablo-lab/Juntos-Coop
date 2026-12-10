@@ -16,13 +16,13 @@ func _initialize() -> void:
 			"key": "ground",
 			"color": Color("#e0dbc9"),
 			"seed": 20261209,
-			"contrast": 0.22
+			"contrast": 0.30
 		},
 		{
 			"key": "path",
 			"color": Color("#ead8bd"),
 			"seed": 20261211,
-			"contrast": 0.19
+			"contrast": 0.25
 		}
 	]
 	for surface: Dictionary in generated:
