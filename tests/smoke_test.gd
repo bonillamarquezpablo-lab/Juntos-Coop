@@ -647,32 +647,31 @@ func _run_tests() -> void:
 		_expect(native_joystick.action_left == &"touch_move_left" and native_joystick.action_right == &"touch_move_right", "El joystick debe escribir en acciones laterales táctiles dedicadas.")
 		_expect(native_joystick.action_up == &"touch_move_up" and native_joystick.action_down == &"touch_move_down", "El joystick debe escribir en acciones verticales táctiles dedicadas.")
 		var previous_native_visibility := native_joystick.visible
-		var previous_game_started := bool(main.get("_game_started"))
-		# Isolate this input-routing check from CharacterBody3D physics so the
-		# test measures the HUD vector without moving the test avatar.
-		main.set("_game_started", false)
+		var previous_player_physics := player.is_physics_processing()
+		# Keep the rest of the practice session running; only freeze the avatar
+		# for this one-frame input contract check.
+		player.set_physics_process(false)
 		native_joystick.visible = true
 		native_joystick.mouse_filter = Control.MOUSE_FILTER_STOP
 		Input.action_press(&"touch_move_up", 0.67)
-		await get_tree().process_frame
+		hud.call("_process", 0.0)
 		var native_vector := Input.get_vector("touch_move_left", "touch_move_right", "touch_move_up", "touch_move_down", 0.0)
 		_expect(native_vector.y < -0.63 and native_vector.y > -0.70, "La acción analógica nativa debe conservar la intensidad del eje vertical.")
 		_expect(hud.move_vector.y < -0.63, "El HUD debe transformar la entrada analógica nativa en vector de movimiento.")
-		# An unrelated second-finger action must not change the active movement
-		# axis (jump/sprint are handled by the HUD's independent touch routing).
+		# A separate gameplay action such as jump must not alter joystick axes.
 		Input.action_press(&"jump")
-		await get_tree().process_frame
+		hud.call("_process", 0.0)
 		var vector_after_second_action := Input.get_vector("touch_move_left", "touch_move_right", "touch_move_up", "touch_move_down", 0.0)
 		_expect(vector_after_second_action.distance_to(native_vector) < 0.02, "Una acción táctil independiente no debe alterar el vector del joystick.")
 		Input.action_release(&"jump")
 		Input.action_release(&"touch_move_up")
-		await get_tree().process_frame
+		hud.call("_process", 0.0)
 		var native_released_vector := Input.get_vector("touch_move_left", "touch_move_right", "touch_move_up", "touch_move_down", 0.0)
 		_expect(native_released_vector.is_zero_approx(), "Liberar el eje debe dejar las acciones analógicas del joystick a cero.")
 		_expect(hud.move_vector.is_zero_approx(), "El vector del HUD debe volver a cero al liberar el joystick nativo.")
 		native_joystick.visible = previous_native_visibility
 		native_joystick.mouse_filter = Control.MOUSE_FILTER_IGNORE if not previous_native_visibility else Control.MOUSE_FILTER_STOP
-		main.set("_game_started", previous_game_started)
+		player.set_physics_process(previous_player_physics)
 		Input.action_release(&"touch_move_left")
 		Input.action_release(&"touch_move_right")
 		Input.action_release(&"touch_move_down")
