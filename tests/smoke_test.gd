@@ -384,13 +384,6 @@ func _run_tests() -> void:
 	var forest_tree_collision_shape := forest_tree_collision_node.shape as ConcavePolygonShape3D if is_instance_valid(forest_tree_collision_node) else null
 	_expect(is_instance_valid(forest_tree_collision), "Los troncos del bosque deben bloquear físicamente el paso.")
 	_expect(is_instance_valid(forest_tree_collision_shape) and forest_tree_collision_shape.get_faces().size() >= 46080, "Los 480 troncos deben compartir una malla de colisión estática completa.")
-	var regional_trunks := world.get_node_or_null("ForestRegionTrunks") as MultiMeshInstance3D
-	if is_instance_valid(regional_trunks) and regional_trunks.multimesh.instance_count > 0:
-		var sample_trunk_origin := regional_trunks.multimesh.get_instance_transform(0).origin
-		player.global_transform = Transform3D(Basis.IDENTITY, sample_trunk_origin + Vector3(3.0, -2.0 * 0.9, 0.0))
-		await get_tree().physics_frame
-		var sample_trunk_blocks := player.test_move(player.global_transform, Vector3(-5.0, 0.0, 0.0))
-		_expect(sample_trunk_blocks, "Los troncos de los árboles del bosque deben detener físicamente al jugador.")
 	var forest_canopy_collision := world.get_node_or_null("ForestCanopyCollision") as StaticBody3D
 	_expect(not is_instance_valid(forest_canopy_collision), "Las copas deben ser atravesables para que un salto no encierre al jugador dentro del árbol.")
 	if is_instance_valid(forest_tree_collision):
@@ -588,6 +581,13 @@ func _run_tests() -> void:
 	var oak_trunk_shape := oak_trunk_shape_node.shape as CylinderShape3D if is_instance_valid(oak_trunk_shape_node) else null
 	_expect(is_instance_valid(oak_trunk_shape) and absf(oak_trunk_shape.radius - 1.8) < 0.01, "El roble antiguo debe usar una colisión convexa sencilla y fiable para su tronco.")
 	var saved_collision_transform := player.global_transform
+	var regional_trunks := world.get_node_or_null("ForestRegionTrunks") as MultiMeshInstance3D
+	if is_instance_valid(regional_trunks) and regional_trunks.multimesh.instance_count > 0:
+		var sample_trunk_origin := regional_trunks.multimesh.get_instance_transform(0).origin
+		player.global_transform = Transform3D(Basis.IDENTITY, Vector3(sample_trunk_origin.x + 3.0, 0.0, sample_trunk_origin.z))
+		await get_tree().physics_frame
+		var sample_trunk_blocks := player.test_move(player.global_transform, Vector3(-5.0, 0.0, 0.0))
+		_expect(sample_trunk_blocks, "Los troncos de los árboles del bosque deben detener físicamente al jugador.")
 	player.velocity = Vector3.ZERO
 	player.global_transform = Transform3D(Basis.IDENTITY, Vector3(-316.0, 0.0, 255.0))
 	await get_tree().physics_frame
