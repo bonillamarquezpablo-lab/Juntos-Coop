@@ -44,6 +44,8 @@ var _sun_light: DirectionalLight3D
 var _moon_light: DirectionalLight3D
 var _sky_material: ProceduralSkyMaterial
 var _environment: Environment
+var _coast_reflection_probe: ReflectionProbe
+var _reflection_refresh_remaining: float = 120.0
 var _world_ready: bool = false
 var _world_build_progress: float = 0.0
 var _world_build_stage: String = "Preparando el mundo…"
@@ -90,6 +92,12 @@ func _process(delta: float) -> void:
 		_environment_update_remaining = ENVIRONMENT_REFRESH_INTERVAL_SECONDS
 		_update_day_night()
 
+	if is_instance_valid(_coast_reflection_probe):
+		_reflection_refresh_remaining -= delta
+		if _reflection_refresh_remaining <= 0.0:
+			_reflection_refresh_remaining = 120.0
+			_refresh_coast_reflection()
+
 func _physics_process(delta: float) -> void:
 	# The swinging obstacle has a collider, so update it on the physics tick
 	# instead of writing its transform every rendered frame.
@@ -113,9 +121,9 @@ func _build_level() -> void:
 	forest_floor_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	forest_floor_material.uv1_scale = Vector3(22.0, 10.0, 1.0)
 	var stone_material := _material(Color("#64747b"), 0.84)
-	var gold_material := _material(Color("#edbd55"), 0.48, 0.08)
+	var gold_material := _material(Color("#edbd55"), 0.34, 0.58)
 	var gate_material := _material(Color("#79523b"), 0.82)
-	var trim_material := _material(Color("#e9d8ad"), 0.68)
+	var trim_material := _material(Color("#e9d8ad"), 0.48, 0.18)
 	var obstacle_material := _material(Color("#d87553"), 0.62)
 	var heart_material := _material(Color("#ef6d91"), 0.34)
 
@@ -269,16 +277,19 @@ func _build_environment() -> void:
 	light.light_color = Color("#fff1d9")
 	light.light_energy = 1.38
 	light.shadow_enabled = true
-	light.shadow_blur = 0.75
-	light.shadow_bias = 0.025
+	# Keep the two-cascade mobile path, but preserve more detail around the
+	# player and reduce shadow acne on the low-poly ground and character.
+	light.shadow_blur = 0.58
+	light.shadow_bias = 0.020
+	light.shadow_normal_bias = 1.65
 	_sun_light = light
 	# Keep the mobile-friendly two-cascade shadow setup, concentrating the
 	# useful range around the playable route and softening its far transition.
 	light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	# Keep the established 38 m mobile shadow budget; improve edge softness
 	# and nearby contrast instead of expanding the shadow-map coverage.
-	light.directional_shadow_max_distance = 38.0
-	light.directional_shadow_split_1 = 0.30
+	light.directional_shadow_max_distance = 44.0
+	light.directional_shadow_split_1 = 0.24
 	light.directional_shadow_fade_start = 0.82
 	add_child(light)
 
@@ -315,6 +326,23 @@ func _build_environment() -> void:
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	environment.tonemap_exposure = 1.0
 	environment.tonemap_white = 1.12
+	# HDR output to Android displays is not exposed by Godot 4.7 yet. HDR 2D
+	# upgrades the Mobile renderer's internal color buffer to RGBA16F; glow
+	# then uses only restrained highlights, while the final Android image
+	# continues to be tone-mapped for SDR displays.
+	environment.glow_enabled = true
+	environment.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	environment.glow_intensity = 0.22
+	environment.glow_strength = 0.48
+	environment.glow_hdr_threshold = 1.12
+	environment.glow_hdr_luminance_cap = 4.5
+	environment.glow_hdr_scale = 1.0
+	environment.set_glow_level(2, 0.48)
+	environment.set_glow_level(3, 0.16)
+	environment.set_glow_level(4, 0.035)
+	# Use the live procedural sky for reflections outside local probes so
+	# highlights track the day/night cycle without per-frame probe captures.
+	environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	# Low-cost color grading restores definition between sunlit and shaded areas.
 	environment.adjustment_enabled = true
 	environment.adjustment_brightness = 1.0
@@ -331,6 +359,25 @@ func _build_environment() -> void:
 	environment.fog_sky_affect = 0.06
 	world_environment.environment = environment
 	add_child(world_environment)
+
+	# One local, one-shot probe is reserved for the ocean. The water mesh is
+	# isolated on visual layer 2, while the probe captures nearby shoreline
+	# geometry from layer 1. It avoids self-reflection and never computes
+	# dynamic shadows, keeping the capture cost bounded on mobile GPUs.
+	_coast_reflection_probe = ReflectionProbe.new()
+	_coast_reflection_probe.name = "CoastReflectionProbe"
+	_coast_reflection_probe.position = Vector3(490.0, 6.0, 220.0)
+	_coast_reflection_probe.size = Vector3(174.0, 50.0, 174.0)
+	_coast_reflection_probe.blend_distance = 14.0
+	_coast_reflection_probe.max_distance = 180.0
+	_coast_reflection_probe.cull_mask = 1
+	_coast_reflection_probe.reflection_mask = 2
+	_coast_reflection_probe.update_mode = ReflectionProbe.UPDATE_ONCE
+	_coast_reflection_probe.enable_shadows = false
+	_coast_reflection_probe.mesh_lod_threshold = 1.15
+	add_child(_coast_reflection_probe)
+	_reflection_refresh_remaining = 120.0
+
 	_sky_material = sky_material
 	_environment = environment
 	_update_day_night()
@@ -345,6 +392,14 @@ func get_day_cycle_phase() -> float:
 
 func get_environment_refresh_interval() -> float:
 	return ENVIRONMENT_REFRESH_INTERVAL_SECONDS
+
+func _refresh_coast_reflection() -> void:
+	if not is_instance_valid(_coast_reflection_probe):
+		return
+	# UPDATE_ONCE is normally the cheapest probe mode. Nudge its transform
+	# very slightly every two minutes so the water reflection follows the
+	# slowly changing day/night sky without rendering a cubemap every frame.
+	_coast_reflection_probe.position.x += 0.001
 
 func set_day_cycle_phase(normalized_phase: float) -> void:
 	# Deterministic phase control supports scripted sequences and regression tests.
@@ -1496,9 +1551,9 @@ void vertex() {
 void fragment() {
 	float ripple = sin(UV.x * 92.0 + TIME * 0.9) * 0.025;
 	ALBEDO = vec3(0.075, 0.34, 0.39) + vec3(ripple, ripple * 1.4, ripple * 1.7);
-	ROUGHNESS = 0.24;
-	METALLIC = 0.08;
-	SPECULAR = 0.62;
+	ROUGHNESS = 0.18;
+	METALLIC = 0.16;
+	SPECULAR = 0.78;
 }
 """
 	var water_material := ShaderMaterial.new()
@@ -1511,6 +1566,9 @@ void fragment() {
 	water.name = "OceanSurface"
 	water.mesh = water_mesh
 	water.material_override = water_material
+	# The local coastal ReflectionProbe affects only the water surface. The
+	# probe capture mask deliberately excludes this layer to avoid feedback.
+	water.layers = 2
 	water.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 	water.position = Vector3(490.0, -0.025, 220.0)
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
