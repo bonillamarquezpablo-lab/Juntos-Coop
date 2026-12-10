@@ -8,7 +8,7 @@ Esta es una revisión del código de la rama, no una certificación de publicaci
 
 - El cliente desacopla el WebSocket de MultiplayerAPI antes de iniciar el handshake de cierre, evitando que el ciclo de envío normal opere sobre un peer en STATE_CLOSING.
 - El cierre ordenado hace poll() explícito sobre WebSocketPeer hasta STATE_CLOSED, con un límite de dos segundos y un registro distinto si se agota el tiempo.
-- NetworkSession.shutdown() puede esperarse con await. La prueba online de dos clientes espera su finalización en todos los caminos de salida.
+- NetworkSession.shutdown() mantiene el cierre inmediato síncrono usado al cambiar de anfitrión o partida. El flujo explícito shutdown_gracefully() espera el handshake y la prueba online lo usa en todos los caminos de salida.
 - CI exige que ambos clientes publiquen JUNTOS_NETWORK_CLOSE: CLEAN y JUNTOS_NETWORK_CLOSE: PASS, además de superar autenticación, replicación y movimiento.
 - Esta prueba en localhost no sustituye la validación del servidor público desde dos redes externas.
 
