@@ -217,8 +217,8 @@ jobs:
           test "$APP_ID" = "com.juntoscoop.game.preview"
           test "$MIN_SDK" = "24"
           test -n "$TARGET_SDK"
-          test "$VERSION" = "0.8.9-physics-layers-cleanup"
-          test "$VERSION_CODE" = "28"
+          test "$VERSION" = "0.8.11-natural-collision"
+          test "$VERSION_CODE" = "30"
 
       - name: Upload debug APK
         if: steps.android_signing.outputs.path != ''
