@@ -88,6 +88,8 @@ func _run_online_test() -> void:
 	var remote_facing_seen := false
 	var expected_facing_yaw := atan2(-0.65, 0.75)
 	var remote_visual := remote_player.get_node("VisualRoot") as Node3D
+	var previous_rendered_position := remote_visual.global_position
+	var maximum_render_step := 0.0
 	var movement_window := get_tree().create_timer(1.0)
 	while movement_window.time_left > 0.0:
 		if remote_player.locomotion_speed > 0.5 and (remote_player.animation_state == &"Walk" or remote_player.animation_state == &"Run"):
@@ -96,6 +98,8 @@ func _run_online_test() -> void:
 		var visual_yaw_error := absf(wrapf(remote_visual.rotation.y - remote_player.facing_yaw + PI, 0.0, TAU) - PI)
 		if replicated_yaw_error < 0.35 and visual_yaw_error < 0.08:
 			remote_facing_seen = true
+		maximum_render_step = maxf(maximum_render_step, remote_visual.global_position.distance_to(previous_rendered_position))
+		previous_rendered_position = remote_visual.global_position
 		await get_tree().process_frame
 	hud.move_vector = Vector2.ZERO
 	if not remote_locomotion_seen:
@@ -106,6 +110,12 @@ func _run_online_test() -> void:
 		return
 	if not remote_facing_seen:
 		push_error("JUNTOS_ONLINE_TEST: la orientación del avatar remoto no siguió la dirección de movimiento.")
+		NetworkSession.shutdown(false)
+		await get_tree().create_timer(1.1).timeout
+		get_tree().quit(1)
+		return
+	if maximum_render_step > 0.36:
+		push_error("JUNTOS_ONLINE_TEST: el avatar renderizado pegó un salto de %.3f m entre fotogramas; se esperaba interpolación suave." % maximum_render_step)
 		NetworkSession.shutdown(false)
 		await get_tree().create_timer(1.1).timeout
 		get_tree().quit(1)
