@@ -208,6 +208,14 @@ func _run_tests() -> void:
 	var canopy_clusters := world.get_node_or_null("ForestCanopyClusters") as MultiMeshInstance3D
 	_expect(is_instance_valid(canopy_clusters) and canopy_clusters.multimesh.instance_count >= 900, "Los árboles deben usar copas compuestas para evitar siluetas uniformes.")
 	_expect(canopy_clusters.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "Las copas decorativas deben evitar duplicar el coste de sombras de los troncos.")
+	var forest_tree_collision := world.get_node_or_null("ForestTreeCollision") as StaticBody3D
+	var forest_tree_collision_node := forest_tree_collision.get_node_or_null("TreeTrunksShape") as CollisionShape3D if is_instance_valid(forest_tree_collision) else null
+	var forest_tree_collision_shape := forest_tree_collision_node.shape as ConcavePolygonShape3D if is_instance_valid(forest_tree_collision_node) else null
+	_expect(is_instance_valid(forest_tree_collision), "Los troncos del bosque deben bloquear físicamente el paso.")
+	_expect(is_instance_valid(forest_tree_collision_shape) and forest_tree_collision_shape.get_faces().size() >= 46080, "Los 480 troncos y el roble deben compartir una malla de colisión estática completa.")
+	if is_instance_valid(forest_tree_collision):
+		_expect(forest_tree_collision.collision_layer == PhysicsLayers.WORLD and forest_tree_collision.collision_mask == PhysicsLayers.PLAYER, "La colisión del bosque debe interactuar con los jugadores mediante las capas físicas correctas.")
+		_expect(forest_tree_collision.get_child_count() == 1, "La colisión agrupada del bosque debe usar un solo shape, no cientos de cuerpos independientes.")
 	var forest_understory := world.get_node_or_null("ForestUnderstory") as MultiMeshInstance3D
 	_expect(is_instance_valid(forest_understory) and forest_understory.multimesh.instance_count >= 700, "El bosque debe incluir sotobosque instanciado sin crear cuerpos físicos por planta.")
 	_expect(forest_understory.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "El sotobosque debe conservar su volumen visual sin proyectar miles de sombras pequeñas.")

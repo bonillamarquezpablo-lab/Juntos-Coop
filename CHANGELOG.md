@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.8.10 — Colisión física agrupada del bosque (build 29)
+- Los 480 troncos del bosque y el tronco del roble antiguo incorporan colisión estática real.
+- La colisión se construye como una única malla cóncava de bajo detalle dentro de un solo StaticBody3D; el renderizado MultiMesh, las copas, los arbustos y la densidad visual no cambian.
+- Las capas físicas se mantienen explícitas: el collider del bosque pertenece a WORLD y detecta PLAYER.
+- Añade una regresión que verifica la geometría agregada y evita volver a introducir cientos de cuerpos físicos independientes.
+- La prueba automatizada valida el recurso de colisión, pero el recorrido entre árboles requiere comprobación táctil en móvil.
+
 ## 0.8.9 — Capas físicas y limpieza del proyecto (build 28)
 - Introduce un contrato único de capas `WORLD` y `PLAYER` para los cuerpos, sensores y raycasts.
 - Los dos avatares cooperativos dejan de colisionar entre sí, pero siguen chocando con el suelo y los obstáculos; checkpoints, objetos, daño y meta detectan la capa de jugador.

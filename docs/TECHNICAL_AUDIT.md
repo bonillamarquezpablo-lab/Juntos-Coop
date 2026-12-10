@@ -1,6 +1,6 @@
 # Auditoría técnica actual de Juntos
 
-Base auditada: Juntos 0.8.8 integrada en `main`; actualización de limpieza y física preparada en 0.8.9.
+Base auditada: Juntos 0.8.8 en `main`; limpieza/física cooperativa 0.8.9 y colisión de bosque 0.8.10 en ramas de trabajo.
 Fecha de actualización: 10 de diciembre de 2026.
 Esta es una revisión del código de la rama, no una certificación de publicación.
 
@@ -66,6 +66,14 @@ Esta es una revisión del código de la rama, no una certificación de publicaci
 - **Física:** `WorldGround` ya era una superficie de colisión continua de 1.200 × 1.200 m, pero `MainPath` añadía otro `StaticBody3D` con una cara superior coplanar; StartPlaza y FinishPlaza añadían superficies casi coincidentes. Se mantienen los tres meshes como overlays visuales, pero solo `WorldGround` resuelve el suelo en esas zonas. El personaje conserva cápsula de 2,55 m, radio 0,32 m, ángulo de suelo de 42° y 60 Hz; se calibra `safe_margin` y `floor_snap_length` para mejorar el contacto en escalones.
 - **Iluminación:** el sistema ya utilizaba un único sol con dos cascadas, luna sin sombras, cielo procedural, luz ambiental del cielo, niebla de profundidad y tonemapping filmic. La revisión reduce el relleno ambiente diurno para recuperar volumen, aumenta ligeramente la energía solar, mejora el filtro de color y suaviza las sombras manteniendo el alcance de 38 m y las dos cascadas del presupuesto móvil. No se activan SSAO, GI ni niebla volumétrica.
 - **Validación automatizada:** la nueva regresión pulsa el botón a través de `GameHUD._input` con un dedo manteniendo el joystick con otro, verifica que `PlayerAvatar._sprint_input` llega a true, compara la velocidad antes/después, comprueba Run blend y verifica la desactivación al segundo toque. También impide que reaparezcan colisionadores de suelo duplicados y comprueba la corrección de color.
+
+## Colisión natural del bosque — 0.8.10 (build 29)
+
+- Los troncos de 480 árboles y el tronco del roble antiguo se convierten en una única `ConcavePolygonShape3D` estática, dentro de un `StaticBody3D` con capa WORLD y máscara PLAYER.
+- Las copas, el sotobosque y los arbustos conservan su representación visual instanciada y no añaden colisión innecesaria.
+- La malla de colisión usa 8 segmentos por tronco y una geometría más simple que la malla visible; no altera el aspecto, número de árboles ni densidad del bosque.
+- La regresión comprueba el número mínimo de vértices de colisión, el contrato de capas y que exista un único nodo de colisión agregado.
+- La CI comprueba construcción y parseo. La respuesta del jugador al rodear troncos debe verificarse en un móvil físico.
 
 ## Limitaciones importantes
 
