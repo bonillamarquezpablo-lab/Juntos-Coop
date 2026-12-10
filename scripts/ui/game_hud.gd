@@ -180,11 +180,11 @@ func _ready() -> void:
 	_sprint_button.anchor_right = 1.0
 	_sprint_button.anchor_top = 1.0
 	_sprint_button.anchor_bottom = 1.0
-	_sprint_button.offset_left = -304.0
+	_sprint_button.offset_left = -316.0
 	_sprint_button.offset_right = -218.0
-	_sprint_button.offset_top = -116.0
+	_sprint_button.offset_top = -126.0
 	_sprint_button.offset_bottom = -30.0
-	_sprint_button.custom_minimum_size = Vector2(86.0, 86.0)
+	_sprint_button.custom_minimum_size = Vector2(98.0, 96.0)
 	_sprint_button.add_theme_font_size_override("font_size", 13)
 	_sprint_button.add_theme_color_override("font_color", Color("#fff1d2"))
 	_sprint_button.add_theme_stylebox_override("normal", _sprint_style(false))
@@ -220,19 +220,20 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif touch.index == _sprint_touch_index:
 			if not touch.pressed or touch.canceled:
-				_release_sprint_touch(touch.index)
+				_sprint_touch_index = -1
 			get_viewport().set_input_as_handled()
 		elif touch.index == _camera_touch_index:
 			if not touch.pressed or touch.canceled:
 				_camera_touch_index = -1
 			get_viewport().set_input_as_handled()
 		elif touch.pressed and not touch.canceled:
-			if _move_touch_index == -1 and is_instance_valid(_joystick):
-				var stick_position := _joystick.make_canvas_position_local(touch.position)
-				if Rect2(Vector2.ZERO, _joystick.size).has_point(stick_position):
-					_move_touch_index = touch.index
-					_joystick.call("set_external_touch_active", true)
-					_joystick.call("update_from_viewport_position", touch.position)
+			# Sprint and jump buttons take priority over the movement stick.
+			# This matters on narrow screens where the anchored controls can overlap.
+			if _sprint_touch_index == -1 and is_instance_valid(_sprint_button):
+				var sprint_position := _sprint_button.make_canvas_position_local(touch.position)
+				if Rect2(Vector2.ZERO, _sprint_button.size).has_point(sprint_position):
+					_sprint_touch_index = touch.index
+					_toggle_sprint()
 					get_viewport().set_input_as_handled()
 					return
 			if _jump_touch_index == -1:
@@ -242,11 +243,12 @@ func _input(event: InputEvent) -> void:
 					_press_jump()
 					get_viewport().set_input_as_handled()
 					return
-			if _sprint_touch_index == -1 and is_instance_valid(_sprint_button):
-				var sprint_position := _sprint_button.make_canvas_position_local(touch.position)
-				if Rect2(Vector2.ZERO, _sprint_button.size).has_point(sprint_position):
-					_sprint_touch_index = touch.index
-					_set_sprint_active(true)
+			if _move_touch_index == -1 and is_instance_valid(_joystick):
+				var stick_position := _joystick.make_canvas_position_local(touch.position)
+				if Rect2(Vector2.ZERO, _joystick.size).has_point(stick_position):
+					_move_touch_index = touch.index
+					_joystick.call("set_external_touch_active", true)
+					_joystick.call("update_from_viewport_position", touch.position)
 					get_viewport().set_input_as_handled()
 					return
 			if _camera_touch_index == -1 and _is_camera_touch_position(touch.position):
@@ -279,13 +281,13 @@ func _input(event: InputEvent) -> void:
 				var sprint_position := _sprint_button.make_canvas_position_local(mouse_button.position)
 				if Rect2(Vector2.ZERO, _sprint_button.size).has_point(sprint_position):
 					_sprint_mouse_active = true
-					_set_sprint_active(true)
+					_toggle_sprint()
 					get_viewport().set_input_as_handled()
 			elif not mouse_button.pressed:
 				if _jump_mouse_active:
 					_release_jump_mouse()
 				if _sprint_mouse_active:
-					_release_sprint_mouse()
+					_sprint_mouse_active = false
 				get_viewport().set_input_as_handled()
 		elif mouse_button.button_index == MOUSE_BUTTON_RIGHT:
 			if mouse_button.pressed and not _camera_mouse_active and _is_camera_touch_position(mouse_button.position):
@@ -319,16 +321,12 @@ func _set_sprint_active(active: bool) -> void:
 	_sprint_button.text = "⚡\nCORRIENDO" if active else "⚡\nCORRER"
 	_sprint_button.add_theme_stylebox_override("normal", _sprint_style(active))
 	_sprint_button.add_theme_stylebox_override("hover", _sprint_style(active))
+	_sprint_button.add_theme_stylebox_override("pressed", _sprint_style(active))
 
-func _release_sprint_touch(index: int) -> void:
-	if index != _sprint_touch_index:
-		return
-	_sprint_touch_index = -1
-	_set_sprint_active(false)
-
-func _release_sprint_mouse() -> void:
-	_sprint_mouse_active = false
-	_set_sprint_active(false)
+func _toggle_sprint() -> void:
+	# Mobile sprint is a tap-to-toggle action, not a hold requirement.
+	# A quick tap therefore enables running until the next tap or pause/reset.
+	_set_sprint_active(not sprint_active)
 
 func _press_jump() -> void:
 	if is_paused:
