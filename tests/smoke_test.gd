@@ -94,6 +94,8 @@ func _run_tests() -> void:
 
 	var world: Node = main.get_node("World")
 	if not bool(world.get("is_world_ready")):
+		main.call("_start_solo")
+		_expect(not bool(main.get("_game_started")), "No se debe entrar en una partida antes de terminar la preparación del mundo.")
 		await world.world_ready
 	_expect(bool(world.get("is_world_ready")), "La partida no debe habilitarse hasta que el mundo haya terminado de prepararse.")
 	_expect(main.get("_startup_overlay") == null, "La pantalla de preparación debe ocultarse cuando el mundo está listo.")
