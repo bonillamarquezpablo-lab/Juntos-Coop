@@ -93,6 +93,15 @@ func _run_tests() -> void:
 	_expect(AudioManager.get_node_or_null("GameSFX").stream is AudioStreamWAV, "La interfaz debe generar un sonido de confirmación ligero sin depender de recursos externos.")
 
 	var world: Node = main.get_node("World")
+	if not bool(world.get("is_world_ready")):
+		await world.world_ready
+	_expect(bool(world.get("is_world_ready")), "La partida no debe habilitarse hasta que el mundo haya terminado de prepararse.")
+	_expect(main.get_node_or_null("WorldPreparationOverlay") == null, "La pantalla de preparación debe desaparecer cuando el mundo está listo.")
+	var cache_probe := AssetCache.load_or_build_texture("ci_smoke_probe", Callable(self, "_build_cache_probe_texture"))
+	_expect(is_instance_valid(cache_probe) and cache_probe.get_width() == 128, "La caché debe crear y guardar una textura de prueba válida.")
+	var cache_hits_before := int(AssetCache.get_cache_stats().get("hits", 0))
+	var cache_probe_reloaded := AssetCache.load_or_build_texture("ci_smoke_probe", Callable(self, "_unexpected_cache_rebuild"))
+	_expect(is_instance_valid(cache_probe_reloaded) and int(AssetCache.get_cache_stats().get("hits", 0)) > cache_hits_before, "La segunda lectura debe reutilizar la textura persistida sin regenerarla.")
 	main.call("apply_game_snapshot", true, PackedInt32Array([0, 2]), false, 1, Vector3(0.0, 0.0, -32.0), 47.5)
 	_expect(absf(float(main.get("_run_elapsed_seconds")) - 47.5) < 0.01, "El snapshot de sesión debe sincronizar el cronómetro autoritativo para el cliente.")
 	_expect(bool(main.get("_gate_open")), "El snapshot debe restaurar el estado de la puerta.")
@@ -761,6 +770,17 @@ func _run_tests() -> void:
 
 func _viewport_position_for(control: CanvasItem, local_position: Vector2) -> Vector2:
 	return control.get_global_transform_with_canvas() * local_position
+
+func _build_cache_probe_texture() -> Texture2D:
+	var image := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+	image.fill(Color(0.24, 0.48, 0.72, 1.0))
+	return ImageTexture.create_from_image(image)
+
+
+func _unexpected_cache_rebuild() -> Texture2D:
+	push_error("La caché de prueba no debería regenerar una textura ya guardada.")
+	return null
+
 
 func _expect(condition: bool, message: String) -> void:
 	if condition:
