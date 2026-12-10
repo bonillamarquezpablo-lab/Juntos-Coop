@@ -588,6 +588,10 @@ func _on_server_disconnected() -> void:
 			if is_instance_valid(migrated_player):
 				_restore_migrated_player(migrated_player, retained_state)
 				local_player = migrated_player
+				if is_instance_valid(hud):
+					# The migrated avatar is a new node; reconnect the health UI
+					# so healing and damage continue to update the visible HUD.
+					hud.bind_player(migrated_player)
 				_enable_solo_recovery_mode()
 				var addresses := NetworkSession.get_local_ipv4_addresses()
 				var address_text := " / ".join(addresses) if not addresses.is_empty() else "IP no disponible"
