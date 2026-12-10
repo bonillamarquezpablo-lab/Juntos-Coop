@@ -8,9 +8,9 @@ const WINDOW_SECONDS: float = 0.65
 const SLOW_FRAME_MS: float = 18.0
 const DOWNSCALE_AVERAGE_MS: float = 17.2
 const RECOVER_AVERAGE_MS: float = 16.8
-const MIN_SCALE: float = 0.82
+const MIN_SCALE: float = 0.88
 const MAX_SCALE: float = 1.0
-const SCALE_STEP_DOWN: float = 0.04
+const SCALE_STEP_DOWN: float = 0.03
 const SCALE_STEP_UP: float = 0.02
 
 var _viewport: Viewport
