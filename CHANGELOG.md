@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.8.12 — Cumbres, estructuras y ciclo ambiental (build 31)
+- Las 38 cumbres de montaña tienen colisión agrupada en una sola malla estática; se conserva el corredor de subida y se comprueba su separación respecto a la rampa.
+- Las tres tiendas principales, la base del mirador de montaña y el fuste del faro reciben colisiones físicas simplificadas.
+- Las tiendas usan una malla cóncava sencilla; mirador y faro usan cilindros físicos ligeros, sin colliders por pieza visual.
+- El ciclo de día/noche refresca cielo, ambiente y niebla a 2 Hz (intervalo de 0,5 s), coherente con la cadencia descrita en la auditoría.
+- No se cambia el número ni la forma de los meshes visibles, las sombras, la densidad de vegetación o las regiones. Se añaden regresiones para cumbres, corredor de rampa, estructuras y frecuencia.
+- La CI cubre parseo y lógica; la navegación real alrededor de estas estructuras requiere prueba en dispositivo.
+
 ## 0.8.11 — Colisión natural agrupada por regiones (build 30)
 - Los 28 troncos de la arboleda junto al camino y sus 18 rocas laterales quedan representados por una única colisión estática.
 - Las 160 rocas de las estribaciones de montaña reciben colisión aproximada de bajo poligonaje.

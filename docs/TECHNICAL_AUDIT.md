@@ -1,6 +1,6 @@
 # Auditoría técnica actual de Juntos
 
-Base auditada: Juntos 0.8.10 integrada en `main`; colisiones naturales agrupadas 0.8.11 en validación.
+Base auditada: Juntos 0.8.11 integrada en `main`; cumbres, estructuras y cadencia ambiental 0.8.12 en validación.
 Fecha de actualización: 10 de diciembre de 2026.
 Esta es una revisión del código de la rama, no una certificación de publicación.
 
@@ -15,7 +15,7 @@ Esta es una revisión del código de la rama, no una certificación de publicaci
 - **Resultado de nivel:** cronómetro autoritativo de sesión, mejor marca local, cantidad de recuerdos y rango mostrado en el HUD.
 - **Ajustes:** sensibilidad del joystick y respuesta de la cámara, persistentes.
 - **Control de jugador:** joystick, salto de altura variable, aceleración/frenada, gravedad, coyote time, buffer de salto, apoyo en pendientes y locomoción procedural; los avatares remotos también evalúan su animación a partir del movimiento replicado.
-- **Mundo:** escena continua de 1.200 × 1.200 m con campamento central y cuatro regiones; suelo único con colisión, rutas visuales, 480 árboles, 720 arbustos, roble antiguo, 38 cumbres, 160 rocas de estribación, 64 rocas de costa, rampa/mirador, océano, espuma, faro, cueva y galería. El recorrido cooperativo conserva obstáculo móvil, dos pulsadores, puerta, tres recuerdos, checkpoints y meta.
+- **Mundo:** escena continua de 1.200 × 1.200 m con campamento central y cuatro regiones; suelo único con colisión, rutas visuales, 480 árboles, 720 arbustos, roble antiguo, 38 cumbres con colisión agrupada, 160 rocas de estribación, 64 rocas de costa, rampa/mirador con base física, océano, espuma, faro con colisión, cueva y galería. Las tres tiendas del campamento también disponen de colisión simplificada. El recorrido cooperativo conserva obstáculo móvil, dos pulsadores, puerta, tres recuerdos, checkpoints y meta.
 - **Cooperación:** anfitrión LAN, cliente LAN y transporte cliente/servidor WebSocket con código privado y sala de dos jugadores.
 - **Telemetría:** FPS, media/P50/P95/máximo de frame time, objetos, draw calls, primitivas y memoria.
 - **Android:** workflow de CI importa, prueba, exporta y valida APK arm64.
@@ -26,6 +26,13 @@ Esta es una revisión del código de la rama, no una certificación de publicaci
 - En 0.8.11, los 28 árboles de borde y 18 rocas de camino, las 160 rocas de montaña y 64 piedras de costa se agrupan en un único collider estático por conjunto.
 - Cada cuerpo usa layer WORLD y mask PLAYER. Las copas, hierba, arbustos y troncos caídos siguen sin colisión para no bloquear el paso ni añadir miles de contactos.
 - Se mantienen los MultiMeshes, el número de instancias y la geometría visual. La CI verifica recursos y máscaras; el ajuste de contactos y navegación todavía requiere prueba en móviles físicos.
+
+## Cumbres, estructuras y cadencia ambiental — 0.8.12
+
+- Las 38 cumbres se convierten en una única malla cóncava estática de 1.596 vértices. Antes de crear las colisiones, se desplazan las cumbres que invadirían el corredor de la rampa; la prueba revisa las 38 instancias respecto a ese pasillo.
+- Las tiendas del campamento usan un casco cónico de cinco lados con una única colisión simple por tienda. La base del mirador y el fuste del faro usan cilindros físicos.
+- El ciclo de 30 minutos mantiene su duración y fase; el refresco del cielo/ambiente se fija en 0,5 s (2 Hz) mediante una constante comprobable. No se cambia la frecuencia de simulación física ni la animación del mundo.
+- No se alteran las mallas visibles, vegetación, luces, materiales ni sombras; solo se añaden formas físicas y se corrige la cadencia de actualización ambiental.
 
 ## Mejoras de rendimiento y comportamiento — 0.8.0
 
@@ -55,7 +62,7 @@ Esta es una revisión del código de la rama, no una certificación de publicaci
 - CORRER ahora es un Button nativo en modo toggle. La interfaz GUI recibe el toque Android/iOS y emite `toggled`; ya no depende de convertir coordenadas de pantalla en un hit-test manual.
 - La animación aplica seguimiento amortiguado a pelvis, torso, cabeza, hombros y codos. El IK de piernas y la fase por distancia real se mantienen.
 - Las sombras solares siguen activas en dos cascadas, con alcance de 38 m. Copas de árboles y sotobosque instanciados no proyectan sombras; troncos y elementos principales mantienen la iluminación dinámica.
-- El ciclo de cielo/ambiente se actualiza a 1 Hz en vez de 2 Hz. El ciclo de 30 minutos permanece sin cambios.
+- En la base 0.8.5 el ciclo de cielo/ambiente se actualizaba a 1 Hz pese a la cadencia de 2 Hz prevista; 0.8.12 corrige esa discrepancia a 2 Hz. El ciclo de 30 minutos permanece sin cambios.
 - La CI prueba el estado toggle y la velocidad de carrera; verifica el presupuesto de sombras. No sustituye una medición de GPU/FPS en el Galaxy S26 Ultra ni en dispositivos de gama baja.
 
 ## Ajustes — 0.8.7

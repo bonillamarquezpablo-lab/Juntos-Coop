@@ -1,6 +1,6 @@
 # Hoja de ruta actual de Juntos
 
-## Base actual — 0.8.10
+## Base actual — 0.8.11
 
 La base jugable conserva práctica individual, LAN, un servidor WebSocket de una sala, perfil local, checkpoints, inventario inicial, objetivos, recorrido cooperativo y mundo continuo de 1.200 × 1.200 m. La locomoción y la iluminación son funcionales, pero el avatar y gran parte del entorno siguen siendo procedurales/low-poly.
 
@@ -32,6 +32,13 @@ La base jugable conserva práctica individual, LAN, un servidor WebSocket de una
 - Las 160 rocas de montaña y las 64 rocas de costa también usan una colisión agrupada por región.
 - La geometría física es aproximada y no altera los meshes visibles ni las instancias MultiMesh.
 - Hierba, arbustos, copas y troncos caídos no bloquean el paso; se mantienen como detalle visual deliberado.
+
+## 0.8.12 — Cumbres, estructuras y ciclo ambiental (build 31)
+
+- Las 38 cumbres tienen colisión estática agrupada. Sus posiciones físicas respetan un corredor libre para la rampa de ascenso.
+- Las tiendas del campamento, el mirador y el faro tienen colisiones simplificadas coherentes con sus meshes.
+- El ciclo día/noche actualiza cielo, ambiente y niebla cada 0,5 s, a 2 Hz.
+- Se mantienen los meshes, las 38 cumbres, luces, materiales y vegetación existentes.
 
 ## Siguiente hito — Mundo y colisiones
 
