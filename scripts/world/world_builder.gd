@@ -1027,7 +1027,11 @@ func _build_forest_edges() -> void:
 					var crown_scale: Vector3 = broadleaf_scales[cluster_index] * scale_value
 					var crown_basis := Basis().scaled(crown_scale)
 					var crown_position := tree_position + broadleaf_offsets[cluster_index] * scale_value
-					broadleaf_crowns.set_instance_transform(instance_index, Transform3D(crown_basis, crown_position))
+					var crown_transform := Transform3D(crown_basis, crown_position)
+					broadleaf_crowns.set_instance_transform(instance_index, crown_transform)
+					# Every visible broadleaf lobe gets a small collision hull,
+					# stored in the same batched sender as trunks and rocks.
+					_append_octahedron_collision_faces(pathside_collision_faces, crown_transform, 0.94)
 					var foliage_tint := rng.randf_range(0.88, 1.12)
 					var base_green := Color(0.31, 0.49, 0.29, 1.0)
 					broadleaf_crowns.set_instance_color(instance_index, base_green * foliage_tint)
@@ -1042,7 +1046,20 @@ func _build_forest_edges() -> void:
 						pine_heights[tier_index] * scale_value,
 						rng.randf_range(-0.06, 0.06)
 					)
-					pine_tiers.set_instance_transform(instance_index, Transform3D(tier_basis, tier_position))
+					var tier_transform := Transform3D(tier_basis, tier_position)
+					pine_tiers.set_instance_transform(instance_index, tier_transform)
+					# Approximate each conifer tier as a low-segment cone. These
+					# faces share the one pathside collider instead of adding
+					# dozens of physics bodies to the central grove.
+					pathside_collision_faces.append_array(
+						_build_cone_collision_faces(
+							tier_position,
+							0.95 * tier_width,
+							0.95 * tier_width,
+							2.25 * tier_height,
+							8
+						)
+					)
 					var pine_tint := rng.randf_range(0.82, 1.08)
 					pine_tiers.set_instance_color(instance_index, Color(0.24, 0.42, 0.28, 1.0) * pine_tint)
 
