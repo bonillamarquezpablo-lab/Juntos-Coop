@@ -5,13 +5,17 @@ extends Node
 const CACHE_DIRECTORY: String = "user://juntos_cache"
 const CACHE_SCHEMA_VERSION: int = 1
 const MIN_CACHED_TEXTURE_SIZE: int = 128
+const WORLD_SNAPSHOT_PATH: String = "user://juntos_cache/world_snapshot_v1.scn"
 
 var _stats: Dictionary = {
 	"hits": 0,
 	"misses": 0,
 	"writes": 0,
 	"write_failures": 0,
-	"invalid_entries": 0
+	"invalid_entries": 0,
+	"world_snapshot_loads": 0,
+	"world_snapshot_saves": 0,
+	"world_snapshot_failures": 0
 }
 
 func _ready() -> void:
@@ -55,6 +59,49 @@ func load_or_build_texture(cache_key: String, builder: Callable) -> Texture2D:
 		_stats["write_failures"] = int(_stats["write_failures"]) + 1
 		push_warning("Juntos: no se pudo extraer la imagen de la textura '%s' para guardarla." % safe_key)
 	return generated_texture
+
+
+func load_world_snapshot() -> PackedScene:
+	if not FileAccess.file_exists(WORLD_SNAPSHOT_PATH):
+		return null
+	var snapshot := ResourceLoader.load(WORLD_SNAPSHOT_PATH, "PackedScene", ResourceLoader.CACHE_MODE_REUSE) as PackedScene
+	if not is_instance_valid(snapshot):
+		_stats["world_snapshot_failures"] = int(_stats["world_snapshot_failures"]) + 1
+		push_warning("Juntos: la copia local del mundo no se pudo abrir; se reconstruirá.")
+		return null
+	_stats["world_snapshot_loads"] = int(_stats["world_snapshot_loads"]) + 1
+	return snapshot
+
+
+func save_world_snapshot(snapshot: PackedScene) -> bool:
+	if not is_instance_valid(snapshot):
+		_stats["world_snapshot_failures"] = int(_stats["world_snapshot_failures"]) + 1
+		return false
+	var temporary_path := WORLD_SNAPSHOT_PATH + ".tmp"
+	var save_error := ResourceSaver.save(snapshot, temporary_path, ResourceSaver.FLAG_COMPRESS)
+	if save_error != OK:
+		_stats["world_snapshot_failures"] = int(_stats["world_snapshot_failures"]) + 1
+		push_warning("Juntos: no se pudo guardar la copia del mundo (%s)." % error_string(save_error))
+		return false
+	var absolute_temporary := ProjectSettings.globalize_path(temporary_path)
+	var absolute_destination := ProjectSettings.globalize_path(WORLD_SNAPSHOT_PATH)
+	if FileAccess.file_exists(WORLD_SNAPSHOT_PATH):
+		var remove_error := DirAccess.remove_absolute(absolute_destination)
+		if remove_error != OK:
+			_stats["world_snapshot_failures"] = int(_stats["world_snapshot_failures"]) + 1
+			push_warning("Juntos: no se pudo reemplazar la copia anterior del mundo (%s)." % error_string(remove_error))
+			return false
+	var rename_error := DirAccess.rename_absolute(absolute_temporary, absolute_destination)
+	if rename_error != OK:
+		_stats["world_snapshot_failures"] = int(_stats["world_snapshot_failures"]) + 1
+		push_warning("Juntos: no se pudo activar la copia guardada del mundo (%s)." % error_string(rename_error))
+		return false
+	_stats["world_snapshot_saves"] = int(_stats["world_snapshot_saves"]) + 1
+	return true
+
+
+func has_world_snapshot() -> bool:
+	return FileAccess.file_exists(WORLD_SNAPSHOT_PATH)
 
 
 func get_cache_stats() -> Dictionary:
