@@ -177,6 +177,12 @@ func _process(delta: float) -> void:
 func _physics_process(_delta: float) -> void:
 	if not _game_started:
 		return
+	if _victory_reached:
+		if not _dedicated_server and is_instance_valid(local_player):
+			local_player.set_move_input(Vector2.ZERO, _camera_yaw)
+			local_player.set_sprint_input(false)
+			local_player.set_jump_hold(false)
+		return
 	if not _dedicated_server and is_instance_valid(local_player) and is_instance_valid(hud):
 		var camera_input := Input.get_vector("camera_left", "camera_right", "camera_up", "camera_down", 0.18)
 		if camera_input.length_squared() > 0.025:
@@ -868,6 +874,10 @@ func apply_item_collected(item_id: StringName, pickup_id: int) -> void:
 		hud.update_inventory(InventoryService.get_inventory())
 
 func _update_objectives() -> void:
+	# Once results are shown, objective polling must stop. Otherwise the last
+	# active objective overwrites the victory summary on the next physics tick.
+	if _victory_reached:
+		return
 	if not _gate_open and not is_solo_mode:
 		var first_owner := -1
 		var second_owner := -1
