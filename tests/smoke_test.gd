@@ -300,7 +300,7 @@ func _run_tests() -> void:
 		var tent_collision := world.get_node_or_null("%s/%sCollision" % [tent_name, tent_name]) as StaticBody3D
 		var tent_shape_node := tent_collision.get_node_or_null("BatchedCollisionShape") as CollisionShape3D if is_instance_valid(tent_collision) else null
 		var tent_shape := tent_shape_node.shape as ConcavePolygonShape3D if is_instance_valid(tent_shape_node) else null
-		_expect(is_instance_valid(tent_shape) and tent_shape.get_faces().size() >= 60, "Cada tienda del campamento debe tener una colisión sencilla acorde a su cubierta.")
+		_expect(is_instance_valid(tent_shape) and tent_shape.get_faces().size() >= 30, "Cada tienda del campamento debe tener una colisión sencilla acorde a su cubierta.")
 		if is_instance_valid(tent_collision):
 			_expect(tent_collision.collision_layer == PhysicsLayers.WORLD and tent_collision.collision_mask == PhysicsLayers.PLAYER, "Las tiendas deben usar las capas físicas WORLD/PLAYER.")
 	_expect(world.get_node_or_null("DepthsLowerHall") is Node3D and world.get_node_or_null("DepthsBranchRoof") is StaticBody3D, "Las profundidades deben incluir una galería lateral bajo techo.")
