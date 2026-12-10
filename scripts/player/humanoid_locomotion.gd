@@ -159,8 +159,41 @@ func get_skeleton_report() -> Dictionary:
 		"pose_synced": is_instance_valid(_skeleton),
 		"finger_joints": _left_fingers.size() + _right_fingers.size(),
 		"finger_bone_count": finger_bone_count,
-		"animated_joint_count": _skeleton_bone_bindings.size()
+		"animated_joint_count": _skeleton_bone_bindings.size(),
+		"anatomy_hierarchy_valid": _validate_anatomical_hierarchy()
 	}
+
+func _validate_anatomical_hierarchy() -> bool:
+	if not is_instance_valid(_skeleton):
+		return false
+	var expected_parent_by_bone: Dictionary = {
+		"SpineLower": "Hips",
+		"Spine": "SpineLower",
+		"SpineMid": "Spine",
+		"SpineUpper": "SpineMid",
+		"Neck": "SpineUpper",
+		"Head": "Neck",
+		"LeftClavicle": "SpineUpper",
+		"LeftUpperArm": "LeftClavicle",
+		"LeftForearm": "LeftUpperArm",
+		"LeftHand": "LeftForearm",
+		"RightClavicle": "SpineUpper",
+		"RightUpperArm": "RightClavicle",
+		"RightForearm": "RightUpperArm",
+		"RightHand": "RightForearm",
+		"LeftUpperLeg": "Hips",
+		"LeftLowerLeg": "LeftUpperLeg",
+		"LeftFoot": "LeftLowerLeg",
+		"RightUpperLeg": "Hips",
+		"RightLowerLeg": "RightUpperLeg",
+		"RightFoot": "RightLowerLeg"
+	}
+	for bone_name: String in expected_parent_by_bone:
+		var bone_index := _skeleton.find_bone(bone_name)
+		var parent_index := _skeleton.find_bone(String(expected_parent_by_bone[bone_name]))
+		if bone_index < 0 or parent_index < 0 or _skeleton.get_bone_parent(bone_index) != parent_index:
+			return false
+	return true
 
 func _build_runtime_skeleton(bindings: Array) -> bool:
 	if not is_instance_valid(_visual_root) or bindings.size() < 40:
@@ -449,8 +482,8 @@ func update_motion(
 
 	var left_support_normal := _left_plant_normal if _left_planted else floor_normal
 	var right_support_normal := _right_plant_normal if _right_planted else floor_normal
-	_apply_leg_pose(left_target, left_pose.z * gait, air_amount, _left_hip, _left_knee, _left_ankle, -0.025, left_stance_load, braking_amount, _landing_amount, _left_contact_amount, jump_anticipation, left_support_normal)
-	_apply_leg_pose(right_target, right_pose.z * gait, air_amount, _right_hip, _right_knee, _right_ankle, 0.025, right_stance_load, braking_amount, _landing_amount, _right_contact_amount, jump_anticipation, right_support_normal)
+	_apply_leg_pose(left_target, left_pose.z * gait, air_amount, _left_hip, _left_knee, _left_ankle, -0.025, left_stance_load, braking_amount, _landing_amount, _left_contact_amount, jump_anticipation, left_support_normal, delta)
+	_apply_leg_pose(right_target, right_pose.z * gait, air_amount, _right_hip, _right_knee, _right_ankle, 0.025, right_stance_load, braking_amount, _landing_amount, _right_contact_amount, jump_anticipation, right_support_normal, delta)
 	# At low speed the feet actively pivot into a turn instead of letting the
 	# upper body rotate over two rigid, forward-facing legs.
 	var turn_in_place_weight := clampf((1.05 - _smoothed_speed) / 1.05, 0.0, 1.0) * absf(turn_weight)
@@ -569,7 +602,8 @@ func _apply_leg_pose(
 	landing_amount: float = 0.0,
 	contact_amount: float = 0.0,
 	takeoff_amount: float = 0.0,
-	support_normal: Vector3 = Vector3.UP
+	support_normal: Vector3 = Vector3.UP,
+	delta: float = 1.0 / 60.0
 ) -> void:
 	var target_y := target_from_hip.y
 	var target_z := target_from_hip.z
@@ -608,14 +642,18 @@ func _apply_leg_pose(
 	var support_roll := clampf(-atan2(local_support_normal.x, maxf(local_support_normal.y, 0.12)), -0.20, 0.20)
 	var ground_ankle_angle := -ground_hip_angle - ground_knee_angle + foot_pitch + support_pitch
 
-	hip.rotation = Vector3(lerpf(ground_hip_angle, 0.12, air_amount), 0.0, side_roll - lateral_correction)
-	knee.rotation = Vector3(lerpf(ground_knee_angle, -0.50, air_amount), 0.0, 0.0)
-	ankle.position.y = lerpf(-0.42, -0.385, air_amount)
-	ankle.rotation = Vector3(
+	var pose_response := 1.0 - exp(-delta * 22.0)
+	var hip_target := Vector3(lerpf(ground_hip_angle, 0.12, air_amount), 0.0, side_roll - lateral_correction)
+	var knee_target := Vector3(lerpf(ground_knee_angle, -0.50, air_amount), 0.0, 0.0)
+	var ankle_target := Vector3(
 		lerpf(ground_ankle_angle, -0.28, air_amount) + landing_amount * 0.10 - contact_amount * 0.08,
 		0.0,
 		side_roll * 0.65 + support_roll
 	)
+	hip.rotation = hip.rotation.lerp(hip_target, pose_response)
+	knee.rotation = knee.rotation.lerp(knee_target, pose_response)
+	ankle.position.y = lerpf(ankle.position.y, lerpf(-0.42, -0.385, air_amount), pose_response)
+	ankle.rotation = ankle.rotation.lerp(ankle_target, pose_response)
 
 func _foot_pose_for_phase(cycle: float, stride: float, run_weight: float, swing_fraction: float) -> Vector3:
 	if cycle < swing_fraction:
