@@ -245,7 +245,8 @@ func _run_tests() -> void:
 	_expect(absf(float(world.call("get_environment_refresh_interval")) - 0.5) < 0.001, "El cielo y el ambiente deben refrescarse dos veces por segundo durante el ciclo día/noche.")
 	if is_instance_valid(sun):
 		_expect(sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "Las sombras deben usar dos cascadas para reducir trabajo en móviles.")
-		_expect(absf(sun.directional_shadow_max_distance - 44.0) < 0.1, "Las sombras cercanas deben conservar más alcance en el mundo abierto.")
+		_expect(absf(sun.directional_shadow_max_distance - 38.0) < 0.1, "Las sombras deben conservar un alcance móvil moderado para proteger el detalle.")
+		_expect(absf(sun.directional_shadow_split_1 - 0.34) < 0.01, "La primera cascada debe priorizar el detalle de sombra cerca del jugador.")
 		_expect(sun.shadow_blur >= 0.50 and sun.shadow_blur <= 0.65, "Las sombras deben conservar bordes definidos con suavizado moderado.")
 		_expect(absf(sun.shadow_normal_bias - 1.65) < 0.02, "La luz solar debe usar el sesgo normal ajustado para reducir artefactos.")
 		_expect(sun.light_energy > 1.0 and sun.light_color.r > sun.light_color.b, "La luz principal debe conservar un tono cálido de exterior.")
@@ -291,7 +292,9 @@ func _run_tests() -> void:
 	_expect(is_instance_valid(natural_environment) and natural_environment.environment.fog_enabled, "El entorno debe añadir profundidad atmosférica ligera.")
 	_expect(bool(ProjectSettings.get_setting("rendering/viewport/hdr_2d", false)), "El proyecto debe habilitar buffers HDR de precisión completa en el renderizador móvil.")
 	_expect(natural_environment.environment.glow_enabled, "El entorno debe habilitar un bloom discreto para luces y emisivos.")
-	_expect(natural_environment.environment.glow_hdr_threshold > 1.0, "El bloom debe reservarse para reflejos y luces de alta intensidad.")
+	_expect(absf(natural_environment.environment.glow_hdr_threshold - 0.9) < 0.01, "El umbral de bloom debe adaptarse al rango interno del renderizador móvil.")
+	_expect(absf(natural_environment.environment.glow_intensity - 1.5) < 0.01, "La intensidad de bloom debe compensar el rango HDR móvil reducido.")
+	_expect(natural_environment.environment.get_glow_level(2) <= 0.25, "El bloom debe mantener un halo controlado y no lavar la escena.")
 	_expect(natural_environment.environment.reflected_light_source == Environment.REFLECTION_SOURCE_SKY, "Los materiales deben reflejar el cielo dinámico del ciclo día/noche.")
 	var coast_probe := world.get_node_or_null("CoastReflectionProbe") as ReflectionProbe
 	_expect(is_instance_valid(coast_probe), "La costa debe disponer de un probe de reflejos local.")
