@@ -658,7 +658,7 @@ func _apply_leg_pose(
 	var ground_ankle_angle := -ground_hip_angle - ground_knee_angle + foot_pitch + support_pitch
 
 	var pose_response := 1.0 if foot_locked else 1.0 - exp(-delta * 22.0)
-	var air_hip_basis := Basis(Vector3(0.12, 0.0, side_roll))
+	var air_hip_basis := Basis.from_euler(Vector3(0.12, 0.0, side_roll))
 	var target_hip_basis := air_hip_basis.slerp(ground_hip_basis, 1.0 - air_amount)
 	var target_knee := Vector3(lerpf(ground_knee_angle, -0.50, air_amount), 0.0, 0.0)
 	var ankle_target := Vector3(
