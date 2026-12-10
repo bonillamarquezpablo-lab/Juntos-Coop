@@ -144,7 +144,7 @@ jobs:
           BUILD_VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP_PATH/Info.plist")
           printf 'bundle_id=%s\nversion=%s\nbuild=%s\n' "$BUNDLE_ID" "$SHORT_VERSION" "$BUILD_VERSION" | tee build/ios-metadata.txt
           test "$BUNDLE_ID" = "$IOS_BUNDLE_ID"
-          readarray -t PRESET_VERSION < <(python3 - <<'PY'
+          PRESET_VALUES="$(python3 - <<'PY'
           from pathlib import Path
 
           content = Path("export_presets.cfg").read_text(encoding="utf-8")
@@ -164,8 +164,10 @@ jobs:
           print(setting("application/version"))
           PY
           )
-          test "$SHORT_VERSION" = "${PRESET_VERSION[0]}"
-          test "$BUILD_VERSION" = "${PRESET_VERSION[1]}"
+          EXPECTED_SHORT_VERSION="$(printf '%s\\n' "$PRESET_VALUES" | sed -n '1p')"
+          EXPECTED_BUILD_VERSION="$(printf '%s\\n' "$PRESET_VALUES" | sed -n '2p')"
+          test "$SHORT_VERSION" = "$EXPECTED_SHORT_VERSION"
+          test "$BUILD_VERSION" = "$EXPECTED_BUILD_VERSION"
 
       - name: Upload signed iOS IPA
         uses: actions/upload-artifact@v4
