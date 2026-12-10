@@ -61,6 +61,8 @@ var _remote_render_position: Vector3 = Vector3.ZERO
 var _remote_render_initialized: bool = false
 var _wall_blocked_seconds: float = 0.0
 var _wall_escape_cooldown: float = 0.0
+var _stuck_recovery_seconds: float = 0.0
+var _last_safe_position: Vector3 = Vector3.ZERO
 
 func _init() -> void:
 	_create_synchronizer_before_tree_entry()
@@ -84,6 +86,7 @@ func _ready() -> void:
 	floor_constant_speed = true
 	floor_stop_on_slope = true
 	floor_block_on_wall = true
+	_last_safe_position = global_position
 	_build_character()
 	_visual_sample_position = global_position
 	_visual_sample_initialized = true
@@ -127,6 +130,7 @@ func camera_relative_direction(input_value: Vector2, camera_yaw: float) -> Vecto
 
 func set_checkpoint(position: Vector3) -> void:
 	checkpoint_position = position
+	_last_safe_position = position
 
 func request_jump() -> void:
 	_jump_buffer_remaining = JUMP_BUFFER_SECONDS
@@ -238,10 +242,14 @@ func _physics_process(delta: float) -> void:
 		and is_on_wall()
 		and travelled_distance < 0.015
 	)
+	if grounded and not is_on_wall() and travelled_distance > 0.002:
+		_last_safe_position = global_position
 	if is_blocked_by_wall:
 		_wall_blocked_seconds += delta
+		_stuck_recovery_seconds += delta
 	else:
 		_wall_blocked_seconds = maxf(_wall_blocked_seconds - delta * 2.0, 0.0)
+		_stuck_recovery_seconds = maxf(_stuck_recovery_seconds - delta * 2.0, 0.0)
 	if _wall_blocked_seconds >= 0.85 and _wall_escape_cooldown <= 0.0:
 		# A sustained wall contact while the player is steering means the
 		# capsule may be wedged against an awkward edge or tree hull. Apply a
@@ -256,6 +264,21 @@ func _physics_process(delta: float) -> void:
 			global_position += escape_normal * 0.08
 			_wall_escape_cooldown = 1.25
 		_wall_blocked_seconds = 0.0
+	# A final safety net for awkward concave contacts: if the character keeps
+	# pressing into geometry despite the normal escape impulse, return them to
+	# the last grounded, unobstructed position rather than leaving them trapped.
+	if _stuck_recovery_seconds >= 2.2:
+		var recovery_position := _last_safe_position
+		if recovery_position.distance_to(global_position) > 12.0:
+			recovery_position = checkpoint_position
+		global_position = recovery_position + Vector3.UP * 0.08
+		velocity = Vector3.ZERO
+		move_and_slide()
+		_visual_root.global_position = global_position
+		_stuck_recovery_seconds = 0.0
+		_wall_blocked_seconds = 0.0
+		_wall_escape_cooldown = 0.0
+		grounded = is_on_floor()
 	if not grounded:
 		_set_animation(&"Jump" if velocity.y > 0.0 else &"Fall")
 	else:
@@ -337,6 +360,8 @@ func respawn(at_position: Vector3) -> void:
 	_coyote_remaining = 0.0
 	_wall_blocked_seconds = 0.0
 	_wall_escape_cooldown = 0.0
+	_stuck_recovery_seconds = 0.0
+	_last_safe_position = global_position
 	_visual_sample_position = global_position
 	_visual_sample_initialized = true
 	_leftover_reset()

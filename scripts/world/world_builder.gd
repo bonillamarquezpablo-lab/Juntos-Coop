@@ -315,7 +315,7 @@ func _build_environment() -> void:
 	light.name = "Sun"
 	light.rotation_degrees = Vector3(-42.0, -28.0, 0.0)
 	light.light_color = Color("#fff1d9")
-	light.light_energy = 1.12
+	light.light_energy = 0.92
 	light.shadow_enabled = true
 	# Keep the two-cascade mobile path, but preserve more detail around the
 	# player and reduce shadow acne on the low-poly ground and character.
@@ -362,12 +362,12 @@ func _build_environment() -> void:
 	environment.sky = sky
 	# Sky illumination lifts shadows without flattening the direction of the sun.
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_energy = 0.36
-	environment.ambient_light_color = Color("#aab8c0")
-	environment.ambient_light_sky_contribution = 0.42
+	environment.ambient_light_energy = 0.25
+	environment.ambient_light_color = Color("#a4ada8")
+	environment.ambient_light_sky_contribution = 0.30
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	environment.tonemap_exposure = 0.88
-	environment.tonemap_white = 1.24
+	environment.tonemap_exposure = 0.78
+	environment.tonemap_white = 1.34
 	# HDR output to Android displays is not exposed by Godot 4.7 yet. HDR 2D
 	# upgrades the Mobile renderer's internal color buffer to RGBA16F; glow
 	# then uses only restrained highlights, while the final Android image
@@ -377,22 +377,22 @@ func _build_environment() -> void:
 	# Mobile has a narrower internal luminance range; use the documented
 	# 0.9 threshold and 1.5 intensity, with low pyramid weights to keep the
 	# visible halo tight around emissive pads, lanterns and water highlights.
-	environment.glow_intensity = 0.68
-	environment.glow_strength = 0.78
-	environment.glow_hdr_threshold = 1.05
-	environment.glow_hdr_luminance_cap = 3.2
-	environment.glow_hdr_scale = 0.88
-	environment.set_glow_level(2, 0.12)
-	environment.set_glow_level(3, 0.035)
-	environment.set_glow_level(4, 0.008)
+	environment.glow_intensity = 0.22
+	environment.glow_strength = 0.52
+	environment.glow_hdr_threshold = 1.32
+	environment.glow_hdr_luminance_cap = 2.6
+	environment.glow_hdr_scale = 0.72
+	environment.set_glow_level(2, 0.045)
+	environment.set_glow_level(3, 0.010)
+	environment.set_glow_level(4, 0.0)
 	# Use the live procedural sky for reflections outside local probes so
 	# highlights track the day/night cycle without per-frame probe captures.
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	# Low-cost color grading restores definition between sunlit and shaded areas.
 	environment.adjustment_enabled = true
-	environment.adjustment_brightness = 0.98
-	environment.adjustment_contrast = 1.035
-	environment.adjustment_saturation = 1.02
+	environment.adjustment_brightness = 0.97
+	environment.adjustment_contrast = 1.06
+	environment.adjustment_saturation = 0.94
 	# Depth fog gives the forest a clearer foreground and a softer distant layer.
 	# Volumetric fog is intentionally avoided on the Android mobile renderer.
 	environment.fog_enabled = true
@@ -473,9 +473,9 @@ func _update_day_night() -> void:
 	var night := 1.0 - daylight
 	var dusk := 1.0 - _smooth_transition(0.04, 0.48, absf(sun_height))
 	_sun_light.light_color = Color("#fff1d9").lerp(Color("#ffad78"), dusk)
-	_sun_light.light_energy = 1.12 * daylight
+	_sun_light.light_energy = 0.92 * daylight
 	_sun_light.visible = daylight > 0.005
-	_moon_light.light_energy = 0.11 * night
+	_moon_light.light_energy = 0.08 * night
 	_moon_light.visible = night > 0.08
 
 	var sky_top := Color("#101d33").lerp(Color("#527d91"), daylight)
@@ -488,7 +488,7 @@ func _update_day_night() -> void:
 	_sky_material.ground_bottom_color = ground_bottom
 	_sky_material.ground_horizon_color = ground_horizon.lerp(Color("#765447"), dusk_mix)
 	_environment.ambient_light_color = Color("#52627a").lerp(Color("#aab8c0"), daylight).lerp(Color("#d59a76"), dusk_mix)
-	_environment.ambient_light_energy = lerpf(0.14, 0.36, daylight)
+	_environment.ambient_light_energy = lerpf(0.10, 0.25, daylight)
 	_environment.fog_light_color = _sky_material.sky_horizon_color
 
 func _smooth_transition(edge_start: float, edge_end: float, value: float) -> float:
@@ -706,7 +706,7 @@ func _create_score_pickup(pickup_id: int, pickup_position: Vector3) -> void:
 	area.monitoring = true
 	var collision := CollisionShape3D.new()
 	var trigger := SphereShape3D.new()
-	trigger.radius = 1.10
+	trigger.radius = 1.30
 	collision.shape = trigger
 	area.add_child(collision)
 
@@ -739,6 +739,19 @@ func _create_score_pickup(pickup_id: int, pickup_position: Vector3) -> void:
 	center.mesh = center_mesh
 	center.material_override = coin_material
 	visual.add_child(center)
+
+	# Make the value readable from the normal third-person camera distance.
+	var value_label := Label3D.new()
+	value_label.name = "ScoreValue"
+	value_label.text = "+%d" % SCORE_PICKUP_VALUE
+	value_label.font_size = 42
+	value_label.pixel_size = 0.0045
+	value_label.position = Vector3(0.0, 0.76, 0.0)
+	value_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	value_label.modulate = Color("#f0d39a")
+	value_label.outline_size = 6
+	value_label.outline_modulate = Color("#30271d", 0.92)
+	visual.add_child(value_label)
 
 	area.body_entered.connect(_on_score_pickup_body_entered.bind(pickup_id, SCORE_PICKUP_VALUE))
 	add_child(area)
@@ -1029,9 +1042,8 @@ func _build_forest_edges() -> void:
 					var crown_position := tree_position + broadleaf_offsets[cluster_index] * scale_value
 					var crown_transform := Transform3D(crown_basis, crown_position)
 					broadleaf_crowns.set_instance_transform(instance_index, crown_transform)
-					# Every visible broadleaf lobe gets a small collision hull,
-					# stored in the same batched sender as trunks and rocks.
-					_append_octahedron_collision_faces(pathside_collision_faces, crown_transform, 0.94)
+					# Foliage remains visual-only: solid canopy hulls can trap
+					# a jumping CharacterBody inside the crown. Trunks still collide.
 					var foliage_tint := rng.randf_range(0.88, 1.12)
 					var base_green := Color(0.31, 0.49, 0.29, 1.0)
 					broadleaf_crowns.set_instance_color(instance_index, base_green * foliage_tint)
@@ -1048,18 +1060,8 @@ func _build_forest_edges() -> void:
 					)
 					var tier_transform := Transform3D(tier_basis, tier_position)
 					pine_tiers.set_instance_transform(instance_index, tier_transform)
-					# Approximate each conifer tier as a low-segment cone. These
-					# faces share the one pathside collider instead of adding
-					# dozens of physics bodies to the central grove.
-					pathside_collision_faces.append_array(
-						_build_cone_collision_faces(
-							tier_position,
-							0.95 * tier_width,
-							0.95 * tier_width,
-							2.25 * tier_height,
-							8
-						)
-					)
+					# Conifer foliage is visual-only for the same reason as
+					# broadleaf crowns; the trunk is the physical obstacle.
 					var pine_tint := rng.randf_range(0.82, 1.08)
 					pine_tiers.set_instance_color(instance_index, Color(0.24, 0.42, 0.28, 1.0) * pine_tint)
 
@@ -1323,11 +1325,13 @@ func _build_forest_grove() -> void:
 	crown_mesh.material = crown_material
 
 	var tree_count: int = 480
-	# Tree trunks and foliage each use one batched static concave collider.
-	# Rendering remains fully instanced; this prevents canopy entry without
-	# creating hundreds of separate physics bodies.
-	var trunk_collision_faces := PackedVector3Array()
-	var canopy_collision_faces := PackedVector3Array()
+	# Foliage stays visual-only so a jumping player can never be enclosed
+	# by a canopy. Trunks use simple convex cylinders attached to one static
+	# body: this avoids one-sided concave-triangle contacts on mobile physics.
+	var forest_collision_body := StaticBody3D.new()
+	forest_collision_body.name = "ForestTreeCollision"
+	forest_collision_body.collision_layer = PhysicsLayers.WORLD
+	forest_collision_body.collision_mask = PhysicsLayers.PLAYER
 	var trunks := MultiMesh.new()
 	trunks.transform_format = MultiMesh.TRANSFORM_3D
 	trunks.use_colors = true
@@ -1367,23 +1371,17 @@ func _build_forest_grove() -> void:
 			continue
 		var scale_value := rng.randf_range(0.82, 1.38)
 		var tree_position := Vector3(x_position, 0.0, z_position)
-		trunk_collision_faces.append_array(
-			_build_frustum_collision_faces(
-				tree_position + Vector3(0.0, 2.0 * scale_value, 0.0),
-				0.24 * scale_value,
-				0.16 * scale_value,
-				4.0 * scale_value,
-				8
-			)
-		)
-		# The canopy is visible solid geometry too. A low-poly closed collision
-		# hull prevents a jumping player from entering the foliage and becoming
-		# trapped between the trunk and the leaves; all hulls share one body.
-		var crown_collision_transform := Transform3D(
-			Basis().scaled(Vector3(3.7, 2.9, 3.7) * scale_value),
-			tree_position + Vector3(0.0, 4.85 * scale_value, 0.0)
-		)
-		_append_octahedron_collision_faces(canopy_collision_faces, crown_collision_transform, 0.92)
+		var trunk_collision_shape := CylinderShape3D.new()
+		trunk_collision_shape.radius = 0.24 * scale_value
+		trunk_collision_shape.height = 4.0 * scale_value
+		var trunk_collision_node := CollisionShape3D.new()
+		trunk_collision_node.name = "TreeTrunk_%03d" % index
+		trunk_collision_node.shape = trunk_collision_shape
+		trunk_collision_node.position = tree_position + Vector3(0.0, 2.0 * scale_value, 0.0)
+		forest_collision_body.add_child(trunk_collision_node)
+		# The canopy is intentionally visual-only. The trunk below is the
+		# physical obstacle; allowing the player to pass through leaves avoids
+		# the enclosed-collider trap when jumping into the crown.
 		var trunk_basis := Basis().scaled(Vector3.ONE * scale_value)
 		trunks.set_instance_transform(index, Transform3D(trunk_basis, tree_position + Vector3(0.0, 2.0 * scale_value, 0.0)))
 		crowns.set_instance_transform(
@@ -1444,15 +1442,15 @@ func _build_forest_grove() -> void:
 	oak_trunk.material_override = _material(Color("#67513b"), 0.98)
 	oak_trunk.position.y = 7.5
 	landmark.add_child(oak_trunk)
-	trunk_collision_faces.append_array(
-		_build_frustum_collision_faces(
-			landmark.position + Vector3(0.0, 7.5, 0.0),
-			1.8,
-			0.85,
-			15.0,
-			12
-		)
-	)
+	# Use a simple convex cylinder for the ancient oak trunk. It is more
+	# reliable for CharacterBody3D contacts than a narrow concave frustum and
+	# prevents the landmark trunk from being passed through at oblique angles.
+	landmark.add_child(_create_cylinder_static_collision(
+		"AncientOakTrunkCollision",
+		1.8,
+		15.0,
+		Vector3(0.0, 7.5, 0.0)
+	))
 	var oak_crown_mesh := SphereMesh.new()
 	oak_crown_mesh.radius = 10.0
 	oak_crown_mesh.height = 15.0
@@ -1463,25 +1461,12 @@ func _build_forest_grove() -> void:
 	oak_crown.material_override = _material(Color("#3d6740"), 0.96)
 	oak_crown.position.y = 16.0
 	landmark.add_child(oak_crown)
-	var oak_crown_collision_transform := Transform3D(
-		Basis().scaled(Vector3(10.0, 7.5, 10.0)),
-		landmark.position + Vector3(0.0, 16.0, 0.0)
-	)
-	_append_octahedron_collision_faces(canopy_collision_faces, oak_crown_collision_transform, 0.98)
+	# The ancient oak's crown stays non-solid; only its trunk blocks movement.
 	_add_label("ROBLE ANTIGUO", Vector3(FOREST_CENTER.x, 30.0, FOREST_CENTER.y - 12.0), 0.72, Color("#eff4d9"))
 
-	var forest_collision_shape := ConcavePolygonShape3D.new()
-	forest_collision_shape.set_faces(trunk_collision_faces)
-	var forest_collision_node := CollisionShape3D.new()
-	forest_collision_node.name = "TreeTrunksShape"
-	forest_collision_node.shape = forest_collision_shape
-	var forest_collision_body := StaticBody3D.new()
-	forest_collision_body.name = "ForestTreeCollision"
-	forest_collision_body.collision_layer = PhysicsLayers.WORLD
-	forest_collision_body.collision_mask = PhysicsLayers.PLAYER
-	forest_collision_body.add_child(forest_collision_node)
+	# A single static body owns all 480 convex trunk shapes. This keeps
+	# the broadphase body count low while making every trunk reliably solid.
 	add_child(forest_collision_body)
-	add_child(_create_batched_static_collision("ForestCanopyCollision", canopy_collision_faces))
 
 func _build_cone_collision_faces(
 	center: Vector3,

@@ -261,7 +261,7 @@ func _run_tests() -> void:
 		_expect(absf(sun.directional_shadow_split_1 - 0.34) < 0.01, "La primera cascada debe priorizar el detalle de sombra cerca del jugador.")
 		_expect(sun.shadow_blur >= 0.50 and sun.shadow_blur <= 0.65, "Las sombras deben conservar bordes definidos con suavizado moderado.")
 		_expect(absf(sun.shadow_normal_bias - 1.65) < 0.02, "La luz solar debe usar el sesgo normal ajustado para reducir artefactos.")
-		_expect(sun.light_energy > 1.0 and sun.light_color.r > sun.light_color.b, "La luz principal debe conservar un tono cálido de exterior.")
+		_expect(sun.light_energy > 0.85 and sun.light_color.r > sun.light_color.b, "La luz principal debe conservar un tono cálido de exterior.")
 		_expect(sun.shadow_blur > 0.0, "Las sombras deben tener un borde suavizado.")
 	_expect(is_instance_valid(world.get("gate_body")), "La puerta cooperativa debe existir.")
 	_expect(world.get_node_or_null("FinishTrigger") is Area3D, "La meta debe tener una zona física de llegada, no solo una línea decorativa.")
@@ -272,7 +272,9 @@ func _run_tests() -> void:
 	world.call("reset_item_pickups")
 	_expect(item_pickups[0].visible, "Reiniciar la partida debe reponer los objetos del escenario.")
 	var score_pickups: Dictionary = world.get("score_pickups")
-	_expect(score_pickups.size() == WorldBuilder.SCORE_PICKUP_POSITIONS.size() and score_pickups.size() >= 15, "El mapa debe repartir fichas de puntuación por las rutas principales.")
+	_expect(score_pickups.size() == WorldBuilder.SCORE_PICKUP_POSITIONS.size() and score_pickups.size() >= 19, "El mapa debe repartir fichas de puntuación por las rutas principales.")
+	var first_score_visual := (score_pickups[0] as Area3D).get_node_or_null("Visual") as Node3D
+	_expect(is_instance_valid(first_score_visual) and first_score_visual.get_node_or_null("ScoreValue") is Label3D, "Cada ficha debe mostrar claramente cuántos puntos concede.")
 	world.call("set_score_pickup_collected", 0)
 	_expect(not (score_pickups[0] as Area3D).visible, "Recoger una ficha debe retirarla del escenario.")
 	world.call("reset_score_pickups")
@@ -310,10 +312,11 @@ func _run_tests() -> void:
 	_expect(is_instance_valid(natural_environment) and natural_environment.environment.fog_enabled, "El entorno debe añadir profundidad atmosférica ligera.")
 	_expect(get_viewport().use_hdr_2d, "El viewport activo debe usar buffers HDR de precisión completa en el renderizador móvil.")
 	_expect(natural_environment.environment.glow_enabled, "El entorno debe habilitar un bloom discreto para luces y emisivos.")
-	_expect(absf(natural_environment.environment.glow_hdr_threshold - 1.05) < 0.01, "El umbral de bloom debe dejar de iluminar materiales normales.")
-	_expect(absf(natural_environment.environment.glow_intensity - 0.68) < 0.01, "El bloom debe mantenerse contenido para evitar una imagen quemada.")
-	_expect(natural_environment.environment.get_glow_level(2) <= 0.15, "El bloom debe mantener un halo pequeño y no lavar la escena.")
-	_expect(natural_environment.environment.tonemap_exposure < 0.95 and natural_environment.environment.tonemap_white > 1.2, "La exposición debe proteger las altas luces y conservar detalle.")
+	_expect(absf(natural_environment.environment.glow_hdr_threshold - 1.32) < 0.01, "El umbral de bloom debe reservar el resplandor para las luces realmente intensas.")
+	_expect(absf(natural_environment.environment.glow_intensity - 0.22) < 0.01, "El bloom debe ser sutil para evitar una imagen artificialmente brillante.")
+	_expect(natural_environment.environment.get_glow_level(2) <= 0.05, "El bloom debe mantener un halo muy contenido.")
+	_expect(natural_environment.environment.tonemap_exposure <= 0.80 and natural_environment.environment.tonemap_white > 1.3, "La exposición debe recuperar detalle en altas luces.")
+	_expect(natural_environment.environment.ambient_light_energy <= 0.26, "La luz ambiental debe conservar sombras con profundidad.")
 	_expect(natural_environment.environment.reflected_light_source == Environment.REFLECTION_SOURCE_SKY, "Los materiales deben reflejar el cielo dinámico del ciclo día/noche.")
 	_expect(int(ProjectSettings.get_setting("rendering/reflections/reflection_atlas/reflection_size.mobile", 0)) == 128, "El atlas de reflejos móvil debe limitarse a 128 píxeles para ahorrar memoria y coste de captura.")
 	var coast_probe := world.get_node_or_null("CoastReflectionProbe") as ReflectionProbe
@@ -327,7 +330,7 @@ func _run_tests() -> void:
 	_expect(natural_environment.environment.ambient_light_sky_contribution < 0.65, "La luz ambiental debe conservar contraste y no aplanar las sombras.")
 	_expect(natural_environment.environment.ambient_light_energy <= 0.65, "La luz ambiente debe conservar detalle en luces y sombras.")
 	_expect(natural_environment.environment.tonemap_mode == Environment.TONE_MAPPER_FILMIC, "La escena debe usar tonemapping filmic para comprimir altas luces.")
-	_expect(natural_environment.environment.adjustment_enabled and natural_environment.environment.adjustment_contrast >= 1.02 and natural_environment.environment.adjustment_saturation >= 1.01, "La corrección de color debe mantener contraste moderado y saturación natural.")
+	_expect(natural_environment.environment.adjustment_enabled and natural_environment.environment.adjustment_contrast >= 1.05 and natural_environment.environment.adjustment_saturation <= 0.96, "La corrección de color debe evitar verdes y luces excesivamente saturados.")
 	var quality_sun := world.get_node_or_null("Sun") as DirectionalLight3D
 	_expect(is_instance_valid(quality_sun) and quality_sun.shadow_enabled, "La luz solar direccional debe proyectar sombras.")
 	_expect(quality_sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS and quality_sun.directional_shadow_max_distance >= 36.0, "Las sombras deben conservar dos cascadas móviles con alcance útil.")
@@ -335,12 +338,12 @@ func _run_tests() -> void:
 	_expect(is_instance_valid(moon_light) and not moon_light.shadow_enabled, "La luz lunar debe aportar relleno sin crear una segunda cascada de sombras.")
 	if is_instance_valid(quality_sun) and is_instance_valid(moon_light):
 		world.call("set_day_cycle_phase", 0.5)
-		_expect(quality_sun.light_energy > 1.0 and moon_light.light_energy < 0.01, "Al mediodía debe dominar el sol y apagarse el relleno lunar.")
+		_expect(quality_sun.light_energy > 0.85 and moon_light.light_energy < 0.01, "Al mediodía debe dominar el sol y apagarse el relleno lunar.")
 		var sun_direction := -quality_sun.global_basis.z
 		var moon_direction := -moon_light.global_basis.z
 		_expect(sun_direction.dot(moon_direction) < -0.98, "La luz lunar debe iluminar desde el lado opuesto al sol.")
 		world.call("set_day_cycle_phase", 0.0)
-		_expect(quality_sun.light_energy < 0.01 and moon_light.light_energy > 0.1, "A medianoche debe apagarse el sol y entrar la luz lunar.")
+		_expect(quality_sun.light_energy < 0.01 and moon_light.light_energy > 0.07, "A medianoche debe apagarse el sol y entrar la luz lunar.")
 		world.call("set_day_cycle_phase", 0.36)
 		_expect(absf(float(world.call("get_day_cycle_phase")) - 0.36) < 0.001, "El ciclo debe permitir fijar una fase reproducible.")
 
@@ -377,20 +380,16 @@ func _run_tests() -> void:
 	_expect(is_instance_valid(canopy_clusters) and canopy_clusters.multimesh.instance_count >= 900, "Los árboles deben usar copas compuestas para evitar siluetas uniformes.")
 	_expect(canopy_clusters.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "Las copas decorativas deben evitar duplicar el coste de sombras de los troncos.")
 	var forest_tree_collision := world.get_node_or_null("ForestTreeCollision") as StaticBody3D
-	var forest_tree_collision_node := forest_tree_collision.get_node_or_null("TreeTrunksShape") as CollisionShape3D if is_instance_valid(forest_tree_collision) else null
-	var forest_tree_collision_shape := forest_tree_collision_node.shape as ConcavePolygonShape3D if is_instance_valid(forest_tree_collision_node) else null
+	var forest_tree_collision_node := forest_tree_collision.get_node_or_null("TreeTrunk_000") as CollisionShape3D if is_instance_valid(forest_tree_collision) else null
+	var forest_tree_collision_shape := forest_tree_collision_node.shape as CylinderShape3D if is_instance_valid(forest_tree_collision_node) else null
 	_expect(is_instance_valid(forest_tree_collision), "Los troncos del bosque deben bloquear físicamente el paso.")
-	_expect(is_instance_valid(forest_tree_collision_shape) and forest_tree_collision_shape.get_faces().size() >= 46080, "Los 480 troncos y el roble deben compartir una malla de colisión estática completa.")
+	_expect(is_instance_valid(forest_tree_collision_shape) and forest_tree_collision_shape.radius >= 0.19 and forest_tree_collision_shape.radius <= 0.34 and forest_tree_collision_shape.height >= 3.2, "Cada tronco debe utilizar una colisión cilíndrica convexa que coincida con su escala visual.")
+	_expect(is_instance_valid(forest_tree_collision) and forest_tree_collision.get_child_count() == 480, "Los 480 troncos deben compartir un solo cuerpo estático con una forma convexa por árbol.")
 	var forest_canopy_collision := world.get_node_or_null("ForestCanopyCollision") as StaticBody3D
-	var forest_canopy_shape_node := forest_canopy_collision.get_node_or_null("BatchedCollisionShape") as CollisionShape3D if is_instance_valid(forest_canopy_collision) else null
-	var forest_canopy_shape := forest_canopy_shape_node.shape as ConcavePolygonShape3D if is_instance_valid(forest_canopy_shape_node) else null
-	_expect(is_instance_valid(forest_canopy_shape) and forest_canopy_shape.get_faces().size() >= 11544, "Las copas de los árboles, incluido el roble antiguo, deben impedir que el personaje se introduzca dentro.")
-	if is_instance_valid(forest_canopy_collision):
-		_expect(forest_canopy_collision.collision_layer == PhysicsLayers.WORLD and forest_canopy_collision.collision_mask == PhysicsLayers.PLAYER, "La colisión de las copas debe bloquear a los jugadores sin crear cuerpos por árbol.")
-		_expect(forest_canopy_collision.get_child_count() == 1, "Las copas deben compartir un único cuerpo estático agrupado.")
+	_expect(not is_instance_valid(forest_canopy_collision), "Las copas deben ser atravesables para que un salto no encierre al jugador dentro del árbol.")
 	if is_instance_valid(forest_tree_collision):
 		_expect(forest_tree_collision.collision_layer == PhysicsLayers.WORLD and forest_tree_collision.collision_mask == PhysicsLayers.PLAYER, "La colisión del bosque debe interactuar con los jugadores mediante las capas físicas correctas.")
-		_expect(forest_tree_collision.get_child_count() == 1, "La colisión agrupada del bosque debe usar un solo shape, no cientos de cuerpos independientes.")
+		_expect(forest_tree_collision.get_child_count() == 480, "La colisión del bosque debe mantener un único cuerpo estático y 480 shapes convexos, no 480 cuerpos físicos independientes.")
 	var forest_understory := world.get_node_or_null("ForestUnderstory") as MultiMeshInstance3D
 	_expect(is_instance_valid(forest_understory) and forest_understory.multimesh.instance_count >= 700, "El bosque debe incluir sotobosque instanciado sin crear cuerpos físicos por planta.")
 	_expect(forest_understory.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "El sotobosque debe conservar su volumen visual sin proyectar miles de sombras pequeñas.")
@@ -398,7 +397,7 @@ func _run_tests() -> void:
 	var pathside_collision := world.get_node_or_null("PathsideObstacleCollision") as StaticBody3D
 	var pathside_collision_shape_node := pathside_collision.get_node_or_null("BatchedCollisionShape") as CollisionShape3D if is_instance_valid(pathside_collision) else null
 	var pathside_collision_shape := pathside_collision_shape_node.shape as ConcavePolygonShape3D if is_instance_valid(pathside_collision_shape_node) else null
-	_expect(is_instance_valid(pathside_collision_shape) and pathside_collision_shape.get_faces().size() >= 6816, "Los troncos, copas frondosas, niveles de coníferas y rocas deben compartir una única colisión agrupada.")
+	_expect(is_instance_valid(pathside_collision_shape) and pathside_collision_shape.get_faces().size() >= 3000 and pathside_collision_shape.get_faces().size() < 4000, "La colisión agrupada del sendero debe contener troncos y rocas, no copas que puedan atrapar al jugador.")
 	if is_instance_valid(pathside_collision):
 		_expect(pathside_collision.collision_layer == PhysicsLayers.WORLD and pathside_collision.collision_mask == PhysicsLayers.PLAYER, "Los obstáculos del sendero deben usar las capas físicas WORLD/PLAYER.")
 		_expect(pathside_collision.get_child_count() == 1, "Los obstáculos del sendero no deben crear un cuerpo físico independiente por elemento.")
@@ -532,6 +531,13 @@ func _run_tests() -> void:
 	_expect(gameplay_hud.find_child("HealthBar", true, false) is ProgressBar, "El HUD debe mostrar la vida del personaje.")
 	_expect(gameplay_hud.find_child("UseHerbButton", true, false) is Button, "El inventario debe ofrecer el uso de hierbas medicinales cuando estén disponibles.")
 	_expect(gameplay_hud.find_child("ScoreDisplay", true, false) is Label, "El HUD debe mostrar los puntos recogidos durante la partida.")
+	world.call("_on_score_pickup_body_entered", test_player, 0, WorldBuilder.SCORE_PICKUP_VALUE)
+	_expect(int(main.get("_score_points")) == WorldBuilder.SCORE_PICKUP_VALUE, "Recoger una ficha debe sumar diez puntos a la partida activa.")
+	_expect(not (score_pickups[0] as Area3D).visible, "La ficha recogida debe desaparecer inmediatamente del mundo.")
+	_expect(GameProfile.get_score_points() == WorldBuilder.SCORE_PICKUP_VALUE, "Los puntos recogidos deben guardarse en el perfil.")
+	world.call("_on_score_pickup_body_entered", test_player, 0, WorldBuilder.SCORE_PICKUP_VALUE)
+	_expect(int(main.get("_score_points")) == WorldBuilder.SCORE_PICKUP_VALUE, "La misma ficha no puede conceder puntos dos veces.")
+	_expect((gameplay_hud.get("_score_label") as Label).text.contains("10"), "El HUD debe reflejar inmediatamente los puntos recogidos.")
 	gameplay_hud.call("update_score", 50)
 	_expect((gameplay_hud.get("_score_label") as Label).text.contains("50"), "El marcador del HUD debe actualizarse al recoger puntos.")
 	_expect(InventoryService.get_count(&"memory_fragment") == 0, "Una partida nueva debe empezar con el inventario vacío.")
@@ -571,16 +577,39 @@ func _run_tests() -> void:
 	_expect(absf(player.safe_margin - 0.030) < 0.001 and player.max_slides >= 12, "El cuerpo debe tener margen y pasos de resolución suficientes para no atravesar obstáculos.")
 	var physical_ground := world.get_node_or_null("WorldGround") as StaticBody3D
 	_expect(is_instance_valid(physical_ground) and physical_ground.collision_layer == PhysicsLayers.WORLD, "El suelo debe pertenecer a la capa física del mundo.")
+	var oak_trunk_body := world.get_node_or_null("ForestAncientOak/AncientOakTrunkCollision") as StaticBody3D
+	var oak_trunk_shape_node := oak_trunk_body.get_node_or_null("CylinderCollisionShape") as CollisionShape3D if is_instance_valid(oak_trunk_body) else null
+	var oak_trunk_shape := oak_trunk_shape_node.shape as CylinderShape3D if is_instance_valid(oak_trunk_shape_node) else null
+	_expect(is_instance_valid(oak_trunk_shape) and absf(oak_trunk_shape.radius - 1.8) < 0.01, "El roble antiguo debe usar una colisión convexa sencilla y fiable para su tronco.")
 	var saved_collision_transform := player.global_transform
+	var sample_trunk_node := forest_tree_collision.get_node_or_null("TreeTrunk_000") as CollisionShape3D if is_instance_valid(forest_tree_collision) else null
+	if is_instance_valid(sample_trunk_node):
+		var sample_trunk_origin := sample_trunk_node.global_position
+		var trunk_ray := PhysicsRayQueryParameters3D.create(
+			Vector3(sample_trunk_origin.x + 3.0, sample_trunk_origin.y, sample_trunk_origin.z),
+			Vector3(sample_trunk_origin.x - 3.0, sample_trunk_origin.y, sample_trunk_origin.z)
+		)
+		trunk_ray.collision_mask = PhysicsLayers.WORLD
+		trunk_ray.exclude = [player.get_rid()]
+		var trunk_ray_hit: Dictionary = player.get_world_3d().direct_space_state.intersect_ray(trunk_ray)
+		_expect(not trunk_ray_hit.is_empty(), "El tronco del bosque debe estar registrado en el espacio físico.")
+		player.global_transform = Transform3D(Basis.IDENTITY, Vector3(sample_trunk_origin.x + 3.0, 0.5, sample_trunk_origin.z))
+		await get_tree().physics_frame
+		var sample_trunk_blocks := player.test_move(player.global_transform, Vector3(-5.0, 0.0, 0.0))
+		_expect(sample_trunk_blocks, "Los troncos de los árboles del bosque deben detener físicamente al jugador.")
 	player.velocity = Vector3.ZERO
 	player.global_transform = Transform3D(Basis.IDENTITY, Vector3(-316.0, 0.0, 255.0))
 	await get_tree().physics_frame
 	var depth_wall_blocks_player := player.test_move(player.global_transform, Vector3(-8.0, 0.0, 0.0))
 	_expect(depth_wall_blocks_player, "Un muro físico del mapa debe detener al jugador y no permitir atravesarlo.")
+	player.global_transform = Transform3D(Basis.IDENTITY, Vector3(-264.0, 0.0, -220.0))
+	await get_tree().physics_frame
+	var oak_trunk_blocks_player := player.test_move(player.global_transform, Vector3(-7.0, 0.0, 0.0))
+	_expect(oak_trunk_blocks_player, "El tronco del roble debe bloquear físicamente el paso.")
 	player.global_transform = Transform3D(Basis.IDENTITY, Vector3(-257.0, 14.725, -220.0))
 	await get_tree().physics_frame
 	var oak_canopy_blocks_player := player.test_move(player.global_transform, Vector3(-6.0, 0.0, 0.0))
-	_expect(oak_canopy_blocks_player, "La copa del roble debe detener un salto y evitar que el personaje quede dentro del árbol.")
+	_expect(not oak_canopy_blocks_player, "El follaje del roble no debe encerrar al personaje cuando salta dentro de la copa.")
 	player.global_transform = saved_collision_transform
 	await get_tree().physics_frame
 	var moving_obstacle := world.get("moving_bar") as AnimatableBody3D
