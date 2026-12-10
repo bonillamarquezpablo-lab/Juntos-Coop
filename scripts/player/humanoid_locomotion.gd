@@ -324,7 +324,7 @@ func _capture_ground_contact(ankle: Node3D) -> Vector3:
 		fallback + Vector3.UP * 0.48,
 		fallback - Vector3.UP * 0.82
 	)
-	query.collision_mask = 1
+	query.collision_mask = PhysicsLayers.WORLD
 	query.collide_with_areas = false
 	query.exclude = [body.get_rid()]
 	var hit: Dictionary = _visual_root.get_world_3d().direct_space_state.intersect_ray(query)

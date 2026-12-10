@@ -1,6 +1,6 @@
 # Auditoría técnica actual de Juntos
 
-Rama auditada: `feat/persistent-gameplay-foundation` (PR #5).
+Base auditada: Juntos 0.8.8 integrada en `main`; actualización de limpieza y física preparada en 0.8.9.
 Fecha de actualización: 10 de diciembre de 2026.
 Esta es una revisión del código de la rama, no una certificación de publicación.
 
@@ -84,3 +84,12 @@ La CI debe pasar importación, smoke tests, progresión, checkpoints, guardado, 
 ## Plan de producción ampliado
 
 Consultar docs/PRODUCTION_FOUNDATION.md para el inventario de sistemas, arquitectura objetivo, pipeline de arte PBR y presupuestos de rendimiento. La presencia de un sistema en el documento no significa que ya esté implementado.
+
+
+## Limpieza y física — 0.8.9 (build 28)
+
+- Se elimina `main.gd` y su antigua escena raíz `main.tscn`: `project.godot` arranca exclusivamente desde `scenes/main.tscn`, que utiliza `GameManager` y `WorldBuilder` modulares. También se retiran las notas heredadas del ZIP original, que describían una estructura ya sustituida.
+- Se centralizan las máscaras en `scripts/core/physics_layers.gd`: `WORLD` para geometría y obstáculos; `PLAYER` para los avatares. Los cuerpos de jugador colisionan con el mundo, no entre sí, evitando que un compañero bloquee el movimiento del otro.
+- Los sensores de daño, checkpoint, recogida y meta escuchan explícitamente `PLAYER`; los raycasts de cámara e IK consultan `WORLD`. Se mantienen la autoridad de red y la detección de los avatares remotos.
+- Las pruebas de regresión comprueban las capas de jugador, suelo y obstáculo, y verifican las máscaras de checkpoints, objetos y meta.
+- No se cambia el formato ni la ubicación del guardado local, el ID de paquete, el certificado Android, el mundo ni las mecánicas. La CI valida el comportamiento automatizado; falta la comprobación táctil y física en dos móviles reales.

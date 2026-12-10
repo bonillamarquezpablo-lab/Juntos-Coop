@@ -136,6 +136,8 @@ func _build_level() -> void:
 
 	gate_body = StaticBody3D.new()
 	gate_body.name = "CoopGate"
+	gate_body.collision_layer = PhysicsLayers.WORLD
+	gate_body.collision_mask = PhysicsLayers.WORLD
 	gate_body.position = Vector3(0.0, 2.65, -16.5)
 	add_child(gate_body)
 	var gate_mesh := BoxMesh.new()
@@ -159,6 +161,8 @@ func _build_level() -> void:
 
 	moving_bar = AnimatableBody3D.new()
 	moving_bar.name = "SwingObstacle"
+	moving_bar.collision_layer = PhysicsLayers.WORLD
+	moving_bar.collision_mask = PhysicsLayers.WORLD
 	moving_bar.sync_to_physics = true
 	moving_bar.position = Vector3(0.0, 1.1, -28.0)
 	add_child(moving_bar)
@@ -176,7 +180,7 @@ func _build_level() -> void:
 	var damage_area := Area3D.new()
 	damage_area.name = "DamageArea"
 	damage_area.collision_layer = 0
-	damage_area.collision_mask = 1
+	damage_area.collision_mask = PhysicsLayers.PLAYER
 	var damage_shape := CollisionShape3D.new()
 	var damage_box := BoxShape3D.new()
 	damage_box.size = Vector3(9.8, 1.15, 1.35)
@@ -420,7 +424,7 @@ func _build_checkpoint(checkpoint_id: int, trigger_z: float, spawn_z: float) -> 
 	area.name = "CheckpointTrigger%d" % checkpoint_id
 	area.position = Vector3(0.0, 1.05, trigger_z)
 	area.collision_layer = 0
-	area.collision_mask = 1
+	area.collision_mask = PhysicsLayers.PLAYER
 	area.monitoring = true
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
@@ -505,7 +509,7 @@ func _create_item_pickup(item_id: StringName, pickup_id: int, pickup_position: V
 	area.name = "Pickup_%s" % String(item_id)
 	area.position = pickup_position
 	area.collision_layer = 0
-	area.collision_mask = 1
+	area.collision_mask = PhysicsLayers.PLAYER
 	area.monitoring = true
 	var collision := CollisionShape3D.new()
 	var shape := SphereShape3D.new()
@@ -567,7 +571,7 @@ func _build_finish_area() -> void:
 	finish_area.name = "FinishTrigger"
 	finish_area.position = Vector3(0.0, 1.25, -54.0)
 	finish_area.collision_layer = 0
-	finish_area.collision_mask = 1
+	finish_area.collision_mask = PhysicsLayers.PLAYER
 	finish_area.monitoring = true
 	var trigger_shape := CollisionShape3D.new()
 	var trigger_box := BoxShape3D.new()
@@ -655,6 +659,8 @@ func _add_box(position_value: Vector3, size: Vector3, material: Material, solid:
 	var root: Node3D
 	if solid:
 		root = StaticBody3D.new()
+		root.collision_layer = PhysicsLayers.WORLD
+		root.collision_mask = PhysicsLayers.WORLD
 		var collision := CollisionShape3D.new()
 		collision.name = "CollisionShape3D"
 		var box_shape := BoxShape3D.new()

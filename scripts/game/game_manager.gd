@@ -180,7 +180,7 @@ func _build_camera() -> void:
 	add_child(main_camera)
 	_camera_raycast = RayCast3D.new()
 	_camera_raycast.name = "CameraObstructionRay"
-	_camera_raycast.collision_mask = 1
+	_camera_raycast.collision_mask = PhysicsLayers.WORLD
 	_camera_raycast.collide_with_areas = false
 	_camera_raycast.collide_with_bodies = true
 	_camera_raycast.enabled = true

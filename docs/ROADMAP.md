@@ -1,46 +1,45 @@
-# Hoja de ruta de Juntos
+# Hoja de ruta actual de Juntos
 
-## Hito 0.4 — Primera base de juego persistente
-Implementado en esta rama:
-- Perfil local y configuración persistente.
-- Nueva partida y continuar partida.
-- Checkpoints físicos, guardado de posición y reaparición tras caída.
-- Recuerdos persistentes, cronómetro, mejor tiempo y rango de finalización.
-- Ajustes persistentes de movimiento y cámara.
-- Puerta/pulsadores cooperativos, obstáculo físico y zona real de meta.
-- Pruebas automáticas de los nuevos ciclos de progreso.
+## Base actual — 0.8.8
 
-## Hito 0.5 — Vertical slice de producción
-- Diseñar y terminar un nivel completo con tutorial contextual, curva de dificultad, checkpoints y resultado.
-- Añadir audio de interfaz, movimiento, ambiente, interacción y resultado; incluir controles de volumen.
-- Añadir sistema de interacción reutilizable (mirar/acercarse/interactuar) y objetivos de nivel data-driven.
-- Añadir catálogo de niveles y guardado por ID antes de crear una campaña.
-- Validar todo el recorrido en dos móviles reales y en práctica individual.
+La base jugable conserva práctica individual, LAN, un servidor WebSocket de una sala, perfil local, checkpoints, inventario inicial, objetivos, recorrido cooperativo y mundo continuo de 1.200 × 1.200 m. La locomoción y la iluminación son funcionales, pero el avatar y gran parte del entorno siguen siendo procedurales/low-poly.
 
-## Hito 0.6 — Personajes y mundo de producción
-- Integrar personajes GLB humanoides con Skeleton3D, skinning correcto y clips reales.
-- Retargeting de Idle, Walk, Run, Start, Stop, Turn, Jump, Fall, Land, Interact y celebración.
-- Integrar entorno modular y materiales PBR (base color, normal, roughness, AO y metallic cuando proceda).
-- Añadir vegetación con LOD, colisiones simplificadas, sombras y niebla ajustadas al renderizador Mobile.
-- Crear pipeline de importación y validación de recursos. No sustituir recursos de producción con más geometría procedural.
+## 0.8.9 — Higiene del proyecto y física cooperativa
 
-## Hito 0.7 — Multijugador real y robustez
-- Desplegar servidor online público con dominio y TLS.
-- Probar LAN y online con dos Android físicos, redes distintas y reconexión.
-- Persistir progreso de sesión de forma coherente entre autoridad y cliente.
-- Añadir lobby/múltiples salas solo cuando el servidor de una sala sea estable.
+- Una sola escena de entrada: `scenes/main.tscn`.
+- Retirar el prototipo monolítico y las notas del ZIP que ya no representan el proyecto.
+- Separar las capas WORLD y PLAYER para que los avatares no se bloqueen entre sí.
+- Mantener la detección de checkpoints, daño, objetos, puerta y meta con máscaras explícitas.
+- Cubrir esas reglas con regresiones y mantener la firma/identidad de actualización Android.
 
-## Hito 0.8 — Ampliación del juego
-- Catálogo de niveles y progresión de campaña.
-- Sistema de logros y recompensas.
-- Personalización de avatar sobre un rig común.
-- Minijuegos cooperativos y retos temporizados.
+## Siguiente hito — Personajes y locomoción de producción
 
-## Criterios de calidad y publicación
-- No declarar realismo visual sin modelos, materiales y animaciones de producción.
-- Medir CPU/GPU, P50/P95 de frame time, memoria, temperatura y consumo en 15 minutos.
-- Objetivo de 60 FPS en dispositivos compatibles y modo estable de 30 FPS en hardware limitado, sin reducir automáticamente la calidad antes de perfilar.
-- No fusionar a `main` ni publicar una versión como estable hasta que CI y pruebas físicas cubran el flujo completo.
+- Integrar un GLB humanoide con Skeleton3D y skinning revisado.
+- Añadir clips separados para Idle, Walk, Jog, Run, Start, Stop, Turn, JumpStart, JumpLoop, Fall, Land, Interact y Celebrate.
+- Usar mezclas por velocidad, dirección y estado físico; mantener CharacterBody3D como autoridad del desplazamiento.
+- Retargeting, IK de pies y ajuste a pendientes sin introducir cuerpos físicos por articulación.
+- Comparar el personaje en reposo, aceleración, frenada, giro, salto y multijugador.
 
+## Siguiente hito — Mundo y colisiones
 
-La matriz completa de sistemas, activos de arte y criterios de aceptación está en docs/PRODUCTION_FOUNDATION.md.
+- Ampliar gradualmente el terreno físico por sectores y añadir colisiones simplificadas solo a elementos interactivos.
+- Mantener meshes visuales y colisiones de juego separadas.
+- Probar escalones, rampas, bordes, obstáculos móviles y contacto entre dos jugadores.
+- Añadir LOD y streaming por región sin eliminar regiones, vegetación o detalle.
+
+## Siguiente hito — Iluminación y materiales
+
+- Incorporar materiales PBR coherentes para suelo, roca, madera, vegetación y agua.
+- Refinar exposición, respuesta solar, ambiente y transiciones día/noche.
+- Mantener una única fuente principal de sombras dinámicas hasta medir el coste de alternativas.
+- Validar capturas comparables en Android físico; no declarar realismo por ajustes de color aislados.
+
+## Calidad y publicación
+
+- Ejecutar smoke tests, regresiones de juego, dos clientes online, exportación y verificación de firma.
+- Medir frame time P50/P95/P99, CPU/GPU, memoria y temperatura en sesiones de al menos 15 minutos.
+- Probar en móviles de gama alta, media y baja; distinguir resultados CI de mediciones reales.
+- No retirar funciones o contenido para ocultar cuellos de botella. Priorizar instancing, LOD, visibilidad, batching y colisiones simplificadas.
+- Desplegar el servidor online público y probar dos redes externas antes de considerar terminado el modo online.
+
+La matriz de requisitos y presupuestos está en `docs/PRODUCTION_FOUNDATION.md`; el pipeline de recursos está en `docs/ASSET_PIPELINE.md`.
