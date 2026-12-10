@@ -1,8 +1,16 @@
 # Hoja de ruta actual de Juntos
 
-## Base actual — 0.8.14
+## Base actual — 0.8.15
 
 La base jugable conserva práctica individual, LAN, un servidor WebSocket de una sala, perfil local, checkpoints, inventario inicial, objetivos, recorrido cooperativo y mundo continuo de 1.200 × 1.200 m. La locomoción y la iluminación son funcionales, pero el avatar y gran parte del entorno siguen siendo procedurales/low-poly.
+
+## 0.8.15 — Preparación escalonada del mundo (build 34)
+
+- La construcción del mundo se divide en etapas que ceden fotogramas al motor entre regiones y grupos de instancias.
+- Bosque, sotobosque, montaña, laderas, costa y hierba se preparan en lotes; se mantienen todos los elementos y densidades.
+- Pantalla de carga con progreso por etapa; el menú solo aparece al completar mundo, iluminación, vegetación y colisiones.
+- Smoke test y clientes multijugador esperan la señal de mundo listo.
+- Validar tiempo total de carga, P95/P99 y temperatura en Android físico; no dar por hecho una mejora de FPS solo por superar CI.
 
 ## 0.8.14 — Caché persistente de recursos del mundo (build 33)
 
