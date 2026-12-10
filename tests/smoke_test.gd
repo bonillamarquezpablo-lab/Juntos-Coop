@@ -506,6 +506,27 @@ func _run_tests() -> void:
 		"Un cambio instantáneo del cuerpo de red no debe arrastrar el modelo visible."
 	)
 	player.global_position -= Vector3(0.4, 0.0, 0.0)
+	var limited_horizontal_step: Vector3 = player.call(
+		"_limit_remote_visual_step",
+		Vector3.ZERO,
+		Vector3(20.0, 0.0, 0.0),
+		1.0 / 60.0
+	)
+	_expect(
+		Vector2(limited_horizontal_step.x, limited_horizontal_step.z).length()
+			<= PlayerAvatar.RUN_SPEED * 1.40 / 60.0 + 0.001,
+		"El avatar remoto debe limitar las correcciones horizontales por fotograma."
+	)
+	var limited_fall_step: Vector3 = player.call(
+		"_limit_remote_visual_step",
+		Vector3.ZERO,
+		Vector3(0.0, -30.0, 0.0),
+		1.0 / 60.0
+	)
+	_expect(
+		absf(limited_fall_step.y) <= PlayerAvatar.MAX_FALL_SPEED * 1.15 / 60.0 + 0.001,
+		"La suavización horizontal no debe impedir una caída vertical normal."
+	)
 	_expect(player.floor_constant_speed and player.floor_stop_on_slope, "La locomoción debe conservar velocidad y apoyo estable en pendientes.")
 	_expect(absf(player.safe_margin - 0.015) < 0.001 and absf(player.floor_snap_length - 0.30) < 0.001, "La cápsula debe usar margen de contacto y snap ampliados para resolver mejor escalones y terreno irregular.")
 	_expect(player.max_slides >= 8, "El cuerpo debe disponer de iteraciones suficientes para resolver contactos encadenados.")
