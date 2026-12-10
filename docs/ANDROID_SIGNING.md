@@ -29,13 +29,13 @@ base64 -w 0 juntos-preview-signing.keystore
 macOS (si `-w` no está disponible):
 
 ```bash
-base64 < juntos-preview-signing.keystore | tr -d '\\n'
+base64 < juntos-preview-signing.keystore | tr -d '\n'
 ```
 
 PowerShell:
 
 ```powershell
-[Convert]::ToBase64String([IO.File]::ReadAllBytes(".\\juntos-preview-signing.keystore"))
+[Convert]::ToBase64String([IO.File]::ReadAllBytes(".\juntos-preview-signing.keystore"))
 ```
 
 Pegar la salida directamente como valor del secreto `JUNTOS_ANDROID_KEYSTORE_BASE64`. No pegarla en el chat ni en un archivo versionado.
