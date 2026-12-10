@@ -80,6 +80,7 @@ func _run_tests() -> void:
 	GameProfile.set_setting("movement_sensitivity", 1.0)
 	GameProfile.set_setting("camera_response", 9.0)
 	_expect(InputMap.has_action("move_left") and InputMap.has_action("move_right") and InputMap.has_action("move_up") and InputMap.has_action("move_down"), "El esquema de entrada debe exponer movimiento digital y analógico para mando.")
+	_expect(InputMap.has_action("touch_move_left") and InputMap.has_action("touch_move_right") and InputMap.has_action("touch_move_up") and InputMap.has_action("touch_move_down"), "El joystick nativo debe disponer de cuatro acciones analógicas táctiles independientes.")
 	_expect(InputMap.has_action("jump") and InputMap.has_action("sprint"), "El esquema de entrada debe separar salto y sprint como acciones.")
 	_expect(InputMap.has_action("ui_left") and InputMap.has_action("ui_right") and InputMap.has_action("ui_up") and InputMap.has_action("ui_down"), "Los cursores del teclado deben seguir siendo compatibles.")
 	_expect(InputMap.has_action("camera_left") and InputMap.has_action("camera_right") and InputMap.has_action("camera_up") and InputMap.has_action("camera_down"), "El esquema debe reservar el stick derecho para controlar la cámara.")
@@ -244,7 +245,10 @@ func _run_tests() -> void:
 	_expect(absf(float(world.call("get_environment_refresh_interval")) - 0.5) < 0.001, "El cielo y el ambiente deben refrescarse dos veces por segundo durante el ciclo día/noche.")
 	if is_instance_valid(sun):
 		_expect(sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "Las sombras deben usar dos cascadas para reducir trabajo en móviles.")
-		_expect(absf(sun.directional_shadow_max_distance - 38.0) < 0.1, "Las sombras lejanas deben limitarse al espacio de juego.")
+		_expect(absf(sun.directional_shadow_max_distance - 38.0) < 0.1, "Las sombras deben conservar un alcance móvil moderado para proteger el detalle.")
+		_expect(absf(sun.directional_shadow_split_1 - 0.34) < 0.01, "La primera cascada debe priorizar el detalle de sombra cerca del jugador.")
+		_expect(sun.shadow_blur >= 0.50 and sun.shadow_blur <= 0.65, "Las sombras deben conservar bordes definidos con suavizado moderado.")
+		_expect(absf(sun.shadow_normal_bias - 1.65) < 0.02, "La luz solar debe usar el sesgo normal ajustado para reducir artefactos.")
 		_expect(sun.light_energy > 1.0 and sun.light_color.r > sun.light_color.b, "La luz principal debe conservar un tono cálido de exterior.")
 		_expect(sun.shadow_blur > 0.0, "Las sombras deben tener un borde suavizado.")
 	_expect(is_instance_valid(world.get("gate_body")), "La puerta cooperativa debe existir.")
@@ -286,6 +290,20 @@ func _run_tests() -> void:
 	_expect(world.get_node_or_null("ForestBankLeft") != null and world.get_node_or_null("ForestBankRight") != null, "El camino debe integrarse visualmente con suelo de bosque a ambos lados.")
 	var natural_environment := world.get_node_or_null("WorldEnvironment") as WorldEnvironment
 	_expect(is_instance_valid(natural_environment) and natural_environment.environment.fog_enabled, "El entorno debe añadir profundidad atmosférica ligera.")
+	_expect(get_viewport().use_hdr_2d, "El viewport activo debe usar buffers HDR de precisión completa en el renderizador móvil.")
+	_expect(natural_environment.environment.glow_enabled, "El entorno debe habilitar un bloom discreto para luces y emisivos.")
+	_expect(absf(natural_environment.environment.glow_hdr_threshold - 0.9) < 0.01, "El umbral de bloom debe adaptarse al rango interno del renderizador móvil.")
+	_expect(absf(natural_environment.environment.glow_intensity - 1.5) < 0.01, "La intensidad de bloom debe compensar el rango HDR móvil reducido.")
+	_expect(natural_environment.environment.get_glow_level(2) <= 0.25, "El bloom debe mantener un halo controlado y no lavar la escena.")
+	_expect(natural_environment.environment.reflected_light_source == Environment.REFLECTION_SOURCE_SKY, "Los materiales deben reflejar el cielo dinámico del ciclo día/noche.")
+	var coast_probe := world.get_node_or_null("CoastReflectionProbe") as ReflectionProbe
+	_expect(is_instance_valid(coast_probe), "La costa debe disponer de un probe de reflejos local.")
+	if is_instance_valid(coast_probe):
+		_expect(coast_probe.update_mode == ReflectionProbe.UPDATE_ONCE, "El reflejo local debe capturarse bajo demanda y no cada fotograma.")
+		_expect(coast_probe.cull_mask == 1 and coast_probe.reflection_mask == 2, "El probe debe capturar el entorno sin reflejar el agua sobre sí misma.")
+		_expect(not coast_probe.enable_shadows, "El probe del agua no debe duplicar el coste de las sombras.")
+	var ocean_surface := world.find_child("OceanSurface", true, false) as MeshInstance3D
+	_expect(is_instance_valid(ocean_surface) and ocean_surface.layers == 2, "La superficie del océano debe recibir el reflejo local sin alterar el resto de la escena.")
 	_expect(natural_environment.environment.ambient_light_sky_contribution < 0.65, "La luz ambiental debe conservar contraste y no aplanar las sombras.")
 	_expect(natural_environment.environment.ambient_light_energy <= 0.65, "La luz ambiente debe conservar detalle en luces y sombras.")
 	_expect(natural_environment.environment.tonemap_mode == Environment.TONE_MAPPER_FILMIC, "La escena debe usar tonemapping filmic para comprimir altas luces.")
@@ -634,6 +652,47 @@ func _run_tests() -> void:
 	_expect(absf(right_knee_rest.rotation.x) < 0.70, "La rodilla derecha debe quedar casi extendida al estar quieto, sin la flexión exagerada anterior.")
 
 
+	# Godot 4.7's built-in VirtualJoystick must use Dynamic mode and route
+	# analog strengths through its four dedicated InputMap actions. The native
+	# Control handles the physical touchscreen events; this headless regression
+	# verifies the analog action contract and the HUD-to-player input path.
+	var native_joystick := hud.get("_native_move_joystick") as VirtualJoystick
+	_expect(is_instance_valid(native_joystick), "El HUD debe preparar el nodo VirtualJoystick nativo de Godot 4.7.")
+	if is_instance_valid(native_joystick):
+		_expect(native_joystick.joystick_mode == VirtualJoystick.JOYSTICK_DYNAMIC, "El joystick móvil debe usar el modo dinámico de Godot.")
+		_expect(native_joystick.visibility_mode == VirtualJoystick.VISIBILITY_WHEN_TOUCHED, "El joystick dinámico debe aparecer solo mientras se toca.")
+		_expect(native_joystick.action_left == &"touch_move_left" and native_joystick.action_right == &"touch_move_right", "El joystick debe escribir en acciones laterales táctiles dedicadas.")
+		_expect(native_joystick.action_up == &"touch_move_up" and native_joystick.action_down == &"touch_move_down", "El joystick debe escribir en acciones verticales táctiles dedicadas.")
+		var previous_native_visibility := native_joystick.visible
+		# Perform the analog action check synchronously before the next physics
+		# tick; this prevents the test input from moving the practice avatar.
+		native_joystick.visible = true
+		native_joystick.mouse_filter = Control.MOUSE_FILTER_STOP
+		Input.action_press(&"touch_move_up", 0.67)
+		hud.call("_process", 0.0)
+		var native_vector := Input.get_vector("touch_move_left", "touch_move_right", "touch_move_up", "touch_move_down", 0.0)
+		_expect(native_vector.y < -0.63 and native_vector.y > -0.70, "La acción analógica nativa debe conservar la intensidad del eje vertical.")
+		_expect(hud.move_vector.y < -0.63, "El HUD debe transformar la entrada analógica nativa en vector de movimiento.")
+		# A test-only secondary touch action must not alter joystick axes or
+		# leak a real gameplay action into the following jump-height regression.
+		InputMap.add_action("test_second_touch_probe")
+		Input.action_press(&"test_second_touch_probe")
+		hud.call("_process", 0.0)
+		var vector_after_second_action := Input.get_vector("touch_move_left", "touch_move_right", "touch_move_up", "touch_move_down", 0.0)
+		_expect(vector_after_second_action.distance_to(native_vector) < 0.02, "Una acción táctil independiente no debe alterar el vector del joystick.")
+		Input.action_release(&"test_second_touch_probe")
+		InputMap.erase_action("test_second_touch_probe")
+		Input.action_release(&"touch_move_up")
+		hud.call("_process", 0.0)
+		var native_released_vector := Input.get_vector("touch_move_left", "touch_move_right", "touch_move_up", "touch_move_down", 0.0)
+		_expect(native_released_vector.is_zero_approx(), "Liberar el eje debe dejar las acciones analógicas del joystick a cero.")
+		_expect(hud.move_vector.is_zero_approx(), "El vector del HUD debe volver a cero al liberar el joystick nativo.")
+		native_joystick.visible = previous_native_visibility
+		native_joystick.mouse_filter = Control.MOUSE_FILTER_IGNORE if not previous_native_visibility else Control.MOUSE_FILTER_STOP
+		Input.action_release(&"touch_move_left")
+		Input.action_release(&"touch_move_right")
+		Input.action_release(&"touch_move_down")
+
 	var joystick: Control = hud.get("_joystick") as Control
 	var sprint_button: Button = hud.get("_sprint_button") as Button
 	var joystick_center := joystick.size * 0.5
@@ -922,6 +981,12 @@ func _run_tests() -> void:
 	var right_max_height: float = -INF
 	var left_min_height: float = INF
 	var right_min_height: float = INF
+	var left_shoulder: Node3D = left_clavicle.get_node("LeftShoulder") as Node3D
+	var left_elbow: Node3D = left_shoulder.get_node("LeftElbow") as Node3D
+	var run_shoulder_swing_peak := 0.0
+	var run_elbow_flex_peak := 0.0
+	var run_chest_width_min := INF
+	var run_chest_width_max := -INF
 	for _gait_frame in range(90):
 		locomotion.call("update_motion", 0.016, 5.8, &"Run", 0.0)
 		var left_height: float = left_ankle.global_position.y - player.global_position.y
@@ -930,9 +995,16 @@ func _run_tests() -> void:
 		right_max_height = maxf(right_max_height, right_height)
 		left_min_height = minf(left_min_height, left_height)
 		right_min_height = minf(right_min_height, right_height)
+		run_shoulder_swing_peak = maxf(run_shoulder_swing_peak, absf(left_shoulder.rotation.x))
+		run_elbow_flex_peak = maxf(run_elbow_flex_peak, absf(left_elbow.rotation.x))
+		run_chest_width_min = minf(run_chest_width_min, torso.scale.x)
+		run_chest_width_max = maxf(run_chest_width_max, torso.scale.x)
 	_expect(left_max_height > 0.20, "El pie izquierdo debe elevarse durante su fase de balanceo.")
 	_expect(right_max_height > 0.20, "El pie derecho debe elevarse durante la fase alterna.")
 	_expect(footstep_events.size() > 0, "Cada entrada del pie en apoyo debe emitir un evento de pisada.")
+	_expect(run_shoulder_swing_peak > 0.45, "La carrera debe aumentar el recorrido alterno de hombros y brazos.")
+	_expect(run_elbow_flex_peak > 0.45, "Los codos deben recoger los brazos durante la carrera.")
+	_expect(run_chest_width_max - run_chest_width_min > 0.002, "La respiración debe seguir expandiendo el tórax mientras el personaje corre.")
 	var planted_normal: Vector3 = locomotion.get("_left_plant_normal")
 	_expect(absf(planted_normal.length() - 1.0) < 0.05, "El contacto de pie debe conservar una normal de superficie normalizada.")
 	var audio_footsteps: Dictionary = AudioManager.get_footstep_report()
@@ -977,6 +1049,16 @@ func _run_tests() -> void:
 	locomotion.call("update_motion", 0.016, 0.0, &"Walk", 0.8)
 	locomotion.call("update_motion", 0.016, 0.0, &"Walk", 0.8)
 	_expect(torso.rotation.x > -0.08, "La frenada debe contrarrestar la inercia inclinando el torso hacia atrás.")
+
+	# Breathing must remain visible at rest after the gait settles, moving the
+	# chest volume rather than only bobbing the pelvis.
+	var idle_chest_width_min := INF
+	var idle_chest_width_max := -INF
+	for _breath_frame in range(240):
+		locomotion.call("update_motion", 0.016, 0.0, &"Idle", 0.8)
+		idle_chest_width_min = minf(idle_chest_width_min, torso.scale.x)
+		idle_chest_width_max = maxf(idle_chest_width_max, torso.scale.x)
+	_expect(idle_chest_width_max - idle_chest_width_min > 0.002, "La respiración en reposo debe expandir y relajar el pecho con un ciclo visible.")
 
 	# When movement stops, both feet must settle back onto the support plane.
 	for _frame_index in range(24):

@@ -8,6 +8,8 @@ signal use_healing_item_requested
 signal camera_look_changed(delta: Vector2)
 
 const JOYSTICK_SCRIPT = preload("res://scripts/ui/virtual_joystick.gd")
+const NATIVE_JOYSTICK_SIZE := 210.0
+const NATIVE_JOYSTICK_TIP_SIZE := 78.0
 
 var move_vector: Vector2 = Vector2.ZERO
 var sprint_active: bool = false
@@ -33,6 +35,7 @@ var _objective_label: Label
 var _pause_panel: PanelContainer
 var _root: Control
 var _joystick: Control
+var _native_move_joystick: VirtualJoystick
 var _jump_button: Button
 var _sprint_button: Button
 
@@ -135,22 +138,29 @@ func _ready() -> void:
 	pause_button.pressed.connect(_toggle_pause)
 	_root.add_child(pause_button)
 
-	_joystick = JOYSTICK_SCRIPT.new()
-	_joystick.name = "VirtualJoystick"
-	_joystick.anchor_left = 0.0
-	_joystick.anchor_right = 0.0
-	_joystick.anchor_top = 1.0
-	_joystick.anchor_bottom = 1.0
-	_joystick.offset_left = 30.0
-	_joystick.offset_right = 234.0
-	_joystick.offset_top = -234.0
-	_joystick.offset_bottom = -30.0
-	_joystick.value_changed.connect(_on_joystick_value_changed)
-	_root.add_child(_joystick)
-	# Android touch is captured once by this HUD so the movement finger and
-	# jump finger cannot compete with the joystick's own input callback.
-	if OS.get_name() == "Android" or OS.get_name() == "iOS":
-		_joystick.set_process_input(false)
+	# Godot 4.7 ships a native VirtualJoystick. On phones it accepts a
+	# movement touch anywhere in the left 48% of the screen and places the
+	# joystick base under that finger. The former custom fixed stick remains
+	# available on desktop, where mouse/keyboard play is still supported.
+	var is_mobile_platform := OS.get_name() == "Android" or OS.get_name() == "iOS"
+	_native_move_joystick = _create_native_move_joystick()
+	_native_move_joystick.visible = is_mobile_platform
+	_native_move_joystick.mouse_filter = Control.MOUSE_FILTER_STOP if is_mobile_platform else Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_native_move_joystick)
+
+	if not is_mobile_platform:
+		_joystick = JOYSTICK_SCRIPT.new()
+		_joystick.name = "VirtualJoystick"
+		_joystick.anchor_left = 0.0
+		_joystick.anchor_right = 0.0
+		_joystick.anchor_top = 1.0
+		_joystick.anchor_bottom = 1.0
+		_joystick.offset_left = 30.0
+		_joystick.offset_right = 234.0
+		_joystick.offset_top = -234.0
+		_joystick.offset_bottom = -30.0
+		_joystick.value_changed.connect(_on_joystick_value_changed)
+		_root.add_child(_joystick)
 
 	_jump_button = Button.new()
 	_jump_button.name = "JumpButton"
@@ -200,9 +210,83 @@ func _ready() -> void:
 
 	_build_pause_panel()
 
+func _process(_delta: float) -> void:
+	# VirtualJoystick drives four dedicated analog InputMap actions. Polling
+	# them here feeds the exact Vector2 consumed by GameManager and keeps the
+	# touch stick independent from keyboard/gamepad actions.
+	if is_instance_valid(_native_move_joystick) and _native_move_joystick.visible:
+		if is_paused:
+			move_vector = Vector2.ZERO
+		else:
+			move_vector = Input.get_vector(
+				"touch_move_left",
+				"touch_move_right",
+				"touch_move_up",
+				"touch_move_down",
+				0.0
+			)
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		_clear_control_state()
+
+func _create_native_move_joystick() -> VirtualJoystick:
+	var joystick := VirtualJoystick.new()
+	joystick.name = "NativeDynamicMoveJoystick"
+	joystick.anchor_left = 0.0
+	joystick.anchor_right = 0.48
+	joystick.anchor_top = 0.0
+	joystick.anchor_bottom = 1.0
+	joystick.offset_left = 0.0
+	joystick.offset_right = 0.0
+	joystick.offset_top = 0.0
+	joystick.offset_bottom = 0.0
+	joystick.joystick_mode = VirtualJoystick.JOYSTICK_DYNAMIC
+	joystick.visibility_mode = VirtualJoystick.VISIBILITY_WHEN_TOUCHED
+	joystick.initial_offset_ratio = Vector2(0.22, 0.76)
+	joystick.joystick_size = NATIVE_JOYSTICK_SIZE
+	joystick.tip_size = NATIVE_JOYSTICK_TIP_SIZE
+	joystick.deadzone_ratio = 0.14
+	joystick.clampzone_ratio = 1.0
+	joystick.action_left = &"touch_move_left"
+	joystick.action_right = &"touch_move_right"
+	joystick.action_up = &"touch_move_up"
+	joystick.action_down = &"touch_move_down"
+	joystick.focus_mode = Control.FOCUS_NONE
+	joystick.add_theme_stylebox_override(
+		"normal_joystick",
+		_make_joystick_style(Color(0.035, 0.085, 0.12, 0.82), Color("#6a9c99"), 108, 3, Color(0.0, 0.0, 0.0, 0.24), 6)
+	)
+	joystick.add_theme_stylebox_override(
+		"pressed_joystick",
+		_make_joystick_style(Color(0.045, 0.14, 0.16, 0.94), Color("#91d8c8"), 108, 3, Color(0.0, 0.0, 0.0, 0.28), 7)
+	)
+	joystick.add_theme_stylebox_override(
+		"normal_tip",
+		_make_joystick_style(Color("#70bfb3"), Color("#e6fff6"), 42, 2, Color(0.0, 0.0, 0.0, 0.22), 4)
+	)
+	joystick.add_theme_stylebox_override(
+		"pressed_tip",
+		_make_joystick_style(Color("#9ae9d8"), Color("#ffffff"), 42, 2, Color(0.0, 0.0, 0.0, 0.28), 5)
+	)
+	return joystick
+
+func _make_joystick_style(
+	background: Color,
+	outline: Color,
+	corner_radius: int,
+	border_width: int,
+	shadow: Color,
+	shadow_size: int
+) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = background
+	style.border_color = outline
+	style.set_border_width_all(border_width)
+	style.set_corner_radius_all(corner_radius)
+	style.shadow_color = shadow
+	style.shadow_size = shadow_size
+	return style
 
 # Touch is routed here before GUI dispatch so movement, jump and sprint
 # can all be used at once with separate fingers on Android/iOS.
@@ -455,6 +539,8 @@ func _toggle_pause() -> void:
 	is_paused = not is_paused
 	if is_paused:
 		_clear_control_state()
+	if is_instance_valid(_native_move_joystick) and _native_move_joystick.visible:
+		_native_move_joystick.mouse_filter = Control.MOUSE_FILTER_IGNORE if is_paused else Control.MOUSE_FILTER_STOP
 	_pause_panel.visible = is_paused
 	get_tree().paused = is_paused
 	pause_toggled.emit(is_paused)
@@ -546,6 +632,14 @@ func _clear_control_state() -> void:
 		_jump_button.modulate = Color.WHITE
 	if is_instance_valid(_joystick):
 		_joystick.call("release_external_touch")
+	if is_instance_valid(_native_move_joystick):
+		# The engine node resets its active finger and releases its four input
+		# actions when its size changes. The tiny temporary delta is not visible,
+		# and prevents a lost OS touch from leaving movement stuck after pause
+		# or an application focus change.
+		var native_size := _native_move_joystick.joystick_size
+		_native_move_joystick.joystick_size = native_size + 0.01
+		_native_move_joystick.joystick_size = native_size
 
 func _hud_panel_style() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
