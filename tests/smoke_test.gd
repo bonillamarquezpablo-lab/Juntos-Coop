@@ -315,6 +315,24 @@ func _run_tests() -> void:
 
 	var player: PlayerAvatar = main.get("local_player") as PlayerAvatar
 	var hud: GameHUD = main.get("hud") as GameHUD
+	_expect(player.collision_layer == PhysicsLayers.PLAYER, "El jugador debe usar una capa física propia.")
+	_expect(player.collision_mask == PhysicsLayers.WORLD, "El jugador debe colisionar con el mundo, no con el otro avatar.")
+	var physical_ground := world.get_node_or_null("WorldGround") as StaticBody3D
+	_expect(is_instance_valid(physical_ground) and physical_ground.collision_layer == PhysicsLayers.WORLD, "El suelo debe pertenecer a la capa física del mundo.")
+	var moving_obstacle := world.get("moving_bar") as AnimatableBody3D
+	_expect(is_instance_valid(moving_obstacle) and moving_obstacle.collision_layer == PhysicsLayers.WORLD, "El obstáculo móvil debe permanecer en la capa del mundo.")
+	_expect(moving_obstacle.collision_mask == PhysicsLayers.PLAYER, "El obstáculo móvil debe resolver el contacto con los jugadores.")
+	var damage_sensor := moving_obstacle.get_node_or_null("DamageArea") as Area3D
+	_expect(is_instance_valid(damage_sensor) and damage_sensor.collision_mask == PhysicsLayers.PLAYER, "El daño debe detectar la capa del jugador.")
+	var finish_sensor := world.get_node_or_null("FinishTrigger") as Area3D
+	_expect(is_instance_valid(finish_sensor) and finish_sensor.collision_mask == PhysicsLayers.PLAYER, "La meta debe detectar jugadores aunque estén en una capa separada.")
+	for checkpoint_sensor_value in world.get("checkpoint_areas"):
+		var checkpoint_sensor := checkpoint_sensor_value as Area3D
+		_expect(is_instance_valid(checkpoint_sensor) and checkpoint_sensor.collision_mask == PhysicsLayers.PLAYER, "Los checkpoints deben detectar la capa del jugador.")
+	var pickup_sensor_map: Dictionary = world.get("item_pickups")
+	for pickup_sensor_value in pickup_sensor_map.values():
+		var pickup_sensor := pickup_sensor_value as Area3D
+		_expect(is_instance_valid(pickup_sensor) and pickup_sensor.collision_mask == PhysicsLayers.PLAYER, "Los objetos recogibles deben detectar la capa del jugador.")
 	var forward_at_zero: Vector3 = player.camera_relative_direction(Vector2(0.0, -1.0), 0.0)
 	var right_at_zero: Vector3 = player.camera_relative_direction(Vector2(1.0, 0.0), 0.0)
 	var forward_at_quarter_turn: Vector3 = player.camera_relative_direction(Vector2(0.0, -1.0), PI * 0.5)

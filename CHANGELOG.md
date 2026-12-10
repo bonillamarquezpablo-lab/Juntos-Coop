@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.8.9 — Capas físicas y limpieza del proyecto (build 28)
+- Introduce un contrato único de capas `WORLD` y `PLAYER` para los cuerpos, sensores y raycasts.
+- Los dos avatares cooperativos dejan de colisionar entre sí, pero siguen chocando con el suelo y los obstáculos; checkpoints, objetos, daño y meta detectan la capa de jugador.
+- Añade regresiones para las máscaras de colisión de jugador, terreno, obstáculo y sensores.
+- Retira el prototipo `main.gd`, su escena raíz `main.tscn` y las notas heredadas del ZIP original. La aplicación conserva una sola escena de entrada modular.
+- Mantiene la identidad y el certificado Android de 0.8.8 y no modifica los datos guardados.
+
 ## 0.8.8 — Sprint fiable, locomoción, física e iluminación (build 27)
 - CORRER se captura de forma explícita desde el mismo enrutador táctil que el joystick y SALTAR. Se admite un dedo para moverse y otro para activar/desactivar el sprint; levantar el dedo no cancela el modo.
 - La carrera se reconoce con velocidades intermedias de sprint y la pose del torso/brazos responde al estado Run, mientras la cadencia continúa basada en la distancia realmente recorrida.

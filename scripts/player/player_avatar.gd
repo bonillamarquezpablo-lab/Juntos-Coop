@@ -56,6 +56,10 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	health = MAX_HEALTH
+	# Players collide with world geometry, while gameplay sensors query the player layer.
+	# Player avatars intentionally do not collide with each other in cooperative play.
+	collision_layer = PhysicsLayers.PLAYER
+	collision_mask = PhysicsLayers.WORLD
 	# A smaller snap and explicit contact margin reduce stair-edge sticking
 	# while keeping a stable capsule on walkable slopes.
 	safe_margin = 0.01

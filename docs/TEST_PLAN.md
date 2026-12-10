@@ -73,3 +73,10 @@ La CI headless comprueba las rutas automatizables. Las casillas de pruebas con t
 - [ ] Comprobar estabilidad sin reducir densidad o calidad visual.
 
 La CI headless es una comprobación temprana. La lista no se considera superada hasta realizar las pruebas físicas con los dispositivos y redes indicados.
+
+
+## Capas físicas — 0.8.9
+- [ ] Los dos avatares usan `PLAYER` y no se bloquean entre sí.
+- [ ] Los avatares siguen colisionando con `WORLD` (suelo, bloques, rampa y obstáculo).
+- [ ] Daño, checkpoints, pickups y meta detectan ambos jugadores mediante la máscara `PLAYER`.
+- [ ] Los raycasts de cámara e IK consultan `WORLD` y no se confunden con sensores.

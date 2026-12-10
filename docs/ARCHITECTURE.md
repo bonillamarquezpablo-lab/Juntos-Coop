@@ -2,14 +2,15 @@
 
 ## Escena y autoridad
 
-`scenes/main.tscn` contiene el GameManager, el WorldBuilder y el MultiplayerSpawner. El prototipo monolítico original se conserva como referencia y no es la escena de arranque.
+`scenes/main.tscn` es la única escena de entrada y contiene el GameManager, el WorldBuilder y el MultiplayerSpawner. El antiguo prototipo monolítico se ha retirado del árbol activo para evitar dos puntos de entrada y lógica duplicada.
 
 - `GameManager`: ciclo de partida, spawner, objetivos, checkpoints, tiempo, HUD, cámara y resultados. El servidor dedicado mantiene el cronómetro autoritativo y lo envía en el snapshot de incorporación.
 - `GameProfile`: autoload para ajustes y progreso local persistente.
 - `InventoryService`: inventario de sesión con catálogo de objetos, cantidades, stacks y restauración desde objetos persistidos.
 - `ObjectiveTracker`: estados de objetivos, progreso y restauración de la sesión cooperativa o individual.
 - `NetworkSession`: transportes LAN y online, timeouts, autenticación de sala y ciclo de conexión.
-- `PlayerAvatar`: movimiento, autoridad del jugador propietario, salto y checkpoint individual.
+- `PlayerAvatar`: movimiento, autoridad del jugador propietario, salto y checkpoint individual. Usa la capa `PLAYER` y colisiona únicamente con `WORLD`, de modo que los avatares cooperativos no se bloquean entre sí.
+- `PhysicsLayers`: contrato único de capas físicas (`WORLD` y `PLAYER`) compartido por cuerpos, sensores y raycasts.
 - `HumanoidLocomotion`: locomoción procedural temporal, enlazada al rig de prueba.
 - `WorldBuilder`: mundo continuo de 1.200 × 1.200 metros, campamento central y cuatro biomas; vegetación, rocas, espuma costera y formaciones de cueva se agrupan con MultiMesh. Conserva pulsadores, puerta, barra móvil, checkpoints, recuerdos y trigger de meta en la misma escena.
 - `MainMenu` / `GameHUD`: flujo de partida, continuar, controles, pausa, ajustes, telemetría y panel de resultados con tiempo/rango.

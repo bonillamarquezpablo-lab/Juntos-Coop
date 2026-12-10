@@ -22,9 +22,9 @@ Juntos es una aventura cooperativa 3D para dos personas. Android es la plataform
 
 
 
-## Estado técnico — 0.8.8 (build 27)
+## Estado técnico — 0.8.9 (build 28)
 
-La versión 0.8.8 corrige el enrutamiento del toque de CORRER para que funcione con un segundo dedo mientras se mantiene el joystick, y verifica el cambio con pruebas de velocidad y estado de animación. Separa la intención de sprint del cálculo de cadencia de pasos; la fase sigue ligada a la distancia real. También elimina los suelos duplicados en el circuito y equilibra la iluminación diurna/nocturna y la corrección de color conservando dos cascadas solares y el renderer Mobile. Se mantiene la misma identidad y certificado Android que 0.8.7. La CI no sustituye la validación de FPS y controles en un teléfono físico.
+La versión 0.8.9 separa las capas de colisión del mundo y de los jugadores: los avatares ya no se bloquean entre sí en cooperativo, pero el suelo, los obstáculos y los sensores siguen usando máscaras específicas. Añade regresiones para comprobar que checkpoints, objetos, daño y meta detectan correctamente a ambos jugadores. También retira el prototipo monolítico y sus notas antiguas porque la escena activa ya utiliza la arquitectura modular. Conserva el mismo identificador y certificado Android para actualizar sobre 0.8.8. La CI no sustituye la validación física en móviles.
 ## Mundo abierto — 0.7.0
 
 El mundo se construye como una única escena continua de 1.200 × 1.200 metros (1,2 km por lado). El campamento central conecta cuatro regiones alejadas entre sí mediante rutas visibles: el bosque al noroeste, las montañas al noreste, la costa al sureste y las profundidades al suroeste. El terreno se recorre sin cargar una escena nueva al cruzar de una región a otra.
@@ -49,13 +49,13 @@ La exportación nativa de iOS se prepara en `export_presets.cfg`. La firma y dis
 - `scenes/player/player_avatar.tscn`: avatar temporal.
 - `scripts/game/game_manager.gd`: ciclo de partida, cámara, spawner, objetivos y servidor dedicado.
 - `scripts/core/network_session.gd`: LAN ENet, cliente WebSocket seguro, validación de código y servidor dedicado.
+- `scripts/core/physics_layers.gd`: capas WORLD/PLAYER compartidas por cuerpos, sensores y raycasts.
 - `scripts/player/player_avatar.gd`: movimiento, salto, autoridad local y animaciones temporales.
 - `scripts/world/world_builder.gd`: escenario y lógica de puerta/pulsadores/coleccionables.
 - `scripts/ui`: menú, HUD táctil y joystick virtual.
 - `server/`: guía para VPS, proxy TLS Caddy y unidad systemd de ejemplo.
 - `tests/`: pruebas de escena, mundo, telemetría y dos clientes online.
 - `docs/`: diseño de juego, arquitectura, auditoría técnica, pipeline de recursos PBR/GLB y plan de pruebas.
-- `main.gd`: prototipo monolítico anterior, conservado como referencia; no es la escena de arranque.
 
 ## Controles — 0.5.0
 
