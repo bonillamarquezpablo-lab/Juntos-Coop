@@ -672,10 +672,22 @@ func _run_tests() -> void:
 	_expect(player.get_node_or_null("VisualRoot/Pelvis/TorsoPivot/LeftShoulder/LeftElbow") != null, "El brazo debe contener hombro y codo articulados.")
 	_expect(player.get_node_or_null("VisualRoot/Pelvis/TorsoPivot/RightShoulder/RightElbow") != null, "El segundo brazo debe contener hombro y codo articulados.")
 	var locomotion: Node = player.get_node("HumanoidLocomotion")
+	var skeleton := player.get_node_or_null("VisualRoot/ProceduralSkeleton") as Skeleton3D
+	_expect(is_instance_valid(skeleton), "El avatar debe construir un esqueleto Skeleton3D real.")
+	var skeleton_report: Dictionary = locomotion.call("get_skeleton_report")
+	_expect(int(skeleton_report.get("bone_count", 0)) >= 40, "El rig debe ampliar la jerarquía a más de 40 huesos.")
+	_expect(bool(skeleton_report.get("pose_synced", false)), "El esqueleto debe permanecer sincronizado con el rig procedural.")
+	if is_instance_valid(skeleton):
+		_expect(skeleton.find_bone("SpineUpper") >= 0 and skeleton.find_bone("Neck") >= 0, "El esqueleto debe incluir columna segmentada y cuello.")
+		_expect(skeleton.find_bone("LeftThumbDistal") >= 0 and skeleton.find_bone("RightLittleDistal") >= 0, "Las dos manos deben incluir huesos articulados para los dedos.")
+		_expect(skeleton.find_bone("LeftToe") >= 0 and skeleton.find_bone("RightToe") >= 0, "Los dos pies deben incluir huesos de dedos.")
 	var left_hip: Node3D = player.get_node("VisualRoot/Pelvis/LeftHip")
 	var left_ankle: Node3D = player.get_node("VisualRoot/Pelvis/LeftHip/LeftKnee/LeftAnkle")
 	var right_ankle: Node3D = player.get_node("VisualRoot/Pelvis/RightHip/RightKnee/RightAnkle")
 	var torso: Node3D = player.get_node("VisualRoot/Pelvis/TorsoPivot")
+	var left_wrist: Node3D = player.get_node("VisualRoot/Pelvis/TorsoPivot/LeftShoulder/LeftElbow/LeftHandWrist")
+	var left_index: Node3D = left_wrist.get_node("IndexProximal") as Node3D
+	var left_toe: Node3D = left_ankle.get_node("LeftToe") as Node3D
 	var left_max_height: float = -INF
 	var right_max_height: float = -INF
 	var left_min_height: float = INF
@@ -694,6 +706,16 @@ func _run_tests() -> void:
 	_expect(absf(right_min_height - 0.13) < 0.08, "El pie derecho debe recuperar la altura de apoyo.")
 	_expect(absf(left_hip.rotation.x) > 0.05, "La locomoción debe resolver una zancada visible al correr.")
 	locomotion.call("update_motion", 0.1, 5.8, &"Run", 0.8)
+	_expect(absf(left_wrist.rotation.x) > 0.01, "Las muñecas deben articularse durante la carrera.")
+	_expect(absf(left_index.rotation.x) > 0.01, "Los dedos deben flexionarse de forma procedural al correr.")
+	var toe_articulation_peak := 0.0
+	for _toe_frame in range(24):
+		locomotion.call("update_motion", 0.016, 5.8, &"Run", 0.8, Vector3.UP, true, 0.12)
+		toe_articulation_peak = maxf(toe_articulation_peak, absf(left_toe.rotation.x))
+	_expect(toe_articulation_peak > 0.02, "Los dedos del pie deben participar en el despegue de cada zancada.")
+	if is_instance_valid(skeleton):
+		var forearm_bone := skeleton.find_bone("LeftForearm")
+		_expect(forearm_bone >= 0 and skeleton.get_bone_count() >= int(skeleton_report.get("bone_count", 0)), "La cadena de antebrazo debe estar representada en el Skeleton3D.")
 	_expect(absf(torso.rotation.z) > 0.04, "El torso debe compensar visualmente un giro rápido.")
 	player.set("facing_yaw", 0.8)
 	player.call("_process", 1.0)
@@ -714,6 +736,10 @@ func _run_tests() -> void:
 
 	locomotion.call("notify_landing")
 	locomotion.call("update_motion", 0.1, 0.0, &"Land", 0.8)
+	locomotion.call("notify_hit", 0.9)
+	locomotion.call("update_motion", 0.016, 0.0, &"Hit", 0.8)
+	_expect(float(locomotion.get("_hit_amount")) > 0.5, "El rig debe activar una reacción amortiguada al recibir daño.")
+	_expect(absf(float(locomotion.get("_hit_side"))) > 0.5, "La reacción al impacto debe conservar un lado de compensación.")
 	var pelvis: Node3D = player.get_node("VisualRoot/Pelvis")
 	_expect(pelvis.position.y < 1.10, "El aterrizaje debe producir una compresión corporal amortiguada.")
 	var torso_scale_after_landing: Vector3 = torso.scale
