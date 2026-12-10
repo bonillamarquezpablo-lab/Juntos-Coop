@@ -767,7 +767,7 @@ func _add_hand(parent: Node3D, node_name: String, material: Material, hand_side:
 		proximal.name = "%sProximal" % digit_name
 		# The thumb points inward on both hands; mirror the digit row for the
 		# opposite side instead of giving both palms the same anatomy.
-		proximal.position = Vector3(float(digit["x"]) * -hand_side, -0.02, float(digit["z"]))
+		proximal.position = Vector3(float(digit["x"]) * hand_side, -0.02, float(digit["z"]))
 		if is_thumb:
 			proximal.rotation.y = -0.72 * hand_side
 			proximal.rotation.x = -0.18
