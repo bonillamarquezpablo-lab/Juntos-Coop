@@ -576,6 +576,10 @@ func _run_tests() -> void:
 	_expect(absf(player.safe_margin - 0.030) < 0.001 and player.max_slides >= 12, "El cuerpo debe tener margen y pasos de resolución suficientes para no atravesar obstáculos.")
 	var physical_ground := world.get_node_or_null("WorldGround") as StaticBody3D
 	_expect(is_instance_valid(physical_ground) and physical_ground.collision_layer == PhysicsLayers.WORLD, "El suelo debe pertenecer a la capa física del mundo.")
+	var oak_trunk_body := world.get_node_or_null("ForestAncientOak/AncientOakTrunkCollision") as StaticBody3D
+	var oak_trunk_shape_node := oak_trunk_body.get_node_or_null("CylinderCollisionShape") as CollisionShape3D if is_instance_valid(oak_trunk_body) else null
+	var oak_trunk_shape := oak_trunk_shape_node.shape as CylinderShape3D if is_instance_valid(oak_trunk_shape_node) else null
+	_expect(is_instance_valid(oak_trunk_shape) and absf(oak_trunk_shape.radius - 1.8) < 0.01, "El roble antiguo debe usar una colisión convexa sencilla y fiable para su tronco.")
 	var saved_collision_transform := player.global_transform
 	player.velocity = Vector3.ZERO
 	player.global_transform = Transform3D(Basis.IDENTITY, Vector3(-316.0, 0.0, 255.0))
