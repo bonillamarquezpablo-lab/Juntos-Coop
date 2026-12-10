@@ -6,7 +6,8 @@ La base jugable conserva práctica individual, LAN, un servidor WebSocket de una
 
 ## 0.8.14 — Caché persistente de recursos del mundo (build 33)
 
-- Las texturas procedurales de suelo y caminos se guardan en el almacenamiento privado de la aplicación y se reutilizan entre sesiones.
+- Las texturas procedurales de suelo y caminos se generan en CI y se incluyen dentro del APK/paquete de la aplicación.
+- En el primer uso se copian al almacenamiento privado y se reutilizan entre sesiones.
 - La caché valida los PNG, regenera los dañados o ausentes y reconstruye mipmaps al cargar.
 - El contenido visual y la resolución de textura permanecen intactos.
 - La regresión automatizada comprueba escritura, lectura y reutilización desde disco.
