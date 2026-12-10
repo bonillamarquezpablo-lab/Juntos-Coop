@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.8.13 — Despeje volumétrico de cámara (build 32)
+- La cámara sustituye el rayo puntual por un ShapeCast3D con esfera de radio 0,18 m, máscara WORLD y un solo resultado.
+- La consulta conserva el muestreo espaciado (75 ms), excluye el cuerpo del jugador y mantiene el margen controlado para limitar el coste.
+- Al detectar una obstrucción, la cámara reduce distancia más deprisa para evitar permanecer detrás de paredes; recupera su distancia preferida mediante interpolación suave cuando el recorrido queda libre.
+- La prueba de regresión comprueba el volumen, radio, máscara, margen y límite de resultados. La cámara alrededor de paredes reales requiere validación visual en móvil.
+
 ## 0.8.12 — Cumbres, estructuras y ciclo ambiental (build 31)
 - Las 38 cumbres de montaña tienen colisión agrupada en una sola malla estática; se conserva el corredor de subida y se comprueba su separación respecto a la rampa.
 - Las tres tiendas principales, la base del mirador de montaña y el fuste del faro reciben colisiones físicas simplificadas.
