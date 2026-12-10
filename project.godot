@@ -39,6 +39,22 @@ move_down={
 "deadzone": 0.18,
 "events": [Object(InputEventKey,"physical_keycode":83), Object(InputEventJoypadMotion,"axis":1,"axis_value":1.0), Object(InputEventJoypadButton,"button_index":12)]
 }
+touch_move_left={
+"deadzone": 0.0,
+"events": []
+}
+touch_move_right={
+"deadzone": 0.0,
+"events": []
+}
+touch_move_up={
+"deadzone": 0.0,
+"events": []
+}
+touch_move_down={
+"deadzone": 0.0,
+"events": []
+}
 jump={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"physical_keycode":32), Object(InputEventJoypadButton,"button_index":0)]
