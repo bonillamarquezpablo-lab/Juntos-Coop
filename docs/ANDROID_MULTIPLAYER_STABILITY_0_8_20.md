@@ -24,3 +24,8 @@ El gestor de sesión también trataba la pérdida del servidor como salida de pa
 - El búfer agrega aproximadamente 85 ms de latencia visual intencionada a los avatares remotos para suavizar variaciones de llegada. No retrasa el control del personaje local.
 - La continuidad local no sustituye un servidor dedicado persistente tras una caída total de Internet. La migración automática está implementada para sesiones LAN; el otro dispositivo debe volver a unirse usando la nueva IP.
 - La CI valida la interpolación matemática y el intercambio de dos clientes; la fluidez real debe comprobarse con dos teléfonos y redes Wi-Fi/móvil.
+
+## Correcciones tras la primera ejecución de CI
+- El balanceo lateral del personaje se aplica ahora al nodo de pelvis, conservando el transform mundial top-level de VisualRoot. Esto evita que una animación local altere la posición mundial interpolada del avatar remoto y produzca picos de velocidad visual.
+- La prueba de dos clientes espera el cierre explícito de cada WebSocket. El peer se desacopla de MultiplayerAPI antes del handshake; el socket se sondea hasta STATE_CLOSED, con un límite de dos segundos. CI exige CLEAN y PASS en ambos clientes.
+- La validación automática comprueba la lógica local de cierre y el intercambio en localhost; todavía hace falta probar dos móviles físicos para validar jitter, reconexión y migración LAN sobre redes reales.
