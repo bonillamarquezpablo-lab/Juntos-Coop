@@ -594,7 +594,7 @@ func _run_tests() -> void:
 		)
 		trunk_ray.collision_mask = PhysicsLayers.WORLD
 		trunk_ray.exclude = [player.get_rid()]
-		var trunk_ray_hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(trunk_ray)
+		var trunk_ray_hit: Dictionary = player.get_world_3d().direct_space_state.intersect_ray(trunk_ray)
 		_expect(not trunk_ray_hit.is_empty(), "El tronco del bosque debe estar registrado en el espacio físico.")
 		player.global_transform = Transform3D(Basis.IDENTITY, Vector3(sample_trunk_origin.x + 3.0, 0.5, sample_trunk_origin.z))
 		await get_tree().physics_frame
