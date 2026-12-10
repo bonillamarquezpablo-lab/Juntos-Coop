@@ -706,6 +706,9 @@ func _run_tests() -> void:
 	_expect(absf(right_min_height - 0.13) < 0.08, "El pie derecho debe recuperar la altura de apoyo.")
 	_expect(absf(left_hip.rotation.x) > 0.05, "La locomoción debe resolver una zancada visible al correr.")
 	locomotion.call("update_motion", 0.1, 5.8, &"Run", 0.8)
+	# Check the immediate counter-rotation on the same simulation step that
+	# changes heading, before advancing the turn-recovery frames below.
+	_expect(absf(torso.rotation.z) > 0.04, "El torso debe compensar visualmente un giro rápido.")
 	_expect(absf(left_wrist.rotation.x) > 0.01, "Las muñecas deben articularse durante la carrera.")
 	_expect(absf(left_index.rotation.x) > 0.01, "Los dedos deben flexionarse de forma procedural al correr.")
 	var toe_articulation_peak := 0.0
@@ -716,7 +719,6 @@ func _run_tests() -> void:
 	if is_instance_valid(skeleton):
 		var forearm_bone := skeleton.find_bone("LeftForearm")
 		_expect(forearm_bone >= 0 and skeleton.get_bone_count() >= int(skeleton_report.get("bone_count", 0)), "La cadena de antebrazo debe estar representada en el Skeleton3D.")
-	_expect(absf(torso.rotation.z) > 0.04, "El torso debe compensar visualmente un giro rápido.")
 	player.set("facing_yaw", 0.8)
 	player.call("_process", 1.0)
 	var visual_root: Node3D = player.get_node("VisualRoot")
