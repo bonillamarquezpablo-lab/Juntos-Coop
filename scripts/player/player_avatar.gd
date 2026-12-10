@@ -376,8 +376,10 @@ func _sample_remote_snapshot_at(render_time_usec: int) -> Dictionary:
 		if render_time_usec <= newer_time:
 			var span_usec := maxi(newer_time - older_time, 1)
 			var blend := clampf(float(render_time_usec - older_time) / float(span_usec), 0.0, 1.0)
+			var older_position: Vector3 = older["position"]
+			var newer_position: Vector3 = newer["position"]
 			return {
-				"position": (older["position"] as Vector3).lerp(newer["position"] as Vector3, blend),
+				"position": older_position.lerp(newer_position, blend),
 				"yaw": lerp_angle(float(older["yaw"]), float(newer["yaw"]), blend)
 			}
 
@@ -387,7 +389,8 @@ func _sample_remote_snapshot_at(render_time_usec: int) -> Dictionary:
 	var latest_position: Vector3 = latest["position"]
 	if age_seconds <= REMOTE_MAX_EXTRAPOLATION_SECONDS:
 		var sample_span := maxf(float(int(latest["timestamp_usec"]) - int(previous["timestamp_usec"])) / 1000000.0, 0.001)
-		var estimated_velocity := ((latest_position - (previous["position"] as Vector3)) / sample_span).limit_length(RUN_SPEED * 1.35)
+		var previous_position: Vector3 = previous["position"]
+		var estimated_velocity := ((latest_position - previous_position) / sample_span).limit_length(RUN_SPEED * 1.35)
 		return {
 			"position": latest_position + estimated_velocity * age_seconds,
 			"yaw": float(latest["yaw"])
@@ -437,7 +440,8 @@ func _update_remote_visuals(delta: float, travelled_distance: float = -1.0) -> v
 		query.exclude = [get_rid()]
 		var support_hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
 		if not support_hit.is_empty():
-			support_normal = (support_hit["normal"] as Vector3).normalized()
+			var support_normal_value: Vector3 = support_hit["normal"]
+			support_normal = support_normal_value.normalized()
 		if hit_reaction_weight > 0.01:
 			_locomotion.notify_hit(hit_reaction_weight, hit_reaction_side)
 	_locomotion.update_motion(
