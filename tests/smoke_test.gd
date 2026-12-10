@@ -315,6 +315,7 @@ func _run_tests() -> void:
 	_expect(natural_environment.environment.get_glow_level(2) <= 0.15, "El bloom debe mantener un halo pequeño y no lavar la escena.")
 	_expect(natural_environment.environment.tonemap_exposure < 0.95 and natural_environment.environment.tonemap_white > 1.2, "La exposición debe proteger las altas luces y conservar detalle.")
 	_expect(natural_environment.environment.reflected_light_source == Environment.REFLECTION_SOURCE_SKY, "Los materiales deben reflejar el cielo dinámico del ciclo día/noche.")
+	_expect(int(ProjectSettings.get_setting("rendering/reflections/reflection_atlas/reflection_size.mobile", 0)) == 128, "El atlas de reflejos móvil debe limitarse a 128 píxeles para ahorrar memoria y coste de captura.")
 	var coast_probe := world.get_node_or_null("CoastReflectionProbe") as ReflectionProbe
 	_expect(is_instance_valid(coast_probe), "La costa debe disponer de un probe de reflejos local.")
 	if is_instance_valid(coast_probe):
