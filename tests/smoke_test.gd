@@ -114,7 +114,7 @@ func _run_tests() -> void:
 	_expect(is_instance_valid(sun), "El mundo debe tener luz direccional.")
 	if is_instance_valid(sun):
 		_expect(sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "Las sombras deben usar dos cascadas para reducir trabajo en móviles.")
-		_expect(absf(sun.directional_shadow_max_distance - 44.0) < 0.1, "Las sombras lejanas deben limitarse al espacio de juego.")
+		_expect(absf(sun.directional_shadow_max_distance - 38.0) < 0.1, "Las sombras lejanas deben limitarse al espacio de juego.")
 		_expect(sun.light_energy > 1.0 and sun.light_color.r > sun.light_color.b, "La luz principal debe conservar un tono cálido de exterior.")
 		_expect(sun.shadow_blur > 0.0, "Las sombras deben tener un borde suavizado.")
 	_expect(is_instance_valid(world.get("gate_body")), "La puerta cooperativa debe existir.")
@@ -161,7 +161,7 @@ func _run_tests() -> void:
 	_expect(natural_environment.environment.tonemap_mode == Environment.TONE_MAPPER_FILMIC, "La escena debe usar tonemapping filmic para comprimir altas luces.")
 	var quality_sun := world.get_node_or_null("Sun") as DirectionalLight3D
 	_expect(is_instance_valid(quality_sun) and quality_sun.shadow_enabled, "La luz solar direccional debe proyectar sombras.")
-	_expect(quality_sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS and quality_sun.directional_shadow_max_distance >= 40.0, "Las sombras deben conservar dos cascadas móviles con alcance útil.")
+	_expect(quality_sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS and quality_sun.directional_shadow_max_distance >= 36.0, "Las sombras deben conservar dos cascadas móviles con alcance útil.")
 	var moon_light := world.get_node_or_null("Moon") as DirectionalLight3D
 	_expect(is_instance_valid(moon_light) and not moon_light.shadow_enabled, "La luz lunar debe aportar relleno sin crear una segunda cascada de sombras.")
 	if is_instance_valid(quality_sun) and is_instance_valid(moon_light):
@@ -201,10 +201,13 @@ func _run_tests() -> void:
 	_expect(world.get_node_or_null("CampTentNorth") is Node3D and world.get_node_or_null("CampTentEast") is Node3D, "El campamento debe incluir refugios visibles.")
 	var regional_forest := world.get_node_or_null("ForestRegionCanopies") as MultiMeshInstance3D
 	_expect(is_instance_valid(regional_forest) and regional_forest.multimesh.instance_count >= 470, "La región del bosque debe tener al menos 480 copas principales agrupadas.")
+	_expect(regional_forest.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "Las copas de la región deben evitar el coste de sombras de follaje denso.")
 	var canopy_clusters := world.get_node_or_null("ForestCanopyClusters") as MultiMeshInstance3D
 	_expect(is_instance_valid(canopy_clusters) and canopy_clusters.multimesh.instance_count >= 900, "Los árboles deben usar copas compuestas para evitar siluetas uniformes.")
+	_expect(canopy_clusters.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "Las copas decorativas deben evitar duplicar el coste de sombras de los troncos.")
 	var forest_understory := world.get_node_or_null("ForestUnderstory") as MultiMeshInstance3D
 	_expect(is_instance_valid(forest_understory) and forest_understory.multimesh.instance_count >= 700, "El bosque debe incluir sotobosque instanciado sin crear cuerpos físicos por planta.")
+	_expect(forest_understory.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "El sotobosque debe conservar su volumen visual sin proyectar miles de sombras pequeñas.")
 	_expect(world.get_node_or_null("ForestFallenLogs") is MultiMeshInstance3D, "El bosque debe incluir troncos caídos agrupados como detalle natural.")
 	var foothill_boulders := world.get_node_or_null("MountainFoothillBoulders") as MultiMeshInstance3D
 	_expect(is_instance_valid(foothill_boulders) and foothill_boulders.multimesh.instance_count >= 150, "La transición de montaña debe incluir bloques de roca instanciados.")
