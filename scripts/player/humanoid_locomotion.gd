@@ -213,28 +213,34 @@ func update_motion(
 	# pelvis so the body does not look like a single rigid capsule.
 	_pelvis.position.y = 1.10 + run_bob + idle_breath - pelvis_drop - 0.105 * _landing_amount - 0.052 * jump_anticipation - contact_squat
 	_pelvis.position.x = idle_weight_shift + side_sway * 0.18 + turn_load * 0.035
-	_pelvis.rotation = Vector3(
+	var pelvis_rotation_target := Vector3(
 		-acceleration_lean * 0.30 + 0.025 * jump_anticipation,
-		sin(_phase) * 0.060 * gait + turn_weight * 0.11,
-		side_sway * 0.95 + lateral_lean * 0.30 - turn_load * 0.085
+		sin(_phase) * 0.075 * gait + turn_weight * 0.13,
+		side_sway * 1.10 + lateral_lean * 0.34 - turn_load * 0.10
 	)
+	var upper_body_response := 1.0 - exp(-delta * 12.0)
+	_pelvis.rotation = _pelvis.rotation.lerp(pelvis_rotation_target, upper_body_response)
 	_torso.position.y = 0.20 + idle_breath * 0.45
-	_torso.rotation = Vector3(
-		-0.025 * speed_ratio - acceleration_lean + braking_counterbalance - 0.042 * gait + air_pitch + 0.17 * _landing_amount - 0.055 * jump_anticipation,
-		-sin(_phase) * 0.060 * gait - turn_weight * 0.13,
-		-side_sway * 0.92 - turn_weight * 0.17 - lateral_lean * 0.92
+	var torso_rotation_target := Vector3(
+		-0.025 * speed_ratio - acceleration_lean * 1.08 + braking_counterbalance - 0.052 * gait + air_pitch + 0.17 * _landing_amount - 0.055 * jump_anticipation,
+		-sin(_phase + 0.18) * 0.075 * gait - turn_weight * 0.16,
+		-side_sway * 1.04 - turn_weight * 0.20 - lateral_lean * 1.02
 	)
+	# The pelvis leads and the chest follows a fraction later. This small
+	# rotational lag gives the spine weight instead of moving as one rigid block.
+	_torso.rotation = _torso.rotation.lerp(torso_rotation_target, 1.0 - exp(-delta * 9.5))
 	var breathing_scale := sin(_idle_clock * 1.45) * 0.014 * (1.0 - gait)
 	_torso.scale = Vector3(
 		1.0 + 0.018 * _landing_amount,
 		1.0 + breathing_scale - 0.065 * _landing_amount - 0.025 * jump_anticipation,
 		1.0 + 0.025 * _landing_amount
 	)
-	_head.rotation = Vector3(
-		-_torso.rotation.x * 0.62 + idle_head_nod,
-		-turn_weight * 0.22 + idle_head_look - sin(_phase) * 0.018 * gait,
-		-_torso.rotation.z * 0.56 - side_sway * 0.22
+	var head_rotation_target := Vector3(
+		-_torso.rotation.x * 0.70 + idle_head_nod,
+		-turn_weight * 0.24 + idle_head_look - sin(_phase + 0.34) * 0.026 * gait,
+		-_torso.rotation.z * 0.62 - side_sway * 0.28
 	)
+	_head.rotation = _head.rotation.lerp(head_rotation_target, 1.0 - exp(-delta * 7.5))
 	_visual_root.position.x = side_sway * 0.26 + lateral_lean * 0.012
 
 	# Align the rendered body slightly to the supporting surface without tilting
@@ -269,26 +275,31 @@ func update_motion(
 	# Arms oppose the legs and tuck closer to the body while sprinting. Landing
 	# opens the elbows to counterbalance the torso's downward compression.
 	var arm_swing := lerpf(0.38, 0.82, run_weight)
-	_left_shoulder.rotation = Vector3(
+	var shoulder_follow := 1.0 - exp(-delta * 10.5)
+	var left_shoulder_target := Vector3(
 		-right_step * arm_swing * gait - 0.22 * air_amount - 0.10 * jump_anticipation + braking_amount * 0.08,
-		sin(_phase + 0.8) * 0.025 * gait + turn_weight * 0.025,
-		-0.07 - turn_weight * 0.065 - 0.20 * air_amount + lateral_lean * 0.28 + sin(_phase + 0.3) * 0.035 * gait
+		sin(_phase + 0.8) * 0.035 * gait + turn_weight * 0.035,
+		-0.07 - turn_weight * 0.075 - 0.20 * air_amount + lateral_lean * 0.32 + sin(_phase + 0.3) * 0.045 * gait
 	)
-	_right_shoulder.rotation = Vector3(
+	var right_shoulder_target := Vector3(
 		-left_step * arm_swing * gait - 0.22 * air_amount - 0.10 * jump_anticipation + braking_amount * 0.08,
-		-sin(_phase + 0.8) * 0.025 * gait - turn_weight * 0.025,
-		0.07 - turn_weight * 0.065 + 0.20 * air_amount + lateral_lean * 0.28 - sin(_phase + 0.3) * 0.035 * gait
+		-sin(_phase + 0.8) * 0.035 * gait - turn_weight * 0.035,
+		0.07 - turn_weight * 0.075 + 0.20 * air_amount + lateral_lean * 0.32 - sin(_phase + 0.3) * 0.045 * gait
 	)
-	_left_elbow.rotation = Vector3(
-		-0.24 - 0.38 * right_lift * gait - 0.30 * air_amount - 0.24 * _landing_amount,
-		0.06 * right_step * gait,
-		-0.025 - turn_weight * 0.035
+	_left_shoulder.rotation = _left_shoulder.rotation.lerp(left_shoulder_target, shoulder_follow)
+	_right_shoulder.rotation = _right_shoulder.rotation.lerp(right_shoulder_target, shoulder_follow)
+	var left_elbow_target := Vector3(
+		-0.28 - 0.44 * right_lift * gait - 0.30 * air_amount - 0.24 * _landing_amount,
+		0.08 * right_step * gait,
+		-0.035 - turn_weight * 0.045
 	)
-	_right_elbow.rotation = Vector3(
-		-0.24 - 0.38 * left_lift * gait - 0.30 * air_amount - 0.24 * _landing_amount,
-		0.06 * left_step * gait,
-		0.025 - turn_weight * 0.035
+	var right_elbow_target := Vector3(
+		-0.28 - 0.44 * left_lift * gait - 0.30 * air_amount - 0.24 * _landing_amount,
+		0.08 * left_step * gait,
+		0.035 - turn_weight * 0.045
 	)
+	_left_elbow.rotation = _left_elbow.rotation.lerp(left_elbow_target, 1.0 - exp(-delta * 13.0))
+	_right_elbow.rotation = _right_elbow.rotation.lerp(right_elbow_target, 1.0 - exp(-delta * 13.0))
 
 	_previous_speed = _smoothed_speed
 	_previous_facing_yaw = facing_yaw
