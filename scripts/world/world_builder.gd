@@ -887,53 +887,14 @@ func _build_forest_edges() -> void:
 func _build_ground_texture() -> Texture2D:
 	if is_instance_valid(_ground_texture):
 		return _ground_texture
-	_ground_texture = _build_surface_texture(Color("#e0dbc9"), 20261209, 0.22)
+	_ground_texture = WorldAssetCache.get_surface_texture("ground", Color("#e0dbc9"), 20261209, 0.22)
 	return _ground_texture
 
 func _build_path_texture() -> Texture2D:
 	if is_instance_valid(_path_texture):
 		return _path_texture
-	_path_texture = _build_surface_texture(Color("#ead8bd"), 20261211, 0.19)
+	_path_texture = WorldAssetCache.get_surface_texture("path", Color("#ead8bd"), 20261211, 0.19)
 	return _path_texture
-
-func _build_surface_texture(base_color: Color, seed_value: int, contrast: float) -> Texture2D:
-	# Layered seamless noise creates broad earth variation, compact soil grain
-	# and scattered darker flecks without external image assets.
-	const texture_size: int = 256
-	var broad_noise := FastNoiseLite.new()
-	broad_noise.seed = seed_value
-	broad_noise.frequency = 0.026
-	broad_noise.fractal_octaves = 4
-	broad_noise.fractal_gain = 0.48
-	var detail_noise := FastNoiseLite.new()
-	detail_noise.seed = seed_value + 19
-	detail_noise.frequency = 0.12
-	detail_noise.fractal_octaves = 2
-	var grain_noise := FastNoiseLite.new()
-	grain_noise.seed = seed_value + 41
-	grain_noise.frequency = 0.52
-	var broad_image := broad_noise.get_seamless_image(texture_size, texture_size, false, false, 0.18, true)
-	var detail_image := detail_noise.get_seamless_image(texture_size, texture_size, false, false, 0.18, true)
-	var grain_image := grain_noise.get_seamless_image(texture_size, texture_size, false, false, 0.18, true)
-	var image := Image.create(texture_size, texture_size, false, Image.FORMAT_RGBA8)
-	for y in range(texture_size):
-		for x in range(texture_size):
-			var broad := broad_image.get_pixel(x, y).r - 0.5
-			var detail := detail_image.get_pixel(x, y).r - 0.5
-			var grain := grain_image.get_pixel(x, y).r
-			var variation := broad * 0.54 + detail * 0.28 + (grain - 0.5) * 0.16
-			var shade := clampf(0.94 + variation * (1.0 + contrast), 0.63, 1.20)
-			var fleck := 1.0
-			if grain > 0.79 and detail > 0.02:
-				fleck = 0.76
-			elif grain < 0.12 and broad < 0.0:
-				fleck = 1.08
-			var rgb := base_color * (shade * fleck)
-			image.set_pixel(x, y, Color(rgb.r, rgb.g, rgb.b, 1.0))
-	# Mipmaps reduce shimmer on long oblique ground views; anisotropic filtering
-	# keeps the terrain and paths sharp without increasing mesh or draw-call counts.
-	image.generate_mipmaps()
-	return ImageTexture.create_from_image(image)
 
 
 func get_map_world_size() -> float:
