@@ -27,7 +27,7 @@ func _run_online_test() -> void:
 		await get_tree().process_frame
 	if not _connected or _failed:
 		push_error("JUNTOS_ONLINE_TEST: el cliente no se autenticó antes del timeout.")
-		await NetworkSession.shutdown(false)
+		await NetworkSession.shutdown_gracefully(false)
 		get_tree().quit(1)
 		return
 
@@ -38,13 +38,13 @@ func _run_online_test() -> void:
 		players = _main.get("players")
 	if players.size() != 2:
 		push_error("JUNTOS_ONLINE_TEST: se esperaban dos avatares replicados y llegaron %d." % players.size())
-		await NetworkSession.shutdown(false)
+		await NetworkSession.shutdown_gracefully(false)
 		get_tree().quit(1)
 		return
 	var hud: GameHUD = _main.get("hud")
 	if not is_instance_valid(hud):
 		push_error("JUNTOS_ONLINE_TEST: el HUD de partida no se creó tras autenticar.")
-		await NetworkSession.shutdown(false)
+		await NetworkSession.shutdown_gracefully(false)
 		get_tree().quit(1)
 		return
 
@@ -56,7 +56,7 @@ func _run_online_test() -> void:
 			remote_player = players[peer_id]
 	if not is_instance_valid(local_player) or not is_instance_valid(remote_player):
 		push_error("JUNTOS_ONLINE_TEST: no se pudo identificar el jugador local y el remoto.")
-		await NetworkSession.shutdown(false)
+		await NetworkSession.shutdown_gracefully(false)
 		get_tree().quit(1)
 		return
 
@@ -80,12 +80,12 @@ func _run_online_test() -> void:
 	hud.move_vector = Vector2.ZERO
 	if not remote_locomotion_seen:
 		push_error("JUNTOS_ONLINE_TEST: la velocidad y el estado de locomoción no se replicaron al otro cliente.")
-		await NetworkSession.shutdown(false)
+		await NetworkSession.shutdown_gracefully(false)
 		get_tree().quit(1)
 		return
 	if not remote_facing_seen:
 		push_error("JUNTOS_ONLINE_TEST: la orientación del avatar remoto no siguió la dirección de movimiento.")
-		await NetworkSession.shutdown(false)
+		await NetworkSession.shutdown_gracefully(false)
 		get_tree().quit(1)
 		return
 	# Keep both test clients alive so each can finish its movement and receive
@@ -93,14 +93,14 @@ func _run_online_test() -> void:
 	await get_tree().create_timer(5.0).timeout
 	if not is_instance_valid(local_player) or not is_instance_valid(remote_player):
 		push_error("JUNTOS_ONLINE_TEST: un avatar se desconectó durante la prueba de movimiento.")
-		await NetworkSession.shutdown(false)
+		await NetworkSession.shutdown_gracefully(false)
 		get_tree().quit(1)
 		return
 	var local_moved := absf(local_player.position.z - local_start_z)
 	var remote_moved := absf(remote_player.position.z - remote_start_z)
 	if local_moved < 0.5 or remote_moved < 0.5:
 		push_error("JUNTOS_ONLINE_TEST: movimiento no replicado (local %.2f m, remoto %.2f m)." % [local_moved, remote_moved])
-		await NetworkSession.shutdown(false)
+		await NetworkSession.shutdown_gracefully(false)
 		get_tree().quit(1)
 		return
 
@@ -108,7 +108,7 @@ func _run_online_test() -> void:
 	var stagger_seconds := maxf(0.0, OS.get_environment("JUNTOS_TEST_EXIT_DELAY").to_float())
 	if stagger_seconds > 0.0:
 		await get_tree().create_timer(stagger_seconds).timeout
-	await NetworkSession.shutdown(false)
+	await NetworkSession.shutdown_gracefully(false)
 	print("JUNTOS_NETWORK_CLOSE: PASS")
 	get_tree().quit(0)
 
