@@ -654,32 +654,34 @@ func _run_tests() -> void:
 		native_touch.index = 88
 		native_touch.pressed = true
 		native_touch.position = Vector2(native_viewport_size.x * 0.24, native_viewport_size.y * 0.50)
-		Input.parse_input_event(native_touch)
+		# Push into the exact game viewport so its Control GUI routing is tested.
+		get_viewport().push_input(native_touch, false)
 		var native_drag := InputEventScreenDrag.new()
 		native_drag.index = 88
 		native_drag.position = native_touch.position + Vector2(0.0, -74.0)
-		Input.parse_input_event(native_drag)
+		get_viewport().push_input(native_drag, false)
 		await get_tree().process_frame
 		var native_vector := Input.get_vector("touch_move_left", "touch_move_right", "touch_move_up", "touch_move_down", 0.0)
+		print("JUNTOS_NATIVE_JOYSTICK_TEST: rect=", native_joystick.get_global_rect(), " touch=", native_touch.position, " base=", native_joystick.get_joystick_position(), " vector=", native_vector)
 		_expect(native_vector.y < -0.50 and native_vector.y > -0.90, "El joystick nativo debe transmitir intensidad analógica proporcional al desplazamiento del dedo.")
 		_expect(hud.move_vector.y < -0.50, "El HUD debe convertir la entrada analógica nativa en vector de movimiento del jugador.")
 		var native_second_touch := InputEventScreenTouch.new()
 		native_second_touch.index = 89
 		native_second_touch.pressed = true
 		native_second_touch.position = Vector2(native_viewport_size.x * 0.18, native_viewport_size.y * 0.58)
-		Input.parse_input_event(native_second_touch)
+		get_viewport().push_input(native_second_touch, false)
 		await get_tree().process_frame
 		var vector_after_second_touch := Input.get_vector("touch_move_left", "touch_move_right", "touch_move_up", "touch_move_down", 0.0)
 		_expect(vector_after_second_touch.distance_to(native_vector) < 0.04, "Un segundo dedo no debe reemplazar ni desviar el dedo que lleva el joystick.")
 		var native_second_release := InputEventScreenTouch.new()
 		native_second_release.index = 89
 		native_second_release.pressed = false
-		Input.parse_input_event(native_second_release)
+		get_viewport().push_input(native_second_release, false)
 		var native_release := InputEventScreenTouch.new()
 		native_release.index = 88
 		native_release.pressed = false
 		native_release.position = native_drag.position
-		Input.parse_input_event(native_release)
+		get_viewport().push_input(native_release, false)
 		await get_tree().process_frame
 		var native_released_vector := Input.get_vector("touch_move_left", "touch_move_right", "touch_move_up", "touch_move_down", 0.0)
 		_expect(native_released_vector.is_zero_approx(), "Soltar el dedo debe liberar inmediatamente las acciones analógicas del joystick nativo.")
