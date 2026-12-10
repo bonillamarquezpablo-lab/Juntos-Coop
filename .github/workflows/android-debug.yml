@@ -273,8 +273,8 @@ jobs:
           print(setting("version/code"))
           PY
           )
-          EXPECTED_VERSION="$(printf '%s\\n' "$PRESET_VALUES" | sed -n '1p')"
-          EXPECTED_VERSION_CODE="$(printf '%s\\n' "$PRESET_VALUES" | sed -n '2p')"
+          EXPECTED_VERSION="$(sed -n '1p' <<< "$PRESET_VALUES")"
+          EXPECTED_VERSION_CODE="$(sed -n '2p' <<< "$PRESET_VALUES")"
 
           printf 'applicationId=%s\nminSdk=%s\ntargetSdk=%s\nversion=%s\nversionCode=%s\nsignerSha256=%s\n' \
             "$APP_ID" "$MIN_SDK" "$TARGET_SDK" "$VERSION" "$VERSION_CODE" "$ACTUAL_SIGNER" | tee build/apk-metadata.txt
