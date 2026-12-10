@@ -1,6 +1,6 @@
 # Hoja de ruta actual de Juntos
 
-## Base actual — 0.8.11
+## Base actual — 0.8.12
 
 La base jugable conserva práctica individual, LAN, un servidor WebSocket de una sala, perfil local, checkpoints, inventario inicial, objetivos, recorrido cooperativo y mundo continuo de 1.200 × 1.200 m. La locomoción y la iluminación son funcionales, pero el avatar y gran parte del entorno siguen siendo procedurales/low-poly.
 
@@ -39,6 +39,13 @@ La base jugable conserva práctica individual, LAN, un servidor WebSocket de una
 - Las tiendas del campamento, el mirador y el faro tienen colisiones simplificadas coherentes con sus meshes.
 - El ciclo día/noche actualiza cielo, ambiente y niebla cada 0,5 s, a 2 Hz.
 - Se mantienen los meshes, las 38 cumbres, luces, materiales y vegetación existentes.
+
+## 0.8.13 — Despeje volumétrico de cámara (build 32)
+
+- La cámara utiliza un ShapeCast3D esférico en lugar de un rayo fino, con radio 0,18 m y máscara WORLD.
+- Se limita a un resultado y se actualiza cada 75 ms para contener el coste adicional del barrido.
+- La retirada ante una obstrucción es más rápida; la recuperación a la distancia normal sigue suavizada.
+- El modelo de personaje y la sensibilidad de control no se modifican.
 
 ## Siguiente hito — Mundo y colisiones
 
