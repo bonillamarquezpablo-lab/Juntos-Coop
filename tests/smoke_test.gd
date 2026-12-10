@@ -368,7 +368,14 @@ func _run_tests() -> void:
 	_expect(run_hud.get("_objective_label").text.contains("2/3"), "La pantalla de resultado debe mostrar cuántos coleccionables se consiguieron.")
 
 	_expect(is_instance_valid(main.get("main_camera")), "La cámara de juego debe estar disponible.")
-	_expect(is_instance_valid(main.get("_camera_raycast")), "La cámara debe tener detección de obstáculos para evitar atravesar paredes.")
+	var camera_obstruction_cast := main.get("_camera_shapecast") as ShapeCast3D
+	_expect(is_instance_valid(camera_obstruction_cast), "La cámara debe barrer un volumen para evitar atravesar paredes y troncos.")
+	if is_instance_valid(camera_obstruction_cast):
+		var camera_clearance := camera_obstruction_cast.shape as SphereShape3D
+		_expect(is_instance_valid(camera_clearance) and absf(camera_clearance.radius - 0.18) < 0.001, "La cámara debe usar una esfera de despeje pequeña y estable.")
+		_expect(camera_obstruction_cast.collision_mask == PhysicsLayers.WORLD, "El volumen de cámara solo debe consultar la geometría del mundo.")
+		_expect(camera_obstruction_cast.max_results == 1, "La consulta de cámara debe limitar resultados para contener su coste.")
+		_expect(absf(camera_obstruction_cast.margin - 0.04) < 0.001, "El margen del barrido de cámara debe permanecer controlado.")
 	if is_instance_valid(main.get("main_camera")):
 		_expect(absf(float(main.get("main_camera").fov) - 58.0) < 0.1, "La cámara debe usar una lente más natural para la vista de juego.")
 		_expect(float(main.get("main_camera").far) >= 500.0, "La cámara debe poder mostrar la extensión del nuevo mundo abierto.")
