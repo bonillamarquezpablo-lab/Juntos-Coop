@@ -141,6 +141,7 @@ jobs:
           grep -q "JUNTOS_ONLINE_TEST: PASS" "$CLIENT_TWO_LOG"
 
       - name: Restore the pinned Android signing key from GitHub Secrets
+        if: github.event_name != 'pull_request'
         shell: bash
         env:
           KEYSTORE_BASE64: ${{ secrets.JUNTOS_ANDROID_KEYSTORE_BASE64 }}
@@ -169,7 +170,12 @@ jobs:
           echo "ANDROID_SIGNING_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
           echo "Certificado Android validado: $CERT_SHA256"
 
+      - name: Explain skipped signing for pull requests
+        if: github.event_name == 'pull_request'
+        run: echo "Pruebas ejecutadas; la clave privada no se expone a pull requests. La firma se valida en main/release."
+
       - name: Export Android preview APK
+        if: steps.android_signing.outputs.path != ''
         run: |
           mkdir -p build
           GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$ANDROID_SIGNING_KEYSTORE" \
@@ -179,6 +185,7 @@ jobs:
           test -s build/Juntos-debug.apk
 
       - name: Verify APK signature, alignment and package metadata
+        if: steps.android_signing.outputs.path != ''
         shell: bash
         run: |
           set -euo pipefail
@@ -202,6 +209,7 @@ jobs:
           test "$VERSION" = "0.8.3-stable-signing"
 
       - name: Upload debug APK
+        if: steps.android_signing.outputs.path != ''
         uses: actions/upload-artifact@v4
         with:
           name: Juntos-Android-preview
