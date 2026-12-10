@@ -526,6 +526,9 @@ func _run_tests() -> void:
 	_expect(gameplay_hud.find_child("ScoreDisplay", true, false) is Label, "El HUD debe mostrar los puntos recogidos durante la partida.")
 	gameplay_hud.call("update_score", 50)
 	_expect((gameplay_hud.get("_score_label") as Label).text.contains("50"), "El marcador del HUD debe actualizarse al recoger puntos.")
+	_expect(gameplay_hud.find_child("ScoreDisplay", true, false) is Label, "El HUD debe mostrar los puntos recogidos durante la partida.")
+	gameplay_hud.call("update_score", 50)
+	_expect((gameplay_hud.get("_score_label") as Label).text.contains("50"), "El marcador del HUD debe actualizarse al recoger puntos.")
 	_expect(InventoryService.get_count(&"memory_fragment") == 0, "Una partida nueva debe empezar con el inventario vacío.")
 	_expect(ObjectiveTracker.get_active_objective().get("id") == &"collect_memories", "La práctica individual debe iniciar con el objetivo de recuperar recuerdos.")
 	var run_hud: GameHUD = main.get("hud") as GameHUD
@@ -631,8 +634,8 @@ func _run_tests() -> void:
 		"La suavización horizontal no debe impedir una caída vertical normal."
 	)
 	_expect(player.floor_constant_speed and player.floor_stop_on_slope, "La locomoción debe conservar velocidad y apoyo estable en pendientes.")
-	_expect(absf(player.safe_margin - 0.015) < 0.001 and absf(player.floor_snap_length - 0.30) < 0.001, "La cápsula debe usar margen de contacto y snap ampliados para resolver mejor escalones y terreno irregular.")
-	_expect(player.max_slides >= 8, "El cuerpo debe disponer de iteraciones suficientes para resolver contactos encadenados.")
+	_expect(absf(player.safe_margin - 0.030) < 0.001 and absf(player.floor_snap_length - 0.36) < 0.001, "La cápsula debe conservar margen y snap ampliados para resolver mejor escalones y terreno irregular.")
+	_expect(player.max_slides >= 12, "El cuerpo debe disponer de iteraciones suficientes para resolver contactos encadenados.")
 	_expect(absf(player.floor_max_angle - deg_to_rad(45.0)) < 0.01, "El límite de pendiente debe permitir laderas naturales sin tratar paredes como suelo.")
 	# Continuous motion uses unreliable snapshots; discrete values use reliable on-change replication.
 	var synchronizer := player.get_node("Synchronizer") as MultiplayerSynchronizer
