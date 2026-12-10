@@ -4,7 +4,7 @@ from __future__ import annotations
 import base64, hashlib, hmac, subprocess, sys
 from pathlib import Path
 
-PREFIX = b"JUNTOS-ANDROID-PASSWORD-ENVELOPE-V1\\n"
+PREFIX = b"JUNTOS-ANDROID-PASSWORD-ENVELOPE-V1\n"
 if len(sys.argv) != 3:
     raise SystemExit("usage: decrypt_android_signing_password.py KEYSTORE ENVELOPE")
 keystore_path, envelope_path = map(Path, sys.argv[1:])
@@ -16,7 +16,7 @@ except Exception as exc:
 if len(payload) < 16 + 32 + 16 or (len(payload) - 16 - 32) % 16 != 0:
     raise SystemExit("Invalid encrypted signing-password envelope length")
 iv, ciphertext, tag = payload[:16], payload[16:-32], payload[-32:]
-master = hashlib.sha512(b"JUNTOS-ANDROID-PASSWORD-ENVELOPE-V1\\0" + keystore).digest()
+master = hashlib.sha512(b"JUNTOS-ANDROID-PASSWORD-ENVELOPE-V1\0" + keystore).digest()
 enc_key, mac_key = master[:32], master[32:]
 expected = hmac.new(mac_key, PREFIX + iv + ciphertext, hashlib.sha256).digest()
 if not hmac.compare_digest(tag, expected):
