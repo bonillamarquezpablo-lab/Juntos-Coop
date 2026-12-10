@@ -4,13 +4,13 @@ class_name AdaptiveRenderQuality
 # Mobile-friendly frame pacing: keep native resolution when the frame budget
 # is healthy, and only make small 3D-buffer adjustments after sustained load.
 # The 2D HUD and all scene assets remain at their original quality.
-const WINDOW_SECONDS: float = 1.0
+const WINDOW_SECONDS: float = 0.8
 const SLOW_FRAME_MS: float = 18.0
-const DOWNSCALE_AVERAGE_MS: float = 17.8
-const RECOVER_AVERAGE_MS: float = 16.8
-const MIN_SCALE: float = 0.92
+const DOWNSCALE_AVERAGE_MS: float = 17.2
+const RECOVER_AVERAGE_MS: float = 15.8
+const MIN_SCALE: float = 0.88
 const MAX_SCALE: float = 1.0
-const SCALE_STEP: float = 0.02
+const SCALE_STEP: float = 0.03
 
 var _viewport: Viewport
 var _active: bool = false
