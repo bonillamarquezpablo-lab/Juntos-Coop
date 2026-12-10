@@ -80,6 +80,7 @@ func _run_tests() -> void:
 	GameProfile.set_setting("movement_sensitivity", 1.0)
 	GameProfile.set_setting("camera_response", 9.0)
 	_expect(InputMap.has_action("move_left") and InputMap.has_action("move_right") and InputMap.has_action("move_up") and InputMap.has_action("move_down"), "El esquema de entrada debe exponer movimiento digital y analógico para mando.")
+	_expect(InputMap.has_action("touch_move_left") and InputMap.has_action("touch_move_right") and InputMap.has_action("touch_move_up") and InputMap.has_action("touch_move_down"), "El joystick nativo debe disponer de cuatro acciones analógicas táctiles independientes.")
 	_expect(InputMap.has_action("jump") and InputMap.has_action("sprint"), "El esquema de entrada debe separar salto y sprint como acciones.")
 	_expect(InputMap.has_action("ui_left") and InputMap.has_action("ui_right") and InputMap.has_action("ui_up") and InputMap.has_action("ui_down"), "Los cursores del teclado deben seguir siendo compatibles.")
 	_expect(InputMap.has_action("camera_left") and InputMap.has_action("camera_right") and InputMap.has_action("camera_up") and InputMap.has_action("camera_down"), "El esquema debe reservar el stick derecho para controlar la cámara.")
@@ -633,6 +634,62 @@ func _run_tests() -> void:
 	_expect(absf(left_knee_rest.rotation.x) < 0.70, "La rodilla izquierda debe quedar casi extendida al estar quieto, sin la flexión exagerada anterior.")
 	_expect(absf(right_knee_rest.rotation.x) < 0.70, "La rodilla derecha debe quedar casi extendida al estar quieto, sin la flexión exagerada anterior.")
 
+
+	# Godot 4.7's built-in VirtualJoystick must use Dynamic mode and route
+	# analog strengths through dedicated touch actions without stealing keyboard
+	# or gamepad movement. Simulate an actual two-finger touchscreen sequence.
+	var native_joystick := hud.get("_native_move_joystick") as VirtualJoystick
+	_expect(is_instance_valid(native_joystick), "El HUD debe preparar el nodo VirtualJoystick nativo de Godot 4.7.")
+	if is_instance_valid(native_joystick):
+		_expect(native_joystick.joystick_mode == VirtualJoystick.JOYSTICK_DYNAMIC, "El joystick móvil debe usar el modo dinámico de Godot.")
+		_expect(native_joystick.visibility_mode == VirtualJoystick.VISIBILITY_WHEN_TOUCHED, "El joystick dinámico debe aparecer solo mientras se toca.")
+		_expect(native_joystick.action_left == &"touch_move_left" and native_joystick.action_right == &"touch_move_right", "El joystick debe escribir en acciones laterales táctiles dedicadas.")
+		_expect(native_joystick.action_up == &"touch_move_up" and native_joystick.action_down == &"touch_move_down", "El joystick debe escribir en acciones verticales táctiles dedicadas.")
+		var previous_native_visibility := native_joystick.visible
+		native_joystick.visible = true
+		native_joystick.mouse_filter = Control.MOUSE_FILTER_STOP
+		await get_tree().process_frame
+		var native_viewport_size := get_viewport().get_visible_rect().size
+		var native_touch := InputEventScreenTouch.new()
+		native_touch.index = 88
+		native_touch.pressed = true
+		native_touch.position = Vector2(native_viewport_size.x * 0.24, native_viewport_size.y * 0.50)
+		Input.parse_input_event(native_touch)
+		var native_drag := InputEventScreenDrag.new()
+		native_drag.index = 88
+		native_drag.position = native_touch.position + Vector2(0.0, -74.0)
+		Input.parse_input_event(native_drag)
+		await get_tree().process_frame
+		var native_vector := Input.get_vector("touch_move_left", "touch_move_right", "touch_move_up", "touch_move_down", 0.0)
+		_expect(native_vector.y < -0.50 and native_vector.y > -0.90, "El joystick nativo debe transmitir intensidad analógica proporcional al desplazamiento del dedo.")
+		_expect(hud.move_vector.y < -0.50, "El HUD debe convertir la entrada analógica nativa en vector de movimiento del jugador.")
+		var native_second_touch := InputEventScreenTouch.new()
+		native_second_touch.index = 89
+		native_second_touch.pressed = true
+		native_second_touch.position = Vector2(native_viewport_size.x * 0.18, native_viewport_size.y * 0.58)
+		Input.parse_input_event(native_second_touch)
+		await get_tree().process_frame
+		var vector_after_second_touch := Input.get_vector("touch_move_left", "touch_move_right", "touch_move_up", "touch_move_down", 0.0)
+		_expect(vector_after_second_touch.distance_to(native_vector) < 0.04, "Un segundo dedo no debe reemplazar ni desviar el dedo que lleva el joystick.")
+		var native_second_release := InputEventScreenTouch.new()
+		native_second_release.index = 89
+		native_second_release.pressed = false
+		Input.parse_input_event(native_second_release)
+		var native_release := InputEventScreenTouch.new()
+		native_release.index = 88
+		native_release.pressed = false
+		native_release.position = native_drag.position
+		Input.parse_input_event(native_release)
+		await get_tree().process_frame
+		var native_released_vector := Input.get_vector("touch_move_left", "touch_move_right", "touch_move_up", "touch_move_down", 0.0)
+		_expect(native_released_vector.is_zero_approx(), "Soltar el dedo debe liberar inmediatamente las acciones analógicas del joystick nativo.")
+		_expect(hud.move_vector.is_zero_approx(), "El vector del HUD debe volver a cero al soltar el joystick nativo.")
+		native_joystick.visible = previous_native_visibility
+		native_joystick.mouse_filter = Control.MOUSE_FILTER_IGNORE if not previous_native_visibility else Control.MOUSE_FILTER_STOP
+		Input.action_release(&"touch_move_left")
+		Input.action_release(&"touch_move_right")
+		Input.action_release(&"touch_move_up")
+		Input.action_release(&"touch_move_down")
 
 	var joystick: Control = hud.get("_joystick") as Control
 	var sprint_button: Button = hud.get("_sprint_button") as Button
