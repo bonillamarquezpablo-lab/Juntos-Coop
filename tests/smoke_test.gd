@@ -16,7 +16,7 @@ func _run_tests() -> void:
 	var cached_texture: Texture2D = WorldAssetCache.get_surface_texture(cache_key, Color("#e0dbc9"), 20261209, 0.22)
 	_expect(is_instance_valid(cached_texture), "La caché debe crear la textura procedural del terreno.")
 	if is_instance_valid(cached_texture):
-		_expect(cached_texture.get_width() == 256 and cached_texture.get_height() == 256, "La textura cacheada debe conservar su resolución completa de 256 × 256.")
+		_expect(cached_texture.get_width() == 512 and cached_texture.get_height() == 512, "La textura cacheada debe conservar su resolución completa de 512 × 512.")
 	_expect(FileAccess.file_exists(cache_path), "La textura generada debe persistir en el almacenamiento privado de la aplicación.")
 	WorldAssetCache.clear_memory_cache()
 	var disk_cached_texture: Texture2D = WorldAssetCache.get_surface_texture(cache_key, Color("#e0dbc9"), 20261209, 0.22)
