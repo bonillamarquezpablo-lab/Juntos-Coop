@@ -22,9 +22,9 @@ Juntos es una aventura cooperativa 3D para dos personas. Android es la plataform
 
 
 
-## Estado técnico — 0.8.2 (build 21)
+## Estado técnico — 0.8.3 (build 22)
 
-Esta build empaqueta la integración consolidada de 0.8.1 como versionCode 21 para facilitar la actualización desde la build 20. Incluye mundo continuo, sistemas de progreso e inventario, controles y locomoción revisados, animación procedural remota, salto de altura variable, cámara optimizada, ciclo día/noche de 30 minutos, sombras dinámicas de dos cascadas y telemetría hasta P99. No se han eliminado funciones ni reducido la calidad gráfica. La 0.8.2 es una build de integración y empaquetado, no una nueva tanda de mecánicas frente a 0.8.1. La CI no sustituye las pruebas físicas de rendimiento, temperatura y calidad visual en móviles.
+Esta build empaqueta la integración consolidada de 0.8.1 como versionCode 21 para facilitar la actualización desde la build 20. Incluye mundo continuo, sistemas de progreso e inventario, controles y locomoción revisados, animación procedural remota, salto de altura variable, cámara optimizada, ciclo día/noche de 30 minutos, sombras dinámicas de dos cascadas y telemetría hasta P99. No se han eliminado funciones ni reducido la calidad gráfica. La 0.8.3 es una actualización técnica de firma Android; no añade mecánicas frente a 0.8.2. La identidad de firma queda fijada y comprobada por CI. La CI no sustituye las pruebas físicas de rendimiento, temperatura y calidad visual en móviles.
 
 ## Mundo abierto — 0.7.0
 
@@ -102,7 +102,7 @@ El renderizador Mobile, materiales compartidos y MultiMesh para vegetación se c
 
 ## Firma Android
 
-La firma del APK de vista previa está fijada al certificado SHA-256 de JUNTOS 0.8.2. GitHub Actions exige el keystore guardado como secreto, verifica el certificado antes y después de exportar y falla sin generar claves sustitutas. Consulta [docs/ANDROID_SIGNING.md](docs/ANDROID_SIGNING.md) para configurar los secretos, custodiar copias y gestionar una futura rotación.
+La firma de las vistas previas Android está fijada a una clave estable, almacenada como secreto en GitHub y verificada por SHA-256 antes y después de exportar. La CI no genera certificados alternativos. La instalación de transición desde builds 0.8.1/0.8.2 requiere desinstalar la versión anterior una sola vez; la firma nueva queda fija para futuras actualizaciones. Consulta [docs/ANDROID_SIGNING.md](docs/ANDROID_SIGNING.md).
 
 ## Seguridad
 
