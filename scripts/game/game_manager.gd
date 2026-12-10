@@ -436,10 +436,12 @@ func _on_connected_to_server() -> void:
 func _on_peer_connected(peer_id: int) -> void:
 	if not multiplayer.is_server() or players.size() >= MAX_PLAYERS:
 		return
-	if is_solo_mode and not _dedicated_server:
+	if is_solo_mode:
 		is_solo_mode = false
 		ObjectiveTracker.begin_level(true, world.HEART_POSITIONS.size())
 		ObjectiveTracker.restore_progress(_collected_hearts.size(), _gate_open, _victory_reached)
+		if NetworkSession.is_active():
+			rpc("apply_coop_rejoin_state")
 	if _dedicated_server and not _run_timer_started:
 		_run_elapsed_seconds = 0.0
 		_run_timer_started = true
@@ -531,8 +533,27 @@ func _on_peer_disconnected(peer_id: int) -> void:
 		local_player = null
 	if _dedicated_server:
 		print("JUNTOS_SERVER: jugador %d desconectado." % peer_id)
+		# The dedicated server remains the authority. Switch the surviving peer
+		# to the same solo-recovery rules and tell it to unlock the gate locally.
+		if players.size() == 1:
+			_enable_solo_recovery_mode()
+			if NetworkSession.is_active():
+				rpc("apply_solo_recovery_state")
 	elif players.size() <= 1 and is_instance_valid(local_player):
 		_enable_solo_recovery_mode()
+
+@rpc("authority", "call_remote", "reliable")
+func apply_solo_recovery_state() -> void:
+	_enable_solo_recovery_mode()
+
+@rpc("authority", "call_remote", "reliable")
+func apply_coop_rejoin_state() -> void:
+	is_solo_mode = false
+	ObjectiveTracker.begin_level(true, world.HEART_POSITIONS.size())
+	ObjectiveTracker.restore_progress(_collected_hearts.size(), _gate_open, _victory_reached)
+	if is_instance_valid(hud):
+		hud.set_objective(ObjectiveTracker.get_active_summary())
+		hud.set_network_status("Tu compañero ha vuelto. La aventura cooperativa continúa.")
 
 func _enable_solo_recovery_mode() -> void:
 	# Keep the world, checkpoints and collectibles in memory. Unlock the
