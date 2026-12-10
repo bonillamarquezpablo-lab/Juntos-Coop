@@ -220,6 +220,9 @@ func _physics_process(delta: float) -> void:
 	var impact_velocity := velocity.y
 	var previous_position := global_position
 	move_and_slide()
+	# The local visual rig is independent from the network body, but it must
+	# follow the resolved physics transform before foot planting/IK is updated.
+	_visual_root.global_position = global_position
 
 	locomotion_speed = Vector2(velocity.x, velocity.z).length()
 	var travelled_distance := Vector2(
