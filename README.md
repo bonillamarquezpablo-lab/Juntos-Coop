@@ -15,6 +15,7 @@ Juntos es una aventura cooperativa 3D para dos personas. Android es la plataform
 - Perfil local y progresión de nivel: nueva partida/continuar, checkpoints, reaparición, recuerdos persistentes, cronómetro, récord y rango final.
 - Inventario de sesión extensible con definiciones de objetos, acumulación, consumo y reconstrucción desde el progreso guardado.
 - Gestor de objetivos con estados, progreso, restauración de sesión y orden distinto para práctica y cooperativo.
+- Cámara de tercera persona con despeje volumétrico para evitar penetrar paredes y troncos, manteniendo el control táctil independiente.
 - Métricas de FPS, percentiles de tiempo de fotograma, objetos, draw calls y memoria.
 - Preset de exportación iOS arm64, icono de aplicación y workflow macOS para producir una IPA firmada de TestFlight cuando se configuren los secretos de Apple. Todavía no hay una IPA firmada ni una build publicada en TestFlight.
 - Avatar provisional y entorno todavía procedural/low-poly: el mundo ya tiene regiones conectadas, pero los modelos PBR, fauna, edificios definitivos y misiones específicas de cada bioma siguen pendientes.
