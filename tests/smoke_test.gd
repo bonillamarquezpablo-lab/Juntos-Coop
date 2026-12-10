@@ -672,6 +672,10 @@ func _run_tests() -> void:
 	_expect(player.get_node_or_null("VisualRoot/Pelvis/TorsoPivot/LeftShoulder/LeftElbow") != null, "El brazo debe contener hombro y codo articulados.")
 	_expect(player.get_node_or_null("VisualRoot/Pelvis/TorsoPivot/RightShoulder/RightElbow") != null, "El segundo brazo debe contener hombro y codo articulados.")
 	var locomotion: Node = player.get_node("HumanoidLocomotion")
+	var footstep_events: Array[Dictionary] = []
+	locomotion.footstep.connect(func(world_position: Vector3, intensity: float, side: int) -> void:
+		footstep_events.append({"position": world_position, "intensity": intensity, "side": side})
+	)
 	var skeleton := player.get_node_or_null("VisualRoot/ProceduralSkeleton") as Skeleton3D
 	_expect(is_instance_valid(skeleton), "El avatar debe construir un esqueleto Skeleton3D real.")
 	var skeleton_report: Dictionary = locomotion.call("get_skeleton_report")
@@ -702,6 +706,12 @@ func _run_tests() -> void:
 		right_min_height = minf(right_min_height, right_height)
 	_expect(left_max_height > 0.20, "El pie izquierdo debe elevarse durante su fase de balanceo.")
 	_expect(right_max_height > 0.20, "El pie derecho debe elevarse durante la fase alterna.")
+	_expect(footstep_events.size() > 0, "Cada entrada del pie en apoyo debe emitir un evento de pisada.")
+	var planted_normal: Vector3 = locomotion.get("_left_plant_normal")
+	_expect(absf(planted_normal.length() - 1.0) < 0.05, "El contacto de pie debe conservar una normal de superficie normalizada.")
+	var audio_footsteps: Dictionary = AudioManager.get_footstep_report()
+	_expect(int(audio_footsteps.get("variants", 0)) >= 2, "El audio 3D debe preparar variaciones reutilizables de pisada.")
+	_expect(int(audio_footsteps.get("emitter_count", 0)) > 0, "Los contactos del rig deben crear emisores 3D de pasos.")
 	_expect(absf(left_min_height - 0.13) < 0.08, "El pie izquierdo debe recuperar la altura de apoyo.")
 	_expect(absf(right_min_height - 0.13) < 0.08, "El pie derecho debe recuperar la altura de apoyo.")
 	_expect(absf(left_hip.rotation.x) > 0.05, "La locomoción debe resolver una zancada visible al correr.")

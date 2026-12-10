@@ -1,6 +1,8 @@
 extends Node
 class_name HumanoidLocomotion
 
+signal footstep(world_position: Vector3, intensity: float, side: int)
+
 # Lightweight procedural body animation. Foot contacts are held in world space
 # during stance, while the swing phase is driven by distance travelled.
 const TAU_VALUE: float = TAU
@@ -54,6 +56,8 @@ var _left_planted: bool = false
 var _right_planted: bool = false
 var _left_plant_world: Vector3 = Vector3.ZERO
 var _right_plant_world: Vector3 = Vector3.ZERO
+var _left_plant_normal: Vector3 = Vector3.UP
+var _right_plant_normal: Vector3 = Vector3.UP
 var _previous_local_velocity: Vector3 = Vector3.ZERO
 var _has_velocity_sample: bool = false
 var _takeoff_amount: float = 0.0
@@ -127,11 +131,16 @@ func notify_takeoff() -> void:
 	_left_planted = false
 	_right_planted = false
 
-func notify_hit(intensity: float = 1.0) -> void:
+func notify_hit(intensity: float = 1.0, impact_side: float = 0.0) -> void:
 	_hit_amount = maxf(_hit_amount, clampf(intensity, 0.0, 1.0))
+	if absf(impact_side) > 0.1:
+		_hit_side = signf(impact_side)
+		return
 	var body := get_parent() as CharacterBody3D
 	if is_instance_valid(body):
-		_hit_side = -1.0 if body.velocity.x > 0.05 else 1.0
+		var body_facing_yaw := float(body.get("facing_yaw"))
+		var local_velocity := Basis(Vector3.UP, -body_facing_yaw) * Vector3(body.velocity.x, 0.0, body.velocity.z)
+		_hit_side = -1.0 if local_velocity.x > 0.05 else 1.0
 
 func get_skeleton_report() -> Dictionary:
 	return {
@@ -310,15 +319,23 @@ func update_motion(
 	else:
 		if left_cycle >= swing_fraction:
 			if not _left_planted:
-				_left_plant_world = _capture_ground_contact(_left_ankle)
+				var left_contact: Dictionary = _capture_ground_contact(_left_ankle)
+				_left_plant_world = left_contact.get("position", _left_ankle.global_position)
+				_left_plant_normal = left_contact.get("normal", Vector3.UP).normalized()
 				_left_contact_amount = 0.34
+				var left_impact := clampf(0.28 + _smoothed_speed / 11.0, 0.28, 0.82)
+				footstep.emit(_left_plant_world, left_impact, -1)
 			_left_planted = true
 		else:
 			_left_planted = false
 		if right_cycle >= swing_fraction:
 			if not _right_planted:
-				_right_plant_world = _capture_ground_contact(_right_ankle)
+				var right_contact: Dictionary = _capture_ground_contact(_right_ankle)
+				_right_plant_world = right_contact.get("position", _right_ankle.global_position)
+				_right_plant_normal = right_contact.get("normal", Vector3.UP).normalized()
 				_right_contact_amount = 0.34
+				var right_impact := clampf(0.28 + _smoothed_speed / 11.0, 0.28, 0.82)
+				footstep.emit(_right_plant_world, right_impact, 1)
 			_right_planted = true
 		else:
 			_right_planted = false
@@ -408,8 +425,10 @@ func update_motion(
 		var right_anchor_local := _pelvis.to_local(_right_plant_world)
 		right_target = right_anchor_local - Vector3(0.16, -0.12, 0.0)
 
-	_apply_leg_pose(left_target, left_pose.z * gait, air_amount, _left_hip, _left_knee, _left_ankle, -0.025, left_stance_load, braking_amount, _landing_amount, _left_contact_amount, jump_anticipation)
-	_apply_leg_pose(right_target, right_pose.z * gait, air_amount, _right_hip, _right_knee, _right_ankle, 0.025, right_stance_load, braking_amount, _landing_amount, _right_contact_amount, jump_anticipation)
+	var left_support_normal := _left_plant_normal if _left_planted else floor_normal
+	var right_support_normal := _right_plant_normal if _right_planted else floor_normal
+	_apply_leg_pose(left_target, left_pose.z * gait, air_amount, _left_hip, _left_knee, _left_ankle, -0.025, left_stance_load, braking_amount, _landing_amount, _left_contact_amount, jump_anticipation, left_support_normal)
+	_apply_leg_pose(right_target, right_pose.z * gait, air_amount, _right_hip, _right_knee, _right_ankle, 0.025, right_stance_load, braking_amount, _landing_amount, _right_contact_amount, jump_anticipation, right_support_normal)
 
 	# Arms oppose the legs and tuck closer to the body while sprinting. Landing
 	# opens the elbows to counterbalance the torso's downward compression.
@@ -469,13 +488,14 @@ func update_motion(
 	_previous_facing_yaw = facing_yaw
 
 
-func _capture_ground_contact(ankle: Node3D) -> Vector3:
-	# Sample the support surface only when a foot enters stance, not every frame.
-	# This keeps the IK grounded on ramps and small steps at negligible CPU cost.
+func _capture_ground_contact(ankle: Node3D) -> Dictionary:
+	# Sample position and surface normal only when a foot enters stance, not
+	# every frame. This preserves the inexpensive contact cache while letting
+	# the ankle orient to ramps, rocks and uneven ground.
 	var fallback := ankle.global_position
 	var body := get_parent() as CollisionObject3D
 	if not is_instance_valid(body) or not is_inside_tree():
-		return fallback
+		return {"position": fallback, "normal": Vector3.UP, "hit": false}
 	var query := PhysicsRayQueryParameters3D.create(
 		fallback + Vector3.UP * 0.48,
 		fallback - Vector3.UP * 0.82
@@ -485,10 +505,14 @@ func _capture_ground_contact(ankle: Node3D) -> Vector3:
 	query.exclude = [body.get_rid()]
 	var hit: Dictionary = _visual_root.get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty():
-		return fallback
+		return {"position": fallback, "normal": Vector3.UP, "hit": false}
 	var support_point: Vector3 = hit.position
-	var support_normal: Vector3 = hit.normal
-	return support_point + support_normal * FOOT_SOLE_OFFSET
+	var support_normal: Vector3 = hit.normal.normalized()
+	return {
+		"position": support_point + support_normal * FOOT_SOLE_OFFSET,
+		"normal": support_normal,
+		"hit": true
+	}
 
 func _apply_leg_pose(
 	target_from_hip: Vector3,
@@ -502,7 +526,8 @@ func _apply_leg_pose(
 	braking_amount: float,
 	landing_amount: float = 0.0,
 	contact_amount: float = 0.0,
-	takeoff_amount: float = 0.0
+	takeoff_amount: float = 0.0,
+	support_normal: Vector3 = Vector3.UP
 ) -> void:
 	var target_y := target_from_hip.y
 	var target_z := target_from_hip.z
@@ -532,7 +557,14 @@ func _apply_leg_pose(
 	# recreates foot skating. Body compression above naturally bends the knee
 	# while the IK preserves the contact point.
 	var lateral_correction := clampf(atan2(target_x, maxf(-target_y, 0.16)), -0.20, 0.20)
-	var ground_ankle_angle := -ground_hip_angle - ground_knee_angle + foot_pitch
+	var local_support_normal := _visual_root.global_transform.basis.inverse() * support_normal.normalized()
+	if local_support_normal.length_squared() < 0.1:
+		local_support_normal = Vector3.UP
+	else:
+		local_support_normal = local_support_normal.normalized()
+	var support_pitch := clampf(atan2(local_support_normal.z, maxf(local_support_normal.y, 0.12)), -0.24, 0.24)
+	var support_roll := clampf(-atan2(local_support_normal.x, maxf(local_support_normal.y, 0.12)), -0.20, 0.20)
+	var ground_ankle_angle := -ground_hip_angle - ground_knee_angle + foot_pitch + support_pitch
 
 	hip.rotation = Vector3(lerpf(ground_hip_angle, 0.12, air_amount), 0.0, side_roll - lateral_correction)
 	knee.rotation = Vector3(lerpf(ground_knee_angle, -0.50, air_amount), 0.0, 0.0)
@@ -540,7 +572,7 @@ func _apply_leg_pose(
 	ankle.rotation = Vector3(
 		lerpf(ground_ankle_angle, -0.28, air_amount) + landing_amount * 0.10 - contact_amount * 0.08,
 		0.0,
-		side_roll * 0.65
+		side_roll * 0.65 + support_roll
 	)
 
 func _foot_pose_for_phase(cycle: float, stride: float, run_weight: float, swing_fraction: float) -> Vector3:

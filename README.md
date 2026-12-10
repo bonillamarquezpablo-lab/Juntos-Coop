@@ -1,6 +1,10 @@
 # Juntos
 
-Juntos es una aventura cooperativa 3D para dos personas. Android es la plataforma de pruebas actual y el proyecto ya incluye la preparación de exportación nativa para iPhone mediante TestFlight. La rama de desarrollo mantiene el modo práctica, la partida LAN y añade la base de conexión online mediante servidor dedicado WebSocket seguro.
+Juntos es una aventura cooperativa 3D para dos personas. Android es la única plataforma de desarrollo y pruebas activa en esta fase. La versión iOS permanece aparcada en 0.8.15: no se está generando una nueva IPA ni una publicación de TestFlight. El juego mantiene el modo práctica, la partida LAN y la conexión online mediante servidor dedicado WebSocket seguro.
+
+## Contacto de pies y audio 3D Android — 0.8.17
+
+El IK conserva el punto y la normal del suelo en cada apoyo y ajusta la orientación de los tobillos en rampas. Las transiciones de contacto emiten pisadas con intensidad y lado; AudioManager reutiliza dos muestras procedurales y reproduce cada paso en 3D con atenuación. El daño se replica como una capa aditiva independiente, por lo que un impacto no reemplaza el estado de salto, caída, marcha o carrera. iOS permanece aparcado en 0.8.15.
 
 ## Rig humanoide Android — 0.8.16
 
