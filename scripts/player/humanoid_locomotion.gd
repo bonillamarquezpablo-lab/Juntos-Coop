@@ -425,7 +425,7 @@ func update_motion(
 	)
 	var upper_body_response := 1.0 - exp(-delta * 12.0)
 	_pelvis.rotation = _pelvis.rotation.lerp(pelvis_rotation_target, upper_body_response)
-	_torso.position.y = 0.20 + idle_breath * 0.45
+	_torso.position.y = 0.08 + idle_breath * 0.45
 	var torso_rotation_target := Vector3(
 		-0.025 * speed_ratio - acceleration_lean * 1.08 + braking_counterbalance - 0.052 * gait + air_pitch + 0.17 * _landing_amount - 0.055 * jump_anticipation - _start_amount * 0.09 + hit_roll * 0.34,
 		-sin(_phase + 0.18) * 0.075 * gait - turn_weight * 0.16,
