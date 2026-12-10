@@ -131,11 +131,15 @@ func notify_takeoff() -> void:
 	_left_planted = false
 	_right_planted = false
 
-func notify_hit(intensity: float = 1.0) -> void:
+func notify_hit(intensity: float = 1.0, impact_side: float = 0.0) -> void:
 	_hit_amount = maxf(_hit_amount, clampf(intensity, 0.0, 1.0))
+	if absf(impact_side) > 0.1:
+		_hit_side = signf(impact_side)
+		return
 	var body := get_parent() as CharacterBody3D
 	if is_instance_valid(body):
-		_hit_side = -1.0 if body.velocity.x > 0.05 else 1.0
+		var local_velocity := Basis(Vector3.UP, -body.get("facing_yaw")) * Vector3(body.velocity.x, 0.0, body.velocity.z)
+		_hit_side = -1.0 if local_velocity.x > 0.05 else 1.0
 
 func get_skeleton_report() -> Dictionary:
 	return {
