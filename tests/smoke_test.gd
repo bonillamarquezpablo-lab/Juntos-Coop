@@ -140,24 +140,26 @@ func _run_tests() -> void:
 	var rejoined_remote := main.call("_spawn_player", 2) as PlayerAvatar
 	main.add_child(rejoined_remote)
 	await get_tree().process_frame
+	var recovery_players: Dictionary = main.get("players")
+	var recovery_hearts: Dictionary = main.get("_collected_hearts")
 	_expect(
-		(main.get("players") as Dictionary).get(2) == rejoined_remote,
+		recovery_players.get(2) == rejoined_remote,
 		"A la reconexión no debe borrarse el avatar nuevo por la salida retrasada del anterior."
 	)
 	main.set("_gate_open", false)
 	main.set("is_solo_mode", false)
 	main.call("_on_peer_disconnected", 2)
 	_expect(
-		(main.get("players") as Dictionary).size() == 1
-			and (main.get("players") as Dictionary).get(1) == recovery_local,
+		recovery_players.size() == 1
+			and recovery_players.get(1) == recovery_local,
 		"Al desconectarse el compañero debe permanecer el jugador local."
 	)
 	_expect(bool(main.get("is_solo_mode")) and bool(main.get("_gate_open")), "La partida debe pasar a recuperación individual y abrir la puerta cooperativa.")
 	_expect(InventoryService.get_count(&"memory_fragment") == 2, "La desconexión no debe vaciar el inventario.")
-	_expect((main.get("_collected_hearts") as Dictionary).has(0), "La desconexión no debe borrar los recuerdos recogidos.")
+	_expect(recovery_hearts.has(0), "La desconexión no debe borrar los recuerdos recogidos.")
 	recovery_local.queue_free()
 	await get_tree().process_frame
-	(main.get("players") as Dictionary).clear()
+	recovery_players.clear()
 	main.set("local_player", null)
 	main.set("is_solo_mode", false)
 	main.set("_gate_open", false)
