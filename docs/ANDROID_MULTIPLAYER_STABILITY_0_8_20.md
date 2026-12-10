@@ -10,7 +10,7 @@ El gestor de sesión también trataba la pérdida del servidor como salida de pa
 - Estados discretos, salud y lado del impacto usan ON_CHANGE (transporte fiable).
 - La frecuencia de snapshots se mantiene en 30 Hz. No se aumenta indiscriminadamente el tráfico; los clientes interpolan el avatar remoto con un búfer de 85 ms.
 - La interpolación usa posición lineal y orientación angular. Solo extrapola hasta 40 ms cuando aún no ha llegado una muestra futura. Un salto mayor de 2,5 m se trata como teletransporte/reaparición.
-- La cápsula raíz conserva la última posición recibida para la lógica de red; VisualRoot se desplaza a la posición interpolada y evalúa las animaciones con la distancia visual recorrida.
+- La cápsula raíz conserva la última posición recibida para la lógica de red; VisualRoot permanece en el árbol del jugador, pero usa una transformación independiente para no heredar los saltos de la cápsula. El modelo visual se limita por fotograma y evalúa las animaciones con la distancia realmente mostrada.
 - En servidor dedicado no se calcula la interpolación visual, ya que el servidor no renderiza los personajes.
 
 ## Resiliencia
