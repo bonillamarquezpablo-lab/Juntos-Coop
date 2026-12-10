@@ -163,11 +163,10 @@ func _physics_process(delta: float) -> void:
 		# that made a sustained right/left input curve around the character.
 		move_direction = camera_relative_direction(input_direction, _move_camera_yaw)
 
-	# The stick controls walking speed; the sprint action raises the top speed.
-	# Full-stick movement remains a run for compatibility with the earlier build.
-	var target_speed := WALK_SPEED * input_strength
-	if _sprint_input or input_strength >= 0.82:
-		target_speed = RUN_SPEED * input_strength
+	# The joystick controls direction and analog intensity only. Running is an
+	# explicit mode: a fully tilted stick must not already reach RUN_SPEED, or
+	# the CORRER button appears to do nothing at the exact moment it is pressed.
+	var target_speed := (RUN_SPEED if _sprint_input else WALK_SPEED) * input_strength
 	var grounded_before_move := is_on_floor()
 	var support_normal := get_floor_normal() if grounded_before_move else Vector3.UP
 	if grounded_before_move and move_direction.length_squared() > 0.001:
