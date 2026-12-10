@@ -51,6 +51,12 @@ var _world_build_progress: float = 0.0
 var _world_build_stage: String = "Preparando el mundo…"
 
 func _ready() -> void:
+	# Enable the root viewport's HDR framebuffer before the world begins to
+	# render. This is the runtime equivalent of rendering/viewport/hdr_2d and
+	# makes the Mobile renderer use its full-precision RGBA16F path.
+	var root_viewport := get_viewport()
+	if is_instance_valid(root_viewport):
+		root_viewport.use_hdr_2d = true
 	# The world is assembled over multiple rendered frames. This lets the
 	# loading screen appear immediately instead of freezing before first draw.
 	set_process(false)
