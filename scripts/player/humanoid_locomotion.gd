@@ -433,8 +433,17 @@ func update_motion(
 	var air_pitch := -0.19 if is_jumping else 0.15 if is_falling else 0.0
 	var braking_counterbalance := braking_amount * 0.065 + _stop_amount * 0.11
 	var turn_weight := _turn_blend
-	var idle_head_look := sin(_idle_clock * 0.43) * 0.040 * (1.0 - gait)
-	var idle_head_nod := sin(_idle_clock * 1.45 + 0.6) * 0.012 * (1.0 - gait)
+	var idle_head_look := (
+		sin(_idle_clock * 0.43) * 0.032
+		+ sin(_idle_clock * 0.71 + 1.7) * 0.008
+	) * (1.0 - gait)
+	var idle_head_nod := (
+		sin(_idle_clock * 1.45 + 0.6) * 0.010
+		+ sin(_idle_clock * 2.15 + 1.2) * 0.003
+	) * (1.0 - gait)
+	# A very small breathing-linked posture drift keeps the neck and shoulders
+	# from looking mechanically looped, without disturbing aiming or locomotion.
+	var idle_breath_sway := sin(_idle_clock * 0.72 + 0.9) * 0.006 * (1.0 - gait)
 	var turn_load := clampf(turn_weight * speed_ratio, -1.0, 1.0)
 	var jump_anticipation := _takeoff_amount
 	var contact_squat := maxf(_left_contact_amount, _right_contact_amount) * 0.025
@@ -456,7 +465,7 @@ func update_motion(
 	_torso.position.y = 0.08 + idle_breath * 0.45 + chest_expansion * 0.28
 	var torso_rotation_target := Vector3(
 		-0.025 * speed_ratio - acceleration_lean * 1.08 + braking_counterbalance - 0.052 * gait - 0.025 * breath_inhale + air_pitch + 0.17 * _landing_amount - 0.055 * jump_anticipation - _start_amount * 0.09 + hit_roll * 0.34,
-		-sin(_phase + 0.18) * 0.105 * gait - turn_weight * 0.16,
+		-sin(_phase + 0.18) * 0.105 * gait - turn_weight * 0.16 + idle_breath_sway,
 		-side_sway * 1.04 - turn_weight * 0.20 - lateral_lean * 1.02 - hit_roll
 	)
 	# The pelvis leads and the chest follows a fraction later. This small
@@ -477,7 +486,7 @@ func update_motion(
 	var head_rotation_target := Vector3(
 		-_torso.rotation.x * 0.70 + idle_head_nod - _neck.rotation.x * 0.55,
 		-turn_weight * 0.24 + idle_head_look - sin(_phase + 0.34) * 0.026 * gait - _neck.rotation.y * 0.55,
-		-_torso.rotation.z * 0.62 - side_sway * 0.28 - _neck.rotation.z * 0.45
+		-_torso.rotation.z * 0.62 - side_sway * 0.28 + idle_breath_sway * 0.30 - _neck.rotation.z * 0.45
 	)
 	_head.rotation = _head.rotation.lerp(head_rotation_target, 1.0 - exp(-delta * 7.5))
 	# VisualRoot is top-level so its transform is the interpolated world anchor.
