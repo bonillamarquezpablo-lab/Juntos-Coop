@@ -14,6 +14,7 @@ const FOOT_SOLE_OFFSET: float = 0.13
 
 var _visual_root: Node3D
 var _pelvis: Node3D
+var _pelvis_rest_position: Vector3 = Vector3.ZERO
 var _torso: Node3D
 var _head: Node3D
 var _left_hip: Node3D
@@ -76,6 +77,8 @@ var _previous_animation_state: StringName = &"Idle"
 func bind_rig(rig: Dictionary) -> bool:
 	_visual_root = rig.get("visual_root") as Node3D
 	_pelvis = rig.get("pelvis") as Node3D
+	if is_instance_valid(_pelvis):
+		_pelvis_rest_position = _pelvis.position
 	_torso = rig.get("torso") as Node3D
 	_head = rig.get("head") as Node3D
 	_left_hip = rig.get("left_hip") as Node3D
@@ -452,7 +455,11 @@ func update_motion(
 		-_torso.rotation.z * 0.62 - side_sway * 0.28 - _neck.rotation.z * 0.45
 	)
 	_head.rotation = _head.rotation.lerp(head_rotation_target, 1.0 - exp(-delta * 7.5))
-	_visual_root.position.x = side_sway * 0.26 + lateral_lean * 0.012
+	# VisualRoot is top-level so its transform is the interpolated world anchor.
+	# Apply the procedural body sway below that anchor, without moving the avatar root.
+	var pelvis_target_position := _pelvis_rest_position
+	pelvis_target_position.x += side_sway * 0.26 + lateral_lean * 0.012
+	_pelvis.position = pelvis_target_position
 
 	# Align the rendered body slightly to the supporting surface without tilting
 	# the collision capsule. The character remains upright on steep surfaces.
