@@ -396,6 +396,7 @@ func _build_level() -> void:
 	_report_build_progress(0.98, "Calentando gráficos y materiales")
 	for _warmup_frame in range(3):
 		await get_tree().process_frame
+	_save_world_snapshot()
 	is_world_ready = true
 	set_process(true)
 	set_physics_process(true)
