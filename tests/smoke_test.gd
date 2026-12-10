@@ -460,18 +460,17 @@ func _run_tests() -> void:
 
 	# Snapshot interpolation must produce positions between samples and interpolate heading without jumps.
 	var remote_previous_position := player.global_position
-	player.set("_remote_snapshot_buffer", [
+	var interpolation_samples: Array[Dictionary] = [
 		{"timestamp_usec": 1000000, "position": Vector3.ZERO, "yaw": 0.0},
 		{"timestamp_usec": 2000000, "position": Vector3(10.0, 0.0, 0.0), "yaw": PI * 0.5}
-	])
-	var interpolated_snapshot: Dictionary = player.call("_sample_remote_snapshot_at", 1500000)
+	]
+	var interpolated_snapshot: Dictionary = player.call("_sample_remote_snapshot_at", 1500000, interpolation_samples)
 	var interpolated_position: Vector3 = interpolated_snapshot["position"]
 	_expect(
 		interpolated_position.distance_to(Vector3(5.0, 0.0, 0.0)) < 0.001,
 		"El render remoto debe interpolar entre dos posiciones recibidas, no saltar al último paquete."
 	)
 	_expect(absf(float(interpolated_snapshot["yaw"]) - PI * 0.25) < 0.001, "La orientación remota debe interpolarse entre muestras.")
-	player.set("_remote_snapshot_buffer", [])
 	player.animation_state = &"Run"
 	player.locomotion_speed = 5.4
 	player.global_position += Vector3(0.0, 0.0, -0.12)
