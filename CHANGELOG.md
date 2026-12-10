@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.8.11 — Colisión natural agrupada por regiones (build 30)
+- Los 28 troncos de la arboleda junto al camino y sus 18 rocas laterales quedan representados por una única colisión estática.
+- Las 160 rocas de las estribaciones de montaña reciben colisión aproximada de bajo poligonaje.
+- Las 64 rocas de la costa también bloquean físicamente el paso.
+- Los tres conjuntos usan una sola malla cóncava por región y las capas WORLD/PLAYER; no se crean nodos físicos por roca o árbol.
+- El renderizado MultiMesh, las densidades, el material y las sombras de las piezas visuales no se alteran. Hierba, arbustos, copas y troncos caídos continúan sin colisión para preservar rutas libres.
+- Smoke tests comprueban las mallas agregadas, sus vértices mínimos y las máscaras. La navegación en móvil aún necesita prueba física.
+
 ## 0.8.10 — Colisión física agrupada del bosque (build 29)
 - Los 480 troncos del bosque y el tronco del roble antiguo incorporan colisión estática real.
 - La colisión se construye como una única malla cóncava de bajo detalle dentro de un solo StaticBody3D; el renderizado MultiMesh, las copas, los arbustos y la densidad visual no cambian.
