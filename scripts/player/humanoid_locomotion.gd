@@ -138,7 +138,8 @@ func notify_hit(intensity: float = 1.0, impact_side: float = 0.0) -> void:
 		return
 	var body := get_parent() as CharacterBody3D
 	if is_instance_valid(body):
-		var local_velocity := Basis(Vector3.UP, -body.get("facing_yaw")) * Vector3(body.velocity.x, 0.0, body.velocity.z)
+		var body_facing_yaw := float(body.get("facing_yaw"))
+		var local_velocity := Basis(Vector3.UP, -body_facing_yaw) * Vector3(body.velocity.x, 0.0, body.velocity.z)
 		_hit_side = -1.0 if local_velocity.x > 0.05 else 1.0
 
 func get_skeleton_report() -> Dictionary:
