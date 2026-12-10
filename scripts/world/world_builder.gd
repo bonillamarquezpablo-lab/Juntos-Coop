@@ -1469,10 +1469,11 @@ func _build_forest_grove() -> void:
 		# the enclosed-collider trap when jumping into the crown.
 		var trunk_basis := Basis().scaled(Vector3.ONE * scale_value)
 		trunks.set_instance_transform(index, Transform3D(trunk_basis, tree_position + Vector3(0.0, 2.0 * scale_value, 0.0)))
+		var crown_rotation := rng.randf_range(-0.38, 0.38)
 		crowns.set_instance_transform(
 			index,
 			Transform3D(
-				Basis().scaled(Vector3(3.7, 2.9, 3.7) * scale_value),
+				Basis(Vector3.UP, crown_rotation).scaled(Vector3(3.7, 2.9, 3.7) * scale_value * tree_shape_variation),
 				tree_position + Vector3(0.0, 4.85 * scale_value, 0.0)
 			)
 		)
@@ -1480,11 +1481,13 @@ func _build_forest_grove() -> void:
 		for cluster_index: int in range(2):
 			var cluster_side := -1.0 if cluster_index == 0 else 1.0
 			var cluster_scale := rng.randf_range(0.84, 1.12)
-			var cluster_basis := Basis().scaled(Vector3(2.05, 1.78, 2.05) * scale_value * cluster_scale)
+			var cluster_basis := Basis(Vector3.UP, rng.randf_range(-0.5, 0.5)).scaled(
+				Vector3(2.05, 1.78, 2.05) * scale_value * cluster_scale * tree_shape_variation
+			)
 			var cluster_position := tree_position + Vector3(
-				cluster_side * 1.72 * scale_value,
-				4.68 * scale_value,
-				rng.randf_range(-0.72, 0.72) * scale_value
+				cluster_side * rng.randf_range(1.48, 1.88) * scale_value,
+				rng.randf_range(4.52, 4.82) * scale_value,
+				rng.randf_range(-0.82, 0.82) * scale_value
 			)
 			var cluster_id := index * 2 + cluster_index
 			crown_clusters.set_instance_transform(cluster_id, Transform3D(cluster_basis, cluster_position))
