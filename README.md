@@ -2,6 +2,10 @@
 
 Juntos es una aventura cooperativa 3D para dos personas. Android es la plataforma de pruebas actual y el proyecto ya incluye la preparación de exportación nativa para iPhone mediante TestFlight. La rama de desarrollo mantiene el modo práctica, la partida LAN y añade la base de conexión online mediante servidor dedicado WebSocket seguro.
 
+## Recursos persistentes — 0.8.14
+
+Las texturas procedurales de terreno y caminos se guardan en el almacenamiento privado del teléfono después de generarse por primera vez. En los siguientes arranques se recuperan desde disco, se reconstruyen sus mipmaps y se mantienen en memoria durante la sesión. No dependen de Internet ni se descargan en mitad de la partida. La caché es pequeña y no modifica la calidad ni la densidad visual. La generación inicial sigue siendo necesaria la primera vez; la mejora de tiempo de arranque debe medirse en dispositivos físicos.
+
 ## Estado real de esta rama
 
 - Modo práctica individual.
