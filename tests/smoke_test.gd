@@ -584,7 +584,13 @@ func _run_tests() -> void:
 	_expect((gameplay_hud.get("_score_label") as Label).text.contains("50"), "El marcador del HUD debe actualizarse al recoger puntos.")
 	_expect(InventoryService.get_count(&"memory_fragment") == 0, "Una partida nueva debe empezar con el inventario vacío.")
 	_expect(ObjectiveTracker.get_active_objective().get("id") == &"collect_memories", "La práctica individual debe iniciar con el objetivo de recuperar recuerdos.")
-	var run_hud: GameHUD = main.get("hud") as GameHUD
+	# Use an isolated HUD for the victory layout regression. show_victory()
+	# deliberately hides gameplay controls, so it must not hide the live HUD
+	# that the touch-input regression tests exercise later in this same run.
+	var run_hud := GameHUD.new()
+	run_hud.name = "VictoryHUDRegression"
+	main.add_child(run_hud)
+	await get_tree().process_frame
 	run_hud.call("update_run_status", 65.0, 1, 2, 59.0, 40)
 	var run_status: Label = run_hud.get("_run_label") as Label
 	_expect(run_status.text.contains("01:05") and run_status.text.contains("00:59"), "El HUD debe mostrar el tiempo de la partida y el récord.")
@@ -602,6 +608,8 @@ func _run_tests() -> void:
 	main.call("_update_objectives")
 	_expect(str(run_hud.get("_objective_label").text) == victory_objective_text, "El refresco de objetivos no debe sobrescribir el resumen después de completar el nivel.")
 	main.set("_victory_reached", false)
+	run_hud.queue_free()
+	await get_tree().process_frame
 
 	_expect(is_instance_valid(main.get("main_camera")), "La cámara de juego debe estar disponible.")
 	var camera_obstruction_cast := main.get("_camera_shapecast") as ShapeCast3D
