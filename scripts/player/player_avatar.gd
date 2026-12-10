@@ -737,7 +737,7 @@ func _add_limb_segment(parent: Node3D, pivot_name: String, mesh_name: String, pi
 	pivot.add_child(instance)
 	return pivot
 
-func _add_hand(parent: Node3D, node_name: String, material: Material) -> Dictionary:
+func _add_hand(parent: Node3D, node_name: String, material: Material, hand_side: float) -> Dictionary:
 	var wrist := Node3D.new()
 	wrist.name = "%sWrist" % node_name
 	wrist.position.y = -0.36
@@ -765,9 +765,11 @@ func _add_hand(parent: Node3D, node_name: String, material: Material) -> Diction
 		var is_thumb: bool = bool(digit["thumb"])
 		var proximal := Node3D.new()
 		proximal.name = "%sProximal" % digit_name
-		proximal.position = Vector3(float(digit["x"]), -0.02, float(digit["z"]))
+		# The thumb points inward on both hands; mirror the digit row for the
+		# opposite side instead of giving both palms the same anatomy.
+		proximal.position = Vector3(float(digit["x"]) * -hand_side, -0.02, float(digit["z"]))
 		if is_thumb:
-			proximal.rotation.y = -0.72
+			proximal.rotation.y = -0.72 * hand_side
 			proximal.rotation.x = -0.18
 		wrist.add_child(proximal)
 
