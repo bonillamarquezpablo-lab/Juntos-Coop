@@ -186,6 +186,52 @@ func _run_tests() -> void:
 	_expect(migrated_probe.health == 65 and absf(migrated_probe.facing_yaw - 1.1) < 0.001, "La migración debe conservar la salud y la orientación.")
 	migrated_probe.queue_free()
 	await get_tree().process_frame
+
+	# A dedicated server must also enable solo recovery for its remaining peer,
+	# and switch the session back to co-op when another player reconnects.
+	main.set("_dedicated_server", true)
+	main.set("_run_timer_started", true)
+	main.set("is_solo_mode", false)
+	main.set("_gate_open", false)
+	world.set_gate_open(false)
+	var server_survivor := main.call("_spawn_player", 20) as PlayerAvatar
+	main.add_child(server_survivor)
+	var server_departed := main.call("_spawn_player", 21) as PlayerAvatar
+	main.add_child(server_departed)
+	main.call("_on_peer_disconnected", 21)
+	_expect(
+		bool(main.get("is_solo_mode")) and bool(main.get("_gate_open")),
+		"El servidor dedicado debe activar la continuación individual cuando queda un jugador."
+	)
+	main.call("apply_solo_recovery_state")
+	_expect(
+		bool(main.get("is_solo_mode")) and bool(main.get("_gate_open")),
+		"El cliente debe poder aplicar el aviso de recuperación enviado por el servidor."
+	)
+	main.call("_on_peer_connected", 22)
+	_expect(
+		not bool(main.get("is_solo_mode")),
+		"El servidor debe recuperar el modo cooperativo cuando vuelve a entrar el compañero."
+	)
+	main.call("apply_coop_rejoin_state")
+	_expect(
+		not bool(main.get("is_solo_mode")),
+		"El cliente debe poder aplicar el aviso de regreso al modo cooperativo."
+	)
+	server_survivor.queue_free()
+	if is_instance_valid(server_departed):
+		server_departed.queue_free()
+	var server_rejoined: PlayerAvatar = (main.get("players") as Dictionary).get(22) as PlayerAvatar
+	if is_instance_valid(server_rejoined):
+		server_rejoined.queue_free()
+	await get_tree().process_frame
+	(main.get("players") as Dictionary).clear()
+	main.set("_dedicated_server", false)
+	main.set("_run_timer_started", false)
+	main.set("is_solo_mode", false)
+	main.set("_gate_open", false)
+	world.set_gate_open(false)
+
 	var hearts: Array = world.get("heart_nodes")
 	_expect(hearts.size() == 3, "El recorrido debe crear los tres coleccionables.")
 	world.call("set_heart_collected", 0)
