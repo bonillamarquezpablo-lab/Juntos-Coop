@@ -30,6 +30,7 @@ const COYOTE_SECONDS: float = 0.12
 const REMOTE_INTERPOLATION_DELAY_SECONDS: float = 0.085
 const REMOTE_MAX_EXTRAPOLATION_SECONDS: float = 0.04
 const REMOTE_TELEPORT_DISTANCE: float = 2.5
+const REMOTE_MAX_VISUAL_SPEED_FACTOR: float = 1.40
 const REMOTE_SNAPSHOT_CAPACITY: int = 8
 
 var health: int = MAX_HEALTH
@@ -406,15 +407,24 @@ func _update_remote_interpolation(delta: float) -> void:
 	var sample := _sample_remote_snapshot_at(render_time_usec)
 	if sample.is_empty():
 		return
-	var next_position: Vector3 = sample["position"]
-	var travelled := 0.0
-	if _remote_render_initialized:
-		travelled = Vector2(
-			next_position.x - _remote_render_position.x,
-			next_position.z - _remote_render_position.z
-		).length()
-	else:
+	var target_position: Vector3 = sample["position"]
+	if not _remote_render_initialized:
+		_remote_render_position = target_position
 		_remote_render_initialized = true
+
+	# A delayed or burst-arriving packet must never pull the visible avatar
+	# across a large distance in a single rendered frame. Normal running remains
+	# unaffected; the extra headroom only lets the avatar catch up after jitter.
+	var maximum_visual_step := RUN_SPEED * REMOTE_MAX_VISUAL_SPEED_FACTOR * maxf(delta, 0.0)
+	var correction := target_position - _remote_render_position
+	var next_position := target_position
+	if correction.length() > maximum_visual_step and maximum_visual_step > 0.0:
+		next_position = _remote_render_position + correction.normalized() * maximum_visual_step
+
+	var travelled := Vector2(
+		next_position.x - _remote_render_position.x,
+		next_position.z - _remote_render_position.z
+	).length()
 	_remote_render_position = next_position
 	_visual_root.global_position = next_position
 	_rendered_facing_yaw = float(sample["yaw"])
