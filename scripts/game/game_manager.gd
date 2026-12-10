@@ -436,6 +436,10 @@ func _on_connected_to_server() -> void:
 func _on_peer_connected(peer_id: int) -> void:
 	if not multiplayer.is_server() or players.size() >= MAX_PLAYERS:
 		return
+	if is_solo_mode and not _dedicated_server:
+		is_solo_mode = false
+		ObjectiveTracker.begin_level(true, world.HEART_POSITIONS.size())
+		ObjectiveTracker.restore_progress(_collected_hearts.size(), _gate_open, _victory_reached)
 	if _dedicated_server and not _run_timer_started:
 		_run_elapsed_seconds = 0.0
 		_run_timer_started = true
@@ -522,18 +526,110 @@ func _on_peer_disconnected(peer_id: int) -> void:
 		disconnected_player.queue_free()
 	players.erase(peer_id)
 	if is_instance_valid(hud):
-		hud.set_network_status("Tu compañero se ha desconectado. La sesión sigue abierta.")
+		hud.set_network_status("Tu compañero se ha desconectado. La partida sigue abierta; puedes continuar.")
 	if local_player == disconnected_player:
 		local_player = null
 	if _dedicated_server:
 		print("JUNTOS_SERVER: jugador %d desconectado." % peer_id)
+	elif players.size() <= 1 and is_instance_valid(local_player):
+		_enable_solo_recovery_mode()
+
+func _enable_solo_recovery_mode() -> void:
+	# Keep the world, checkpoints and collectibles in memory. Unlock the
+	# two-player gate so a single remaining player can finish the current run.
+	is_solo_mode = true
+	if not _gate_open:
+		_gate_open = true
+		world.set_gate_open(true)
+		_pad_visual_state = [true, true]
+		world.set_pad_active(0, true)
+		world.set_pad_active(1, true)
+	ObjectiveTracker.begin_level(false, world.HEART_POSITIONS.size())
+	ObjectiveTracker.restore_progress(_collected_hearts.size(), _gate_open, _victory_reached)
+	if is_instance_valid(hud):
+		hud.set_objective(ObjectiveTracker.get_active_summary())
+		hud.set_network_status("Modo de recuperación: sigues jugando sin perder la partida.")
 
 func _on_connection_failed() -> void:
 	NetworkSession.shutdown(false)
 	_restore_menu("No se pudo conectar. Comprueba la dirección, el código y la conexión.")
 
 func _on_server_disconnected() -> void:
-	_restore_menu("Se perdió la conexión con el servidor. Puedes volver a intentarlo.")
+	if _dedicated_server:
+		return
+
+	var previous_peer_id := multiplayer.get_unique_id()
+	var retained_local := local_player
+	if not is_instance_valid(retained_local):
+		retained_local = players.get(previous_peer_id) as PlayerAvatar
+	var retained_state: Dictionary = {}
+	if is_instance_valid(retained_local):
+		retained_state = {
+			"position": retained_local.global_position,
+			"velocity": retained_local.velocity,
+			"facing_yaw": retained_local.facing_yaw,
+			"health": retained_local.health,
+			"hit_reaction_weight": retained_local.hit_reaction_weight,
+			"hit_reaction_side": retained_local.hit_reaction_side
+		}
+
+	if NetworkSession.is_lan_client():
+		var promotion_result := NetworkSession.promote_lan_client_to_host()
+		if promotion_result == OK:
+			# Re-spawn through the new host's MultiplayerSpawner so future peers
+			# receive the migrated host avatar as part of the new session.
+			for player_value in players.values():
+				if is_instance_valid(player_value):
+					(player_value as Node).free()
+			players.clear()
+			local_player = null
+			var new_host_id := multiplayer.get_unique_id()
+			var migrated_player := player_spawner.spawn(new_host_id) as PlayerAvatar
+			if is_instance_valid(migrated_player):
+				_restore_migrated_player(migrated_player, retained_state)
+				local_player = migrated_player
+				_enable_solo_recovery_mode()
+				var addresses := NetworkSession.get_local_ipv4_addresses()
+				var address_text := " / ".join(addresses) if not addresses.is_empty() else "IP no disponible"
+				if is_instance_valid(hud):
+					hud.set_network_status("El anfitrión anterior se desconectó. Has conservado la partida y ahora eres anfitrión. Comparte %s · Puerto %d para que se reúna de nuevo." % [address_text, NetworkSession.LAN_PORT])
+				return
+
+	# Internet/server loss, or failed LAN promotion: keep the current local avatar
+	# and convert this device to an offline continuation instead of returning to menu.
+	NetworkSession.shutdown(false)
+	for peer_id: Variant in players.keys().duplicate():
+		var player_value: Node = players.get(peer_id)
+		if not is_instance_valid(player_value):
+			players.erase(peer_id)
+			continue
+		if player_value != retained_local:
+			player_value.queue_free()
+	players.clear()
+	if is_instance_valid(retained_local):
+		retained_local.set_session_authority(1)
+		retained_local.name = "Player_1"
+		players[1] = retained_local
+		local_player = retained_local
+	else:
+		var fallback_player := _spawn_player(1) as PlayerAvatar
+		fallback_player.position = _current_checkpoint_position + Vector3(-2.2, 0.0, 0.0)
+		fallback_player.set_checkpoint(_current_checkpoint_position)
+		add_child(fallback_player)
+		local_player = fallback_player
+	_enable_solo_recovery_mode()
+	if is_instance_valid(hud):
+		hud.set_network_status("Se perdió la conexión con el servidor. La partida sigue en este dispositivo; puedes continuar sin perder tu progreso.")
+
+func _restore_migrated_player(player: PlayerAvatar, state: Dictionary) -> void:
+	player.global_position = state.get("position", _current_checkpoint_position + Vector3(-2.2, 0.0, 0.0))
+	player.velocity = state.get("velocity", Vector3.ZERO)
+	player.facing_yaw = float(state.get("facing_yaw", 0.0))
+	player.health = int(state.get("health", PlayerAvatar.MAX_HEALTH))
+	player.hit_reaction_weight = float(state.get("hit_reaction_weight", 0.0))
+	player.hit_reaction_side = float(state.get("hit_reaction_side", 1.0))
+	player.set_checkpoint(_current_checkpoint_position)
+	player.set_session_authority(multiplayer.get_unique_id())
 
 func _on_network_status_changed(message: String) -> void:
 	if is_instance_valid(menu) and not _game_started:
