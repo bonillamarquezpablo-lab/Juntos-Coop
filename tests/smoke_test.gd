@@ -533,15 +533,13 @@ func _run_tests() -> void:
 	_expect(gameplay_hud.find_child("ScoreDisplay", true, false) is Label, "El HUD debe mostrar los puntos recogidos durante la partida.")
 	gameplay_hud.call("update_score", 50)
 	_expect((gameplay_hud.get("_score_label") as Label).text.contains("50"), "El marcador del HUD debe actualizarse al recoger puntos.")
-	_expect(gameplay_hud.find_child("ScoreDisplay", true, false) is Label, "El HUD debe mostrar los puntos recogidos durante la partida.")
-	gameplay_hud.call("update_score", 50)
-	_expect((gameplay_hud.get("_score_label") as Label).text.contains("50"), "El marcador del HUD debe actualizarse al recoger puntos.")
 	_expect(InventoryService.get_count(&"memory_fragment") == 0, "Una partida nueva debe empezar con el inventario vacío.")
 	_expect(ObjectiveTracker.get_active_objective().get("id") == &"collect_memories", "La práctica individual debe iniciar con el objetivo de recuperar recuerdos.")
 	var run_hud: GameHUD = main.get("hud") as GameHUD
 	run_hud.call("update_run_status", 65.0, 1, 2, 59.0, 40)
 	var run_status: Label = run_hud.get("_run_label") as Label
-	_expect(run_status.text.contains("01:05") and run_status.text.contains("00:59") and run_status.text.contains("40"), "El HUD debe mostrar tiempo, récord y puntuación.")
+	_expect(run_status.text.contains("01:05") and run_status.text.contains("00:59"), "El HUD debe mostrar el tiempo de la partida y el récord.")
+	_expect((run_hud.get("_score_label") as Label).text.contains("40"), "El estado de la partida debe actualizar también el marcador.")
 	run_hud.call("show_victory", 65.0, 2, 3, 59.0, "PLATA", 40)
 	_expect(run_hud.get("_status_label").text.contains("PLATA"), "La pantalla de resultado debe mostrar el rango obtenido.")
 	_expect(run_hud.get("_objective_label").text.contains("2/3"), "La pantalla de resultado debe mostrar cuántos coleccionables se consiguieron.")
