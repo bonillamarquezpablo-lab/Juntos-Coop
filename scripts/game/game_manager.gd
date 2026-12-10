@@ -26,6 +26,8 @@ var _dedicated_server: bool = false
 var _gate_open: bool = false
 var _collected_hearts: Dictionary = {}
 var _collected_pickups: Dictionary = {}
+var _collected_score_pickups: Dictionary = {}
+var _score_points: int = 0
 var _victory_reached: bool = false
 var _metric_timer: float = 0.0
 var _pad_visual_state: Array[bool] = [false, false]
@@ -59,6 +61,7 @@ func _ready() -> void:
 	_connect_network_signals()
 	world.checkpoint_activated.connect(_on_checkpoint_activated)
 	world.item_collected.connect(_on_world_item_collected)
+	world.score_pickup_collected.connect(_on_score_pickup_collected)
 	world.hazard_contact.connect(_on_hazard_contact)
 	world.world_build_progress.connect(_on_world_build_progress)
 	world.world_build_completed.connect(_on_world_build_completed, CONNECT_ONE_SHOT)
@@ -169,7 +172,7 @@ func _process(delta: float) -> void:
 			var snapshot: Dictionary = performance_monitor.get_snapshot()
 			hud.update_metrics(snapshot, players.size(), _collected_hearts.size())
 			var progress: Dictionary = GameProfile.get_level_progress(LEVEL_ID)
-			hud.update_run_status(_run_elapsed_seconds, _current_checkpoint_id, _collected_hearts.size(), float(progress.get("best_time_seconds", 0.0)))
+			hud.update_run_status(_run_elapsed_seconds, _current_checkpoint_id, _collected_hearts.size(), float(progress.get("best_time_seconds", 0.0)), _score_points)
 
 func _physics_process(_delta: float) -> void:
 	if not _game_started:
@@ -342,6 +345,8 @@ func _start_solo_from_profile(resume_saved_run: bool) -> void:
 	players.clear()
 	_collected_hearts.clear()
 	_collected_pickups.clear()
+	_collected_score_pickups.clear()
+	_score_points = GameProfile.get_score_points(LEVEL_ID) if resume_saved_run else 0
 	_gate_open = true
 	_victory_reached = false
 	_current_checkpoint_id = GameProfile.get_checkpoint_id(LEVEL_ID)
@@ -354,6 +359,8 @@ func _start_solo_from_profile(resume_saved_run: bool) -> void:
 			_collected_hearts[collectible_id] = true
 		for pickup_id: int in GameProfile.get_collected_pickup_ids(LEVEL_ID):
 			_collected_pickups[pickup_id] = true
+		for score_pickup_id: int in GameProfile.get_collected_score_pickup_ids(LEVEL_ID):
+			_collected_score_pickups[score_pickup_id] = true
 	InventoryService.clear()
 	if resume_saved_run:
 		InventoryService.restore(GameProfile.get_inventory_snapshot(LEVEL_ID))
@@ -362,10 +369,13 @@ func _start_solo_from_profile(resume_saved_run: bool) -> void:
 	ObjectiveTracker.restore_progress(_collected_hearts.size(), true, false)
 	world.reset_collectibles()
 	world.reset_item_pickups()
+	world.reset_score_pickups()
 	for collectible_id: Variant in _collected_hearts.keys():
 		world.set_heart_collected(int(collectible_id))
 	for pickup_id: Variant in _collected_pickups.keys():
 		world.set_item_collected(int(pickup_id))
+	for pickup_id: Variant in _collected_score_pickups.keys():
+		world.set_score_pickup_collected(int(pickup_id))
 	world.set_active_checkpoint(_current_checkpoint_id)
 	world.set_gate_open(true)
 	var player := _spawn_player(1) as PlayerAvatar
@@ -386,9 +396,12 @@ func _start_host() -> void:
 	players.clear()
 	_collected_hearts.clear()
 	_collected_pickups.clear()
+	_collected_score_pickups.clear()
+	_score_points = 0
 	InventoryService.clear()
 	world.reset_collectibles()
 	world.reset_item_pickups()
+	world.reset_score_pickups()
 	_current_checkpoint_id = 0
 	_current_checkpoint_position = DEFAULT_CHECKPOINT_POSITION
 	_run_elapsed_seconds = 0.0
@@ -428,6 +441,13 @@ func _on_connected_to_server() -> void:
 	_elapsed_save_timer = 0.0
 	_run_timer_started = true
 	InventoryService.clear()
+	_collected_hearts.clear()
+	_collected_pickups.clear()
+	_collected_score_pickups.clear()
+	_score_points = 0
+	world.reset_collectibles()
+	world.reset_item_pickups()
+	world.reset_score_pickups()
 	ObjectiveTracker.begin_level(true, world.HEART_POSITIONS.size())
 	is_solo_mode = false
 	_start_game_ui("Conectado. Esperando a que aparezca el otro jugador…")
@@ -464,7 +484,10 @@ func _send_game_snapshot(peer_id: int) -> void:
 	var collected_pickups := PackedInt32Array()
 	for pickup_id: Variant in _collected_pickups.keys():
 		collected_pickups.append(int(pickup_id))
-	rpc_id(peer_id, "apply_game_snapshot", _gate_open, collected, _victory_reached, _current_checkpoint_id, _current_checkpoint_position, _run_elapsed_seconds, collected_pickups, InventoryService.get_inventory())
+	var collected_score_pickups := PackedInt32Array()
+	for pickup_id: Variant in _collected_score_pickups.keys():
+		collected_score_pickups.append(int(pickup_id))
+	rpc_id(peer_id, "apply_game_snapshot", _gate_open, collected, _victory_reached, _current_checkpoint_id, _current_checkpoint_position, _run_elapsed_seconds, collected_pickups, InventoryService.get_inventory(), _score_points, collected_score_pickups)
 
 @rpc("authority", "call_remote", "reliable")
 func apply_game_snapshot(
@@ -475,7 +498,9 @@ func apply_game_snapshot(
 	checkpoint_position: Vector3 = DEFAULT_CHECKPOINT_POSITION,
 	elapsed_seconds: float = 0.0,
 	collected_pickups: PackedInt32Array = PackedInt32Array(),
-	inventory_snapshot: Dictionary = {}
+	inventory_snapshot: Dictionary = {},
+	score_points: int = 0,
+	collected_score_pickups: PackedInt32Array = PackedInt32Array()
 ) -> void:
 	_gate_open = gate_is_open
 	if ObjectiveTracker.get_objectives().is_empty():
@@ -491,8 +516,11 @@ func apply_game_snapshot(
 	world.set_gate_open(gate_is_open)
 	world.reset_collectibles()
 	world.reset_item_pickups()
+	world.reset_score_pickups()
 	_collected_hearts.clear()
 	_collected_pickups.clear()
+	_collected_score_pickups.clear()
+	_score_points = maxi(score_points, 0)
 	for heart_id: int in collected_hearts:
 		_collected_hearts[heart_id] = true
 		world.set_heart_collected(heart_id)
@@ -503,6 +531,11 @@ func apply_game_snapshot(
 		world.set_item_collected(pickup_id)
 		if not _dedicated_server:
 			GameProfile.record_item_pickup(pickup_id, LEVEL_ID)
+	for pickup_id: int in collected_score_pickups:
+		_collected_score_pickups[pickup_id] = true
+		world.set_score_pickup_collected(pickup_id)
+	if not _dedicated_server:
+		GameProfile.restore_score_state(_score_points, _score_pickup_ids_as_array(), LEVEL_ID)
 	InventoryService.restore(inventory_snapshot)
 	InventoryService.set_count(&"memory_fragment", _collected_hearts.size())
 	if not _dedicated_server:
@@ -518,9 +551,10 @@ func apply_game_snapshot(
 			var best_time := float(progress.get("best_time_seconds", _run_elapsed_seconds))
 			var collected_count := _collected_hearts.size()
 			var rank := "ORO" if collected_count >= 3 and _run_elapsed_seconds <= 180.0 else "PLATA" if collected_count >= 2 else "BRONCE"
-			hud.show_victory(_run_elapsed_seconds, collected_count, world.HEART_POSITIONS.size(), best_time, rank)
+			hud.show_victory(_run_elapsed_seconds, collected_count, world.HEART_POSITIONS.size(), best_time, rank, _score_points)
 		else:
 			hud.set_objective(ObjectiveTracker.get_active_summary())
+			hud.update_score(_score_points)
 
 func _on_peer_disconnected(peer_id: int) -> void:
 	var disconnected_player: Node = players.get(peer_id)
@@ -775,6 +809,36 @@ func _use_healing_item() -> void:
 	if is_instance_valid(hud):
 		hud.update_inventory(InventoryService.get_inventory())
 
+func _on_score_pickup_collected(body: Node3D, pickup_id: int, score_value: int) -> void:
+	if not is_instance_valid(body) or _collected_score_pickups.has(pickup_id):
+		return
+	if NetworkSession.is_active():
+		if not multiplayer.is_server():
+			return
+		rpc("apply_score_pickup", pickup_id, score_value)
+	else:
+		apply_score_pickup(pickup_id, score_value)
+
+@rpc("authority", "call_local", "reliable")
+func apply_score_pickup(pickup_id: int, score_value: int) -> void:
+	if _collected_score_pickups.has(pickup_id):
+		return
+	_collected_score_pickups[pickup_id] = true
+	_score_points += clampi(score_value, 1, 1000)
+	world.set_score_pickup_collected(pickup_id)
+	AudioManager.play_pickup()
+	if not _dedicated_server:
+		GameProfile.record_score_pickup(pickup_id, clampi(score_value, 1, 1000), LEVEL_ID)
+	if is_instance_valid(hud):
+		hud.update_score(_score_points)
+
+func _score_pickup_ids_as_array() -> Array[int]:
+	var result: Array[int] = []
+	for pickup_id: Variant in _collected_score_pickups.keys():
+		result.append(int(pickup_id))
+	result.sort()
+	return result
+
 func _on_world_item_collected(body: Node3D, item_id: StringName, pickup_id: int) -> void:
 	if not is_instance_valid(body) or _collected_pickups.has(pickup_id):
 		return
@@ -904,7 +968,7 @@ func apply_victory(elapsed_seconds: float = -1.0, collected_count: int = -1) -> 
 		best_time = float(progress.get("best_time_seconds", final_time))
 	var rank := "ORO" if final_collectibles >= 3 and final_time <= 180.0 else "PLATA" if final_collectibles >= 2 else "BRONCE"
 	if is_instance_valid(hud):
-		hud.show_victory(final_time, final_collectibles, world.HEART_POSITIONS.size(), best_time, rank)
+		hud.show_victory(final_time, final_collectibles, world.HEART_POSITIONS.size(), best_time, rank, _score_points)
 
 func _restore_menu(message: String) -> void:
 	if _game_started and not _victory_reached and not _dedicated_server:
@@ -926,6 +990,8 @@ func _restore_menu(message: String) -> void:
 	is_solo_mode = false
 	_gate_open = false
 	_collected_hearts.clear()
+	_collected_score_pickups.clear()
+	_score_points = 0
 	_victory_reached = false
 	_pad_visual_state = [false, false]
 	InventoryService.clear()
@@ -933,6 +999,7 @@ func _restore_menu(message: String) -> void:
 	world.set_active_checkpoint(_current_checkpoint_id)
 	world.set_gate_open(false)
 	world.reset_collectibles()
+	world.reset_score_pickups()
 	if not is_instance_valid(menu):
 		_build_menu()
 	menu.show_status(message)
