@@ -4,7 +4,7 @@ Juntos es una aventura cooperativa 3D para dos personas. Android es la plataform
 
 ## Recursos persistentes — 0.8.14
 
-Las texturas procedurales de terreno y caminos se guardan en el almacenamiento privado del teléfono después de generarse por primera vez. En los siguientes arranques se recuperan desde disco, se reconstruyen sus mipmaps y se mantienen en memoria durante la sesión. No dependen de Internet ni se descargan en mitad de la partida. La caché es pequeña y no modifica la calidad ni la densidad visual. La generación inicial sigue siendo necesaria la primera vez; la mejora de tiempo de arranque debe medirse en dispositivos físicos.
+Las texturas procedurales de terreno y caminos se generan durante la compilación y quedan incluidas en el APK. En la primera ejecución se copian a la caché privada del teléfono; los siguientes arranques las recuperan desde disco, reconstruyen mipmaps y las mantienen en memoria durante la sesión. No dependen de Internet ni se descargan durante la partida. El tamaño añadido es pequeño y no modifica la calidad ni la densidad visual. El ahorro real de arranque debe medirse en dispositivos físicos.
 
 ## Estado real de esta rama
 
