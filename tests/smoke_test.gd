@@ -112,6 +112,7 @@ func _run_tests() -> void:
 	_expect(is_instance_valid(world.get("moving_bar")), "El obstáculo móvil debe existir.")
 	var sun := world.get_node_or_null("Sun") as DirectionalLight3D
 	_expect(is_instance_valid(sun), "El mundo debe tener luz direccional.")
+	_expect(absf(float(world.call("get_environment_refresh_interval")) - 0.5) < 0.001, "El cielo y el ambiente deben refrescarse dos veces por segundo durante el ciclo día/noche.")
 	if is_instance_valid(sun):
 		_expect(sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "Las sombras deben usar dos cascadas para reducir trabajo en móviles.")
 		_expect(absf(sun.directional_shadow_max_distance - 38.0) < 0.1, "Las sombras lejanas deben limitarse al espacio de juego.")
@@ -248,7 +249,24 @@ func _run_tests() -> void:
 	_expect(is_instance_valid(cave_floor) and cave_floor.multimesh.instance_count >= 30, "La cueva debe incorporar formaciones agrupadas en el suelo.")
 	_expect(is_instance_valid(cave_ceiling) and cave_ceiling.multimesh.instance_count >= 30, "La cueva debe incorporar formaciones agrupadas en el techo.")
 	var mountain_peaks := world.get_node_or_null("MountainPeaks") as MultiMeshInstance3D
-	_expect(is_instance_valid(mountain_peaks) and mountain_peaks.multimesh.instance_count >= 36, "La región de montaña debe crear un perfil reconocible de cumbres.")
+	_expect(is_instance_valid(mountain_peaks) and mountain_peaks.multimesh.instance_count == 38, "La región de montaña debe conservar las 38 cumbres visibles.")
+	var mountain_peak_collision := world.get_node_or_null("MountainPeakCollision") as StaticBody3D
+	var mountain_peak_shape_node := mountain_peak_collision.get_node_or_null("BatchedCollisionShape") as CollisionShape3D if is_instance_valid(mountain_peak_collision) else null
+	var mountain_peak_shape := mountain_peak_shape_node.shape as ConcavePolygonShape3D if is_instance_valid(mountain_peak_shape_node) else null
+	_expect(is_instance_valid(mountain_peak_shape) and mountain_peak_shape.get_faces().size() >= 1596, "Las 38 cumbres deben tener una colisión agrupada de bajo detalle.")
+	if is_instance_valid(mountain_peak_collision):
+		_expect(mountain_peak_collision.collision_layer == PhysicsLayers.WORLD and mountain_peak_collision.collision_mask == PhysicsLayers.PLAYER, "Las cumbres deben usar las capas físicas WORLD/PLAYER.")
+	if is_instance_valid(mountain_peaks):
+		var ramp_start := Vector2(270.0, -288.0)
+		var ramp_end := Vector2(270.0, -532.0)
+		var ramp_delta := ramp_end - ramp_start
+		for peak_index in range(mountain_peaks.multimesh.instance_count):
+			var peak_transform := mountain_peaks.multimesh.get_instance_transform(peak_index)
+			var peak_point := Vector2(peak_transform.origin.x, peak_transform.origin.z)
+			var ramp_t := clampf((peak_point - ramp_start).dot(ramp_delta) / ramp_delta.length_squared(), 0.0, 1.0)
+			var nearest_ramp_point := ramp_start + ramp_delta * ramp_t
+			var ramp_clearance := peak_transform.basis.x.length() + 7.95
+			_expect(peak_point.distance_to(nearest_ramp_point) >= ramp_clearance, "Las colisiones de las cumbres no deben invadir el corredor de la rampa.")
 	_expect(world.get_node_or_null("OceanSurface") is MeshInstance3D, "La costa debe incluir una superficie de agua animada.")
 	_expect(world.get_node_or_null("DepthsEntranceArch") is MeshInstance3D and world.get_node_or_null("DepthsRoof") is StaticBody3D, "Las profundidades deben tener una entrada visible y un túnel con colisión.")
 	# Large-scale exploration checks: the regions must no longer cluster around camp.
@@ -262,10 +280,29 @@ func _run_tests() -> void:
 	_expect(absf(forest_center.x + 270.0) < 0.01 and absf(mountains_center.x - 270.0) < 0.01, "Los biomas deben conservar sus nuevas coordenadas de exploración.")
 	_expect(world.get_node_or_null("ForestAncientOak") is Node3D, "El bosque debe tener un punto de referencia reconocible.")
 	_expect(world.get_node_or_null("MountainWatchtower") is Node3D, "La cumbre debe tener un mirador visible.")
+	var mountain_tower_collision := world.get_node_or_null("MountainWatchtower/MountainTowerCollision") as StaticBody3D
+	var mountain_tower_shape_node := mountain_tower_collision.get_node_or_null("CylinderCollisionShape") as CollisionShape3D if is_instance_valid(mountain_tower_collision) else null
+	var mountain_tower_shape := mountain_tower_shape_node.shape as CylinderShape3D if is_instance_valid(mountain_tower_shape_node) else null
+	_expect(is_instance_valid(mountain_tower_shape) and absf(mountain_tower_shape.radius - 4.5) < 0.01, "La base del mirador debe tener colisión cilíndrica.")
+	if is_instance_valid(mountain_tower_collision):
+		_expect(mountain_tower_collision.collision_layer == PhysicsLayers.WORLD and mountain_tower_collision.collision_mask == PhysicsLayers.PLAYER, "El mirador debe usar las capas físicas WORLD/PLAYER.")
 	var mountain_ramp := world.get_node_or_null("MountainClimbRamp") as StaticBody3D
 	_expect(is_instance_valid(mountain_ramp) and mountain_ramp.rotation.x > 0.15, "La montaña debe incorporar una ruta física ascendente.")
 	_expect(world.get_node_or_null("MountainSummitPlatform") is StaticBody3D, "La ruta de montaña debe terminar en una plataforma transitable.")
 	_expect(world.get_node_or_null("CoastLighthouse") is Node3D, "La costa debe tener un faro como hito de orientación.")
+	var coast_tower_collision := world.get_node_or_null("CoastLighthouse/CoastTowerCollision") as StaticBody3D
+	var coast_tower_shape_node := coast_tower_collision.get_node_or_null("CylinderCollisionShape") as CollisionShape3D if is_instance_valid(coast_tower_collision) else null
+	var coast_tower_shape := coast_tower_shape_node.shape as CylinderShape3D if is_instance_valid(coast_tower_shape_node) else null
+	_expect(is_instance_valid(coast_tower_shape) and absf(coast_tower_shape.height - 18.0) < 0.01, "El fuste del faro debe tener colisión cilíndrica a toda su altura.")
+	if is_instance_valid(coast_tower_collision):
+		_expect(coast_tower_collision.collision_layer == PhysicsLayers.WORLD and coast_tower_collision.collision_mask == PhysicsLayers.PLAYER, "El faro debe usar las capas físicas WORLD/PLAYER.")
+	for tent_name in ["CampTentNorth", "CampTentEast", "CampShelter"]:
+		var tent_collision := world.get_node_or_null("%s/%sCollision" % [tent_name, tent_name]) as StaticBody3D
+		var tent_shape_node := tent_collision.get_node_or_null("BatchedCollisionShape") as CollisionShape3D if is_instance_valid(tent_collision) else null
+		var tent_shape := tent_shape_node.shape as ConcavePolygonShape3D if is_instance_valid(tent_shape_node) else null
+		_expect(is_instance_valid(tent_shape) and tent_shape.get_faces().size() >= 60, "Cada tienda del campamento debe tener una colisión sencilla acorde a su cubierta.")
+		if is_instance_valid(tent_collision):
+			_expect(tent_collision.collision_layer == PhysicsLayers.WORLD and tent_collision.collision_mask == PhysicsLayers.PLAYER, "Las tiendas deben usar las capas físicas WORLD/PLAYER.")
 	_expect(world.get_node_or_null("DepthsLowerHall") is Node3D and world.get_node_or_null("DepthsBranchRoof") is StaticBody3D, "Las profundidades deben incluir una galería lateral bajo techo.")
 	var game_camera := main.get_node_or_null("GameCamera") as Camera3D
 	_expect(is_instance_valid(game_camera) and game_camera.far >= 1200.0, "La cámara debe poder representar la nueva extensión del mundo.")
