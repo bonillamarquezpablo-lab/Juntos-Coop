@@ -1,7 +1,7 @@
 # Auditoría técnica actual de Juntos
 
 Rama auditada: `feat/persistent-gameplay-foundation` (PR #5).
-Fecha de actualización: 9 de diciembre de 2026.
+Fecha de actualización: 10 de diciembre de 2026.
 Esta es una revisión del código de la rama, no una certificación de publicación.
 
 ## Sistemas implementados en código
@@ -35,6 +35,13 @@ Esta es una revisión del código de la rama, no una certificación de publicaci
 - La telemetría del HUD se actualiza cada 500 ms, no cada fotograma.
 - Vegetación estática mediante MultiMesh y materiales compartidos.
 - No se reduce la calidad gráfica de forma automática.
+
+## Ajustes de experiencia móvil — 0.8.4
+
+- Sprint del HUD: acción de toque alterno, con prioridad de hit-test frente al joystick para evitar solapamientos en pantallas estrechas.
+- Locomoción: ciclo de marcha/carrera ligado a la distancia real, más tiempo de apoyo en marcha, elevación y longitud de zancada ampliadas y movimiento secundario de torso, cabeza, hombros y codos.
+- Iluminación: actualización de cielo/ambiente del ciclo de día reducida a 2 Hz; en un ciclo de 30 minutos, el paso de 0,5 s no produce saltos perceptibles. Se mantiene una sola luz direccional con dos cascadas dinámicas; se recalibran contraste ambiental, energía solar y suavidad de sombra.
+- La CI cubre el comportamiento de sprint por toque y la cadencia de zancada. No mide GPU ni FPS reales de un dispositivo físico.
 
 ## Limitaciones importantes
 
