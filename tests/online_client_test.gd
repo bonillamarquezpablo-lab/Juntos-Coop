@@ -89,7 +89,10 @@ func _run_online_test() -> void:
 	var expected_facing_yaw := atan2(-0.65, 0.75)
 	var remote_visual := remote_player.get_node("VisualRoot") as Node3D
 	var previous_rendered_position := remote_visual.global_position
+	var previous_render_time_usec := Time.get_ticks_usec()
 	var maximum_render_step := 0.0
+	var maximum_render_speed := 0.0
+	var maximum_frame_interval := 0.0
 	var movement_window := get_tree().create_timer(1.0)
 	while movement_window.time_left > 0.0:
 		if remote_player.locomotion_speed > 0.5 and (remote_player.animation_state == &"Walk" or remote_player.animation_state == &"Run"):
@@ -98,8 +101,14 @@ func _run_online_test() -> void:
 		var visual_yaw_error := absf(wrapf(remote_visual.rotation.y - remote_player.facing_yaw + PI, 0.0, TAU) - PI)
 		if replicated_yaw_error < 0.35 and visual_yaw_error < 0.08:
 			remote_facing_seen = true
-		maximum_render_step = maxf(maximum_render_step, remote_visual.global_position.distance_to(previous_rendered_position))
+		var sample_time_usec := Time.get_ticks_usec()
+		var frame_interval := maxf(float(sample_time_usec - previous_render_time_usec) / 1000000.0, 0.001)
+		var render_step := remote_visual.global_position.distance_to(previous_rendered_position)
+		maximum_render_step = maxf(maximum_render_step, render_step)
+		maximum_render_speed = maxf(maximum_render_speed, render_step / frame_interval)
+		maximum_frame_interval = maxf(maximum_frame_interval, frame_interval)
 		previous_rendered_position = remote_visual.global_position
+		previous_render_time_usec = sample_time_usec
 		await get_tree().process_frame
 	hud.move_vector = Vector2.ZERO
 	if not remote_locomotion_seen:
@@ -114,8 +123,12 @@ func _run_online_test() -> void:
 		await get_tree().create_timer(1.1).timeout
 		get_tree().quit(1)
 		return
-	if maximum_render_step > 0.36:
-		push_error("JUNTOS_ONLINE_TEST: el avatar renderizado pegó un salto de %.3f m entre fotogramas; se esperaba interpolación suave." % maximum_render_step)
+	var maximum_allowed_render_speed := PlayerAvatar.RUN_SPEED * 1.50
+	if maximum_render_speed > maximum_allowed_render_speed:
+		push_error(
+			"JUNTOS_ONLINE_TEST: velocidad visual excesiva %.2f m/s (máximo %.2f m/s; paso %.3f m; intervalo %.3f s)."
+			% [maximum_render_speed, maximum_allowed_render_speed, maximum_render_step, maximum_frame_interval]
+		)
 		NetworkSession.shutdown(false)
 		await get_tree().create_timer(1.1).timeout
 		get_tree().quit(1)
