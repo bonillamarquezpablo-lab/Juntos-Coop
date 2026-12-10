@@ -597,8 +597,9 @@ func _build_character() -> void:
 	var right_shoulder := _add_limb_segment(right_clavicle, "RightShoulder", "RightUpperArm", Vector3(0.18, 0.0, -0.015), 0.105, 0.44, accent_material)
 	var left_elbow := _add_limb_segment(left_shoulder, "LeftElbow", "LeftForearm", Vector3(0.0, -0.42, 0.0), 0.085, 0.38, skin_material)
 	var right_elbow := _add_limb_segment(right_shoulder, "RightElbow", "RightForearm", Vector3(0.0, -0.42, 0.0), 0.085, 0.38, skin_material)
-	var left_hand_rig := _add_hand(left_elbow, "LeftHand", skin_material)
-	var right_hand_rig := _add_hand(right_elbow, "RightHand", skin_material)
+	# Mirror the hand anatomy so both thumbs angle toward the body's centre.
+	var left_hand_rig := _add_hand(left_elbow, "LeftHand", skin_material, -1.0)
+	var right_hand_rig := _add_hand(right_elbow, "RightHand", skin_material, 1.0)
 	var left_wrist: Node3D = left_hand_rig["wrist"]
 	var right_wrist: Node3D = right_hand_rig["wrist"]
 	var left_fingers: Array[Dictionary] = []
