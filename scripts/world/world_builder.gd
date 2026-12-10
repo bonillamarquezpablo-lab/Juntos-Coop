@@ -474,9 +474,9 @@ func _update_day_night() -> void:
 	var night := 1.0 - daylight
 	var dusk := 1.0 - _smooth_transition(0.04, 0.48, absf(sun_height))
 	_sun_light.light_color = Color("#fff1d9").lerp(Color("#ffad78"), dusk)
-	_sun_light.light_energy = 1.38 * daylight
+	_sun_light.light_energy = 1.12 * daylight
 	_sun_light.visible = daylight > 0.005
-	_moon_light.light_energy = 0.14 * night
+	_moon_light.light_energy = 0.11 * night
 	_moon_light.visible = night > 0.08
 
 	var sky_top := Color("#101d33").lerp(Color("#527d91"), daylight)
@@ -488,8 +488,8 @@ func _update_day_night() -> void:
 	_sky_material.sky_horizon_color = sky_horizon.lerp(Color("#df875b"), dusk_mix)
 	_sky_material.ground_bottom_color = ground_bottom
 	_sky_material.ground_horizon_color = ground_horizon.lerp(Color("#765447"), dusk_mix)
-	_environment.ambient_light_color = Color("#52627a").lerp(Color("#c2cbd4"), daylight).lerp(Color("#e1ad87"), dusk_mix)
-	_environment.ambient_light_energy = lerpf(0.20, 0.54, daylight)
+	_environment.ambient_light_color = Color("#52627a").lerp(Color("#aab8c0"), daylight).lerp(Color("#d59a76"), dusk_mix)
+	_environment.ambient_light_energy = lerpf(0.14, 0.36, daylight)
 	_environment.fog_light_color = _sky_material.sky_horizon_color
 
 func _smooth_transition(edge_start: float, edge_end: float, value: float) -> float:
