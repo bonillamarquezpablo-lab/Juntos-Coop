@@ -62,6 +62,11 @@ func _run_tests() -> void:
 	_expect(GameProfile.get_collected_pickup_ids(profile_test_id).has(1), "El perfil debe restaurar los objetos ya recogidos.")
 	GameProfile.set_inventory_item_count(&"healing_herb", 1, profile_test_id)
 	_expect(int(GameProfile.get_inventory_snapshot(profile_test_id).get("healing_herb", 0)) == 1, "El inventario debe persistir los objetos del nivel.")
+	_expect(GameProfile.record_score_pickup(3, 10, profile_test_id) == 10, "Recoger una ficha debe sumar diez puntos al marcador persistente.")
+	_expect(GameProfile.get_collected_score_pickup_ids(profile_test_id).has(3), "El perfil debe recordar qué fichas de puntuación ya se recogieron.")
+	_expect(GameProfile.record_score_pickup(3, 10, profile_test_id) == 10, "Una ficha ya recogida no debe volver a sumar puntos.")
+	GameProfile.restore_score_state(30, [1, 4], profile_test_id)
+	_expect(GameProfile.get_score_points(profile_test_id) == 30 and GameProfile.get_collected_score_pickup_ids(profile_test_id).size() == 2, "El perfil debe restaurar el marcador y las fichas recogidas al continuar.")
 	_expect(GameProfile.record_collectible(2, profile_test_id), "El nuevo recorrido debe permitir volver a recoger los recuerdos.")
 	_expect(not GameProfile.record_collectible(2, profile_test_id), "El perfil no debe duplicar coleccionables.")
 	GameProfile.save_elapsed_seconds(45.0, profile_test_id)
@@ -259,6 +264,12 @@ func _run_tests() -> void:
 	_expect(not item_pickups[0].visible, "Recoger un objeto debe ocultar su pickup físico.")
 	world.call("reset_item_pickups")
 	_expect(item_pickups[0].visible, "Reiniciar la partida debe reponer los objetos del escenario.")
+	var score_pickups: Dictionary = world.get("score_pickups")
+	_expect(score_pickups.size() == WorldBuilder.SCORE_PICKUP_POSITIONS.size() and score_pickups.size() >= 15, "El mapa debe repartir fichas de puntuación por las rutas principales.")
+	world.call("set_score_pickup_collected", 0)
+	_expect(not (score_pickups[0] as Area3D).visible, "Recoger una ficha debe retirarla del escenario.")
+	world.call("reset_score_pickups")
+	_expect((score_pickups[0] as Area3D).visible, "Una partida nueva debe reponer las fichas de puntuación.")
 	var checkpoint_areas: Array = world.get("checkpoint_areas")
 	_expect(checkpoint_areas.size() == 2, "El recorrido debe crear dos puntos de control físicos.")
 	world.call("set_active_checkpoint", 2)
@@ -292,9 +303,10 @@ func _run_tests() -> void:
 	_expect(is_instance_valid(natural_environment) and natural_environment.environment.fog_enabled, "El entorno debe añadir profundidad atmosférica ligera.")
 	_expect(get_viewport().use_hdr_2d, "El viewport activo debe usar buffers HDR de precisión completa en el renderizador móvil.")
 	_expect(natural_environment.environment.glow_enabled, "El entorno debe habilitar un bloom discreto para luces y emisivos.")
-	_expect(absf(natural_environment.environment.glow_hdr_threshold - 0.9) < 0.01, "El umbral de bloom debe adaptarse al rango interno del renderizador móvil.")
-	_expect(absf(natural_environment.environment.glow_intensity - 1.5) < 0.01, "La intensidad de bloom debe compensar el rango HDR móvil reducido.")
-	_expect(natural_environment.environment.get_glow_level(2) <= 0.25, "El bloom debe mantener un halo controlado y no lavar la escena.")
+	_expect(absf(natural_environment.environment.glow_hdr_threshold - 1.05) < 0.01, "El umbral de bloom debe dejar de iluminar materiales normales.")
+	_expect(absf(natural_environment.environment.glow_intensity - 0.68) < 0.01, "El bloom debe mantenerse contenido para evitar una imagen quemada.")
+	_expect(natural_environment.environment.get_glow_level(2) <= 0.15, "El bloom debe mantener un halo pequeño y no lavar la escena.")
+	_expect(natural_environment.environment.tonemap_exposure < 0.95 and natural_environment.environment.tonemap_white > 1.2, "La exposición debe proteger las altas luces y conservar detalle.")
 	_expect(natural_environment.environment.reflected_light_source == Environment.REFLECTION_SOURCE_SKY, "Los materiales deben reflejar el cielo dinámico del ciclo día/noche.")
 	var coast_probe := world.get_node_or_null("CoastReflectionProbe") as ReflectionProbe
 	_expect(is_instance_valid(coast_probe), "La costa debe disponer de un probe de reflejos local.")
@@ -307,7 +319,7 @@ func _run_tests() -> void:
 	_expect(natural_environment.environment.ambient_light_sky_contribution < 0.65, "La luz ambiental debe conservar contraste y no aplanar las sombras.")
 	_expect(natural_environment.environment.ambient_light_energy <= 0.65, "La luz ambiente debe conservar detalle en luces y sombras.")
 	_expect(natural_environment.environment.tonemap_mode == Environment.TONE_MAPPER_FILMIC, "La escena debe usar tonemapping filmic para comprimir altas luces.")
-	_expect(natural_environment.environment.adjustment_enabled and natural_environment.environment.adjustment_contrast >= 1.04 and natural_environment.environment.adjustment_saturation >= 1.05, "La corrección de color debe reforzar contraste y color sin añadir luces dinámicas.")
+	_expect(natural_environment.environment.adjustment_enabled and natural_environment.environment.adjustment_contrast >= 1.02 and natural_environment.environment.adjustment_saturation >= 1.01, "La corrección de color debe mantener contraste moderado y saturación natural.")
 	var quality_sun := world.get_node_or_null("Sun") as DirectionalLight3D
 	_expect(is_instance_valid(quality_sun) and quality_sun.shadow_enabled, "La luz solar direccional debe proyectar sombras.")
 	_expect(quality_sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS and quality_sun.directional_shadow_max_distance >= 36.0, "Las sombras deben conservar dos cascadas móviles con alcance útil.")
@@ -361,6 +373,13 @@ func _run_tests() -> void:
 	var forest_tree_collision_shape := forest_tree_collision_node.shape as ConcavePolygonShape3D if is_instance_valid(forest_tree_collision_node) else null
 	_expect(is_instance_valid(forest_tree_collision), "Los troncos del bosque deben bloquear físicamente el paso.")
 	_expect(is_instance_valid(forest_tree_collision_shape) and forest_tree_collision_shape.get_faces().size() >= 46080, "Los 480 troncos y el roble deben compartir una malla de colisión estática completa.")
+	var forest_canopy_collision := world.get_node_or_null("ForestCanopyCollision") as StaticBody3D
+	var forest_canopy_shape_node := forest_canopy_collision.get_node_or_null("BatchedCollisionShape") as CollisionShape3D if is_instance_valid(forest_canopy_collision) else null
+	var forest_canopy_shape := forest_canopy_shape_node.shape as ConcavePolygonShape3D if is_instance_valid(forest_canopy_shape_node) else null
+	_expect(is_instance_valid(forest_canopy_shape) and forest_canopy_shape.get_faces().size() >= 11544, "Las copas de los árboles, incluido el roble antiguo, deben impedir que el personaje se introduzca dentro.")
+	if is_instance_valid(forest_canopy_collision):
+		_expect(forest_canopy_collision.collision_layer == PhysicsLayers.WORLD and forest_canopy_collision.collision_mask == PhysicsLayers.PLAYER, "La colisión de las copas debe bloquear a los jugadores sin crear cuerpos por árbol.")
+		_expect(forest_canopy_collision.get_child_count() == 1, "Las copas deben compartir un único cuerpo estático agrupado.")
 	if is_instance_valid(forest_tree_collision):
 		_expect(forest_tree_collision.collision_layer == PhysicsLayers.WORLD and forest_tree_collision.collision_mask == PhysicsLayers.PLAYER, "La colisión del bosque debe interactuar con los jugadores mediante las capas físicas correctas.")
 		_expect(forest_tree_collision.get_child_count() == 1, "La colisión agrupada del bosque debe usar un solo shape, no cientos de cuerpos independientes.")
@@ -484,7 +503,7 @@ func _run_tests() -> void:
 		for _slow_frame in range(120):
 			adaptive_quality.call("_process", 0.020)
 		var reduced_scale := get_viewport().scaling_3d_scale
-		_expect(reduced_scale < 1.0 and reduced_scale >= 0.92, "La resolución 3D debe reducirse de forma limitada cuando los fotogramas superan el presupuesto.")
+		_expect(reduced_scale < 1.0 and reduced_scale >= 0.88, "La resolución 3D debe poder bajar de forma gradual cuando el móvil mantiene caídas de fotogramas.")
 		for _stable_frame in range(240):
 			adaptive_quality.call("_process", 1.0 / 60.0)
 		_expect(get_viewport().scaling_3d_scale >= reduced_scale, "La resolución 3D debe recuperarse cuando vuelve el margen de rendimiento.")
@@ -504,6 +523,9 @@ func _run_tests() -> void:
 	var gameplay_hud: GameHUD = main.get("hud") as GameHUD
 	_expect(gameplay_hud.find_child("HealthBar", true, false) is ProgressBar, "El HUD debe mostrar la vida del personaje.")
 	_expect(gameplay_hud.find_child("UseHerbButton", true, false) is Button, "El inventario debe ofrecer el uso de hierbas medicinales cuando estén disponibles.")
+	_expect(gameplay_hud.find_child("ScoreDisplay", true, false) is Label, "El HUD debe mostrar los puntos recogidos durante la partida.")
+	gameplay_hud.call("update_score", 50)
+	_expect((gameplay_hud.get("_score_label") as Label).text.contains("50"), "El marcador del HUD debe actualizarse al recoger puntos.")
 	_expect(InventoryService.get_count(&"memory_fragment") == 0, "Una partida nueva debe empezar con el inventario vacío.")
 	_expect(ObjectiveTracker.get_active_objective().get("id") == &"collect_memories", "La práctica individual debe iniciar con el objetivo de recuperar recuerdos.")
 	var run_hud: GameHUD = main.get("hud") as GameHUD
@@ -536,8 +558,21 @@ func _run_tests() -> void:
 	var hud: GameHUD = main.get("hud") as GameHUD
 	_expect(player.collision_layer == PhysicsLayers.PLAYER, "El jugador debe usar una capa física propia.")
 	_expect(player.collision_mask == PhysicsLayers.WORLD, "El jugador debe colisionar con el mundo, no con el otro avatar.")
+	_expect(player.safe_margin >= 0.03 and player.max_slides >= 12, "El cuerpo debe tener margen y pasos de resolución suficientes para no atravesar obstáculos.")
 	var physical_ground := world.get_node_or_null("WorldGround") as StaticBody3D
 	_expect(is_instance_valid(physical_ground) and physical_ground.collision_layer == PhysicsLayers.WORLD, "El suelo debe pertenecer a la capa física del mundo.")
+	var saved_collision_transform := player.global_transform
+	player.velocity = Vector3.ZERO
+	player.global_transform = Transform3D(Basis.IDENTITY, Vector3(-316.0, 0.0, 255.0))
+	await get_tree().physics_frame
+	var depth_wall_blocks_player := player.test_move(player.global_transform, Vector3(-8.0, 0.0, 0.0))
+	_expect(depth_wall_blocks_player, "Un muro físico del mapa debe detener al jugador y no permitir atravesarlo.")
+	player.global_transform = Transform3D(Basis.IDENTITY, Vector3(-257.0, 14.725, -220.0))
+	await get_tree().physics_frame
+	var oak_canopy_blocks_player := player.test_move(player.global_transform, Vector3(-6.0, 0.0, 0.0))
+	_expect(oak_canopy_blocks_player, "La copa del roble debe detener un salto y evitar que el personaje quede dentro del árbol.")
+	player.global_transform = saved_collision_transform
+	await get_tree().physics_frame
 	var moving_obstacle := world.get("moving_bar") as AnimatableBody3D
 	_expect(is_instance_valid(moving_obstacle) and moving_obstacle.collision_layer == PhysicsLayers.WORLD, "El obstáculo móvil debe permanecer en la capa del mundo.")
 	_expect(moving_obstacle.collision_mask == PhysicsLayers.PLAYER, "El obstáculo móvil debe resolver el contacto con los jugadores.")
@@ -552,6 +587,9 @@ func _run_tests() -> void:
 	for pickup_sensor_value in pickup_sensor_map.values():
 		var pickup_sensor := pickup_sensor_value as Area3D
 		_expect(is_instance_valid(pickup_sensor) and pickup_sensor.collision_mask == PhysicsLayers.PLAYER, "Los objetos recogibles deben detectar la capa del jugador.")
+	for score_sensor_value in score_pickups.values():
+		var score_sensor := score_sensor_value as Area3D
+		_expect(is_instance_valid(score_sensor) and score_sensor.collision_mask == PhysicsLayers.PLAYER, "Las fichas de puntuación deben detectar la capa del jugador.")
 	var forward_at_zero: Vector3 = player.camera_relative_direction(Vector2(0.0, -1.0), 0.0)
 	var right_at_zero: Vector3 = player.camera_relative_direction(Vector2(1.0, 0.0), 0.0)
 	var forward_at_quarter_turn: Vector3 = player.camera_relative_direction(Vector2(0.0, -1.0), PI * 0.5)
