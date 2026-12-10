@@ -83,6 +83,8 @@ func _build_level() -> void:
 	_report_build_progress(0.02, "Preparando los recursos del terreno")
 	var ground_material := _material(Color("#b2c5a5"), 0.94)
 	ground_material.albedo_texture = _build_ground_texture()
+	_report_build_progress(0.04, "Guardando los materiales del terreno")
+	await get_tree().process_frame
 	ground_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	ground_material.uv1_scale = Vector3(22.0, 22.0, 1.0)
 	var path_material := _material(Color("#b8a987"), 0.88)
@@ -221,7 +223,6 @@ func _build_level() -> void:
 	_report_build_progress(0.98, "Calentando gráficos y materiales")
 	for _warmup_frame in range(3):
 		await get_tree().process_frame
-		await RenderingServer.frame_post_draw
 	is_world_ready = true
 	set_process(true)
 	set_physics_process(true)
