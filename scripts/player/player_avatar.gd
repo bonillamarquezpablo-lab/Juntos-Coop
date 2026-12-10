@@ -402,6 +402,30 @@ func _sample_remote_snapshot_at(render_time_usec: int, snapshots: Array[Dictiona
 		}
 	return latest
 
+func _limit_remote_visual_step(current_position: Vector3, target_position: Vector3, delta: float) -> Vector3:
+	var safe_delta := maxf(delta, 0.0)
+	var horizontal := Vector2(
+		target_position.x - current_position.x,
+		target_position.z - current_position.z
+	)
+	var maximum_horizontal_step := RUN_SPEED * REMOTE_MAX_VISUAL_SPEED_FACTOR * safe_delta
+	if horizontal.length() > maximum_horizontal_step and maximum_horizontal_step > 0.0:
+		horizontal = horizontal.normalized() * maximum_horizontal_step
+
+	# Falling can be much faster than running. Limit it independently so a
+	# smooth horizontal correction never makes an airborne avatar appear to float.
+	var maximum_vertical_step := MAX_FALL_SPEED * 1.15 * safe_delta
+	var vertical := clampf(
+		target_position.y - current_position.y,
+		-maximum_vertical_step,
+		maximum_vertical_step
+	)
+	return Vector3(
+		current_position.x + horizontal.x,
+		current_position.y + vertical,
+		current_position.z + horizontal.y
+	)
+
 func _update_remote_interpolation(delta: float) -> void:
 	_capture_remote_snapshot()
 	if _remote_snapshot_buffer.is_empty():
@@ -416,14 +440,9 @@ func _update_remote_interpolation(delta: float) -> void:
 		_remote_render_initialized = true
 
 	# A delayed or burst-arriving packet must never pull the visible avatar
-	# across a large distance in a single rendered frame. Normal running remains
-	# unaffected; the extra headroom only lets the avatar catch up after jitter.
-	var maximum_visual_step := RUN_SPEED * REMOTE_MAX_VISUAL_SPEED_FACTOR * maxf(delta, 0.0)
-	var correction := target_position - _remote_render_position
-	var next_position := target_position
-	if correction.length() > maximum_visual_step and maximum_visual_step > 0.0:
-		next_position = _remote_render_position + correction.normalized() * maximum_visual_step
-
+	# across a large distance in a single rendered frame. Horizontal travel is
+	# bounded by run speed while falls retain their much higher natural speed.
+	var next_position := _limit_remote_visual_step(_remote_render_position, target_position, delta)
 	var travelled := Vector2(
 		next_position.x - _remote_render_position.x,
 		next_position.z - _remote_render_position.z
