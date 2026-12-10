@@ -7,7 +7,8 @@
 - Separa el render del avatar remoto de la posición física replicada: el root conserva los datos de red y el rig visible sigue una trayectoria suavizada a la frecuencia de pantalla.
 - Conserva posiciones y velocidades como replicación continua no fiable a 30 Hz; anima estado, salud y cambios discretos mediante sincronización fiable solo al cambiar.
 - Reduce la cola máxima de paquetes WebSocket de 256 a 64 para limitar la latencia acumulada si el receptor se retrasa.
-- Si se desconecta el compañero, la partida permanece abierta y permite continuar en modo individual sin perder checkpoint, coleccionables ni inventario.
+- Si se desconecta el compañero, la partida permanece abierta y permite continuar en modo individual sin perder checkpoint, coleccionables ni inventario, tanto en LAN como con servidor dedicado.
+- Si vuelve a entrar el compañero, se recupera el modo cooperativo sin borrar el progreso acumulado.
 - Si desaparece el anfitrión LAN, el cliente superviviente intenta convertirse automáticamente en el nuevo anfitrión y conserva posición y estado del mundo; muestra la nueva IP para que el otro jugador pueda volver a entrar.
 - Si cae un servidor online, el cliente continúa localmente en vez de volver al menú.
 - Añade pruebas de interpolación, modos de replicación y estabilidad del avatar renderizado. Android pasa a 0.8.20/build 39; iOS no se modifica.
