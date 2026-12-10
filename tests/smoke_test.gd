@@ -583,9 +583,20 @@ func _run_tests() -> void:
 	_expect(is_instance_valid(oak_trunk_shape) and absf(oak_trunk_shape.radius - 1.8) < 0.01, "El roble antiguo debe usar una colisión convexa sencilla y fiable para su tronco.")
 	var saved_collision_transform := player.global_transform
 	var regional_trunks := world.get_node_or_null("ForestRegionTrunks") as MultiMeshInstance3D
-	if is_instance_valid(regional_trunks) and regional_trunks.multimesh.instance_count > 0:
-		var sample_trunk_origin := regional_trunks.multimesh.get_instance_transform(0).origin
-		player.global_transform = Transform3D(Basis.IDENTITY, Vector3(sample_trunk_origin.x + 3.0, 0.0, sample_trunk_origin.z))
+	var sample_trunk_node := forest_tree_collision.get_node_or_null("TreeTrunk_000") as CollisionShape3D if is_instance_valid(forest_tree_collision) else null
+	if is_instance_valid(regional_trunks) and regional_trunks.multimesh.instance_count > 0 and is_instance_valid(sample_trunk_node):
+		var sample_trunk_origin := sample_trunk_node.global_position
+		var visual_trunk_origin := regional_trunks.to_global(regional_trunks.multimesh.get_instance_transform(0).origin)
+		_expect(sample_trunk_origin.distance_to(visual_trunk_origin) < 0.02, "La colisión convexa debe coincidir con la posición del tronco visible.")
+		var trunk_ray := PhysicsRayQueryParameters3D.create(
+			Vector3(sample_trunk_origin.x + 3.0, sample_trunk_origin.y, sample_trunk_origin.z),
+			Vector3(sample_trunk_origin.x - 3.0, sample_trunk_origin.y, sample_trunk_origin.z)
+		)
+		trunk_ray.collision_mask = PhysicsLayers.WORLD
+		trunk_ray.exclude = [player.get_rid()]
+		var trunk_ray_hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(trunk_ray)
+		_expect(not trunk_ray_hit.is_empty(), "El tronco del bosque debe estar registrado en el espacio físico.")
+		player.global_transform = Transform3D(Basis.IDENTITY, Vector3(sample_trunk_origin.x + 3.0, 0.5, sample_trunk_origin.z))
 		await get_tree().physics_frame
 		var sample_trunk_blocks := player.test_move(player.global_transform, Vector3(-5.0, 0.0, 0.0))
 		_expect(sample_trunk_blocks, "Los troncos de los árboles del bosque deben detener físicamente al jugador.")
