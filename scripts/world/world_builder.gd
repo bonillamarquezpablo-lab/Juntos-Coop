@@ -63,7 +63,7 @@ func _process(delta: float) -> void:
 	_day_cycle_elapsed = fposmod(_day_cycle_elapsed + delta, DAY_CYCLE_SECONDS)
 	_environment_update_remaining -= delta
 	if _environment_update_remaining <= 0.0:
-		_environment_update_remaining = 1.0
+		_environment_update_remaining = 0.5
 		_update_day_night()
 
 func _physics_process(delta: float) -> void:
@@ -1082,6 +1082,15 @@ func _create_camp_tent(node_name: String, world_position: Vector3, tint: Color) 
 	entrance.position = Vector3(0.0, 0.86, 2.55)
 	root.add_child(entrance)
 
+	var tent_faces := _build_frustum_collision_faces(
+		Vector3(0.0, 2.25, 0.0),
+		3.6,
+		0.08,
+		4.5,
+		5
+	)
+	root.add_child(_create_batched_static_collision(node_name + "Collision", tent_faces))
+
 func _build_forest_grove() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261212
@@ -1245,6 +1254,50 @@ func _build_forest_grove() -> void:
 	forest_collision_body.add_child(forest_collision_node)
 	add_child(forest_collision_body)
 
+func _build_cone_collision_faces(
+	center: Vector3,
+	radius_x: float,
+	radius_z: float,
+	height: float,
+	segments: int
+) -> PackedVector3Array:
+	var faces := PackedVector3Array()
+	if segments < 3 or height <= 0.0 or radius_x <= 0.0 or radius_z <= 0.0:
+		return faces
+	var half_height := height * 0.5
+	var bottom_center := center + Vector3.DOWN * half_height
+	var tip := center + Vector3.UP * half_height
+	for segment in range(segments):
+		var angle_0 := TAU * float(segment) / float(segments)
+		var angle_1 := TAU * float(segment + 1) / float(segments)
+		var lower_0 := bottom_center + Vector3(cos(angle_0) * radius_x, 0.0, sin(angle_0) * radius_z)
+		var lower_1 := bottom_center + Vector3(cos(angle_1) * radius_x, 0.0, sin(angle_1) * radius_z)
+		faces.append_array(PackedVector3Array([
+			lower_0, tip, lower_1,
+			bottom_center, lower_1, lower_0
+		]))
+	return faces
+
+func _create_cylinder_static_collision(
+	node_name: String,
+	radius: float,
+	height: float,
+	local_position: Vector3
+) -> StaticBody3D:
+	var cylinder_shape := CylinderShape3D.new()
+	cylinder_shape.radius = radius
+	cylinder_shape.height = height
+	var collision_node := CollisionShape3D.new()
+	collision_node.name = "CylinderCollisionShape"
+	collision_node.shape = cylinder_shape
+	collision_node.position = local_position
+	var collision_body := StaticBody3D.new()
+	collision_body.name = node_name
+	collision_body.collision_layer = PhysicsLayers.WORLD
+	collision_body.collision_mask = PhysicsLayers.PLAYER
+	collision_body.add_child(collision_node)
+	return collision_body
+
 func _build_frustum_collision_faces(
 	center: Vector3,
 	bottom_radius: float,
@@ -1317,6 +1370,7 @@ func _build_mountain_range(stone_material: Material) -> void:
 	peak_mesh.rings = 2
 	peak_mesh.material = stone_material
 
+	var peak_collision_faces := PackedVector3Array()
 	var peaks := MultiMesh.new()
 	peaks.transform_format = MultiMesh.TRANSFORM_3D
 	peaks.mesh = peak_mesh
@@ -1329,13 +1383,27 @@ func _build_mountain_range(stone_material: Material) -> void:
 		var height := rng.randf_range(40.0, 104.0)
 		var width := rng.randf_range(20.0, 36.0)
 		var depth := width * rng.randf_range(0.82, 1.22)
-		var position_value := Vector3(
+		var peak_xz := Vector2(
 			MOUNTAIN_CENTER.x + cos(angle) * radius,
-			height * 0.5 - 0.02,
 			MOUNTAIN_CENTER.y + sin(angle) * radius
 		)
+		var ramp_start := Vector2(MOUNTAIN_CENTER.x, MOUNTAIN_CENTER.y + 12.0)
+		var ramp_end := Vector2(MOUNTAIN_CENTER.x, MOUNTAIN_CENTER.y - 232.0)
+		var ramp_delta := ramp_end - ramp_start
+		var ramp_t := clampf((peak_xz - ramp_start).dot(ramp_delta) / ramp_delta.length_squared(), 0.0, 1.0)
+		var nearest_ramp_point := ramp_start + ramp_delta * ramp_t
+		var ramp_clearance := width + 8.0
+		if peak_xz.distance_to(nearest_ramp_point) < ramp_clearance:
+			var ramp_side := -1.0 if cos(angle) < 0.0 else 1.0
+			if absf(cos(angle)) < 0.05:
+				ramp_side = -1.0 if index % 2 == 0 else 1.0
+			peak_xz.x = MOUNTAIN_CENTER.x + ramp_side * ramp_clearance
+		var position_value := Vector3(peak_xz.x, height * 0.5 - 0.02, peak_xz.y)
 		var basis := Basis().scaled(Vector3(width, height, depth))
 		peaks.set_instance_transform(index, Transform3D(basis, position_value))
+		peak_collision_faces.append_array(
+			_build_cone_collision_faces(position_value, width, depth, height, 7)
+		)
 		var variation := rng.randf_range(0.76, 1.14)
 		peaks.set_instance_color(index, Color(0.65, 0.67, 0.66, 1.0) * variation)
 
@@ -1343,6 +1411,7 @@ func _build_mountain_range(stone_material: Material) -> void:
 	peak_instance.name = "MountainPeaks"
 	peak_instance.multimesh = peaks
 	add_child(peak_instance)
+	add_child(_create_batched_static_collision("MountainPeakCollision", peak_collision_faces))
 
 	# A single broad, sloped collision ramp makes the summit route traversable
 	# without adding one collider for every decorative peak.
@@ -1363,6 +1432,12 @@ func _build_mountain_range(stone_material: Material) -> void:
 	tower_base.material_override = _material(Color("#77766f"), 0.9)
 	tower_base.position.y = 1.4
 	tower.add_child(tower_base)
+	tower.add_child(_create_cylinder_static_collision(
+		"MountainTowerCollision",
+		4.5,
+		2.0,
+		Vector3(0.0, 1.4, 0.0)
+	))
 	var beacon_mesh := SphereMesh.new()
 	beacon_mesh.radius = 1.8
 	beacon_mesh.height = 3.6
@@ -1470,6 +1545,12 @@ void fragment() {
 	tower.material_override = _material(Color("#e8dfc9"), 0.82)
 	tower.position.y = 9.0
 	lighthouse.add_child(tower)
+	lighthouse.add_child(_create_cylinder_static_collision(
+		"CoastTowerCollision",
+		3.3,
+		18.0,
+		Vector3(0.0, 9.0, 0.0)
+	))
 	var lantern_mesh := CylinderMesh.new()
 	lantern_mesh.top_radius = 2.3
 	lantern_mesh.bottom_radius = 2.3
