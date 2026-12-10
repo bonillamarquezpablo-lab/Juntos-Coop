@@ -600,13 +600,13 @@ func _run_tests() -> void:
 	_expect(player.find_child("Nose", true, false) is MeshInstance3D and player.find_child("Mouth", true, false) is MeshInstance3D, "El rostro del avatar debe incluir detalles de nariz y boca.")
 	_expect(player.collision_layer == PhysicsLayers.PLAYER, "El jugador debe usar una capa física propia.")
 	_expect(player.collision_mask == PhysicsLayers.WORLD, "El jugador debe colisionar con el mundo, no con el otro avatar.")
-	var locomotion := player.get_node_or_null("HumanoidLocomotion") as HumanoidLocomotion
-	_expect(is_instance_valid(locomotion), "La locomoción procedural debe estar enlazada al personaje.")
-	if is_instance_valid(locomotion):
-		var walk_swing_pose: Vector3 = locomotion.call("_foot_pose_for_phase", 0.21, 0.38, 0.0, 0.42)
-		var run_swing_pose: Vector3 = locomotion.call("_foot_pose_for_phase", 0.32, 0.52, 1.0, 0.64)
-		var stance_heel_pose: Vector3 = locomotion.call("_foot_pose_for_phase", 0.50, 0.38, 0.0, 0.42)
-		var stance_toe_pose: Vector3 = locomotion.call("_foot_pose_for_phase", 0.90, 0.38, 0.0, 0.42)
+	var gait_driver := player.get_node_or_null("HumanoidLocomotion") as HumanoidLocomotion
+	_expect(is_instance_valid(gait_driver), "La locomoción procedural debe estar enlazada al personaje.")
+	if is_instance_valid(gait_driver):
+		var walk_swing_pose: Vector3 = gait_driver.call("_foot_pose_for_phase", 0.21, 0.38, 0.0, 0.42)
+		var run_swing_pose: Vector3 = gait_driver.call("_foot_pose_for_phase", 0.32, 0.52, 1.0, 0.64)
+		var stance_heel_pose: Vector3 = gait_driver.call("_foot_pose_for_phase", 0.50, 0.38, 0.0, 0.42)
+		var stance_toe_pose: Vector3 = gait_driver.call("_foot_pose_for_phase", 0.90, 0.38, 0.0, 0.42)
 		_expect(walk_swing_pose.y > 0.14 and run_swing_pose.y > walk_swing_pose.y, "La zancada debe elevar más el pie al correr que al caminar.")
 		_expect(stance_toe_pose.z > stance_heel_pose.z, "La pisada debe rodar desde el talón hasta el despegue de los dedos.")
 	_expect(absf(player.safe_margin - 0.030) < 0.001 and player.max_slides >= 12, "El cuerpo debe tener margen y pasos de resolución suficientes para no atravesar obstáculos.")
