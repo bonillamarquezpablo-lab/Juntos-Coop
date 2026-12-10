@@ -482,8 +482,8 @@ func update_motion(
 
 	var left_support_normal := _left_plant_normal if _left_planted else floor_normal
 	var right_support_normal := _right_plant_normal if _right_planted else floor_normal
-	_apply_leg_pose(left_target, left_pose.z * gait, air_amount, _left_hip, _left_knee, _left_ankle, -0.025, left_stance_load, braking_amount, _landing_amount, _left_contact_amount, jump_anticipation, left_support_normal, delta)
-	_apply_leg_pose(right_target, right_pose.z * gait, air_amount, _right_hip, _right_knee, _right_ankle, 0.025, right_stance_load, braking_amount, _landing_amount, _right_contact_amount, jump_anticipation, right_support_normal, delta)
+	_apply_leg_pose(left_target, left_pose.z * gait, air_amount, _left_hip, _left_knee, _left_ankle, -0.025, left_stance_load, braking_amount, _landing_amount, _left_contact_amount, jump_anticipation, left_support_normal, delta, _left_planted)
+	_apply_leg_pose(right_target, right_pose.z * gait, air_amount, _right_hip, _right_knee, _right_ankle, 0.025, right_stance_load, braking_amount, _landing_amount, _right_contact_amount, jump_anticipation, right_support_normal, delta, _right_planted)
 	# At low speed the feet actively pivot into a turn instead of letting the
 	# upper body rotate over two rigid, forward-facing legs.
 	var turn_in_place_weight := clampf((1.05 - _smoothed_speed) / 1.05, 0.0, 1.0) * absf(turn_weight)
@@ -603,7 +603,8 @@ func _apply_leg_pose(
 	contact_amount: float = 0.0,
 	takeoff_amount: float = 0.0,
 	support_normal: Vector3 = Vector3.UP,
-	delta: float = 1.0 / 60.0
+	delta: float = 1.0 / 60.0,
+	foot_locked: bool = false
 ) -> void:
 	var target_y := target_from_hip.y
 	var target_z := target_from_hip.z
@@ -642,7 +643,7 @@ func _apply_leg_pose(
 	var support_roll := clampf(-atan2(local_support_normal.x, maxf(local_support_normal.y, 0.12)), -0.20, 0.20)
 	var ground_ankle_angle := -ground_hip_angle - ground_knee_angle + foot_pitch + support_pitch
 
-	var pose_response := 1.0 - exp(-delta * 22.0)
+	var pose_response := 1.0 if foot_locked else 1.0 - exp(-delta * 22.0)
 	var hip_target := Vector3(lerpf(ground_hip_angle, 0.12, air_amount), 0.0, side_roll - lateral_correction)
 	var knee_target := Vector3(lerpf(ground_knee_angle, -0.50, air_amount), 0.0, 0.0)
 	var ankle_target := Vector3(
