@@ -647,10 +647,8 @@ func _run_tests() -> void:
 		_expect(native_joystick.action_left == &"touch_move_left" and native_joystick.action_right == &"touch_move_right", "El joystick debe escribir en acciones laterales táctiles dedicadas.")
 		_expect(native_joystick.action_up == &"touch_move_up" and native_joystick.action_down == &"touch_move_down", "El joystick debe escribir en acciones verticales táctiles dedicadas.")
 		var previous_native_visibility := native_joystick.visible
-		var previous_player_physics := player.is_physics_processing()
-		# Keep the rest of the practice session running; only freeze the avatar
-		# for this one-frame input contract check.
-		player.set_physics_process(false)
+		# Perform the analog action check synchronously before the next physics
+		# tick; this prevents the test input from moving the practice avatar.
 		native_joystick.visible = true
 		native_joystick.mouse_filter = Control.MOUSE_FILTER_STOP
 		Input.action_press(&"touch_move_up", 0.67)
@@ -674,7 +672,6 @@ func _run_tests() -> void:
 		_expect(hud.move_vector.is_zero_approx(), "El vector del HUD debe volver a cero al liberar el joystick nativo.")
 		native_joystick.visible = previous_native_visibility
 		native_joystick.mouse_filter = Control.MOUSE_FILTER_IGNORE if not previous_native_visibility else Control.MOUSE_FILTER_STOP
-		player.set_physics_process(previous_player_physics)
 		Input.action_release(&"touch_move_left")
 		Input.action_release(&"touch_move_right")
 		Input.action_release(&"touch_move_down")
