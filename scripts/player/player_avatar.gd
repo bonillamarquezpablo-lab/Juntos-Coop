@@ -494,12 +494,12 @@ func _build_character() -> void:
 		_bone_binding("LeftLowerLeg", "LeftUpperLeg", left_knee),
 		_bone_binding("LeftFoot", "LeftLowerLeg", left_ankle),
 		_bone_binding("LeftToe", "LeftFoot", left_toe),
-		_bone_binding("LeftToeTip", "LeftToe", left_toe.get_node("LeftToeTip")),
+		_bone_binding("LeftToeTip", "LeftToe", left_toe.get_node("LeftToeTip") as Node3D),
 		_bone_binding("RightUpperLeg", "Hips", right_hip),
 		_bone_binding("RightLowerLeg", "RightUpperLeg", right_knee),
 		_bone_binding("RightFoot", "RightLowerLeg", right_ankle),
 		_bone_binding("RightToe", "RightFoot", right_toe),
-		_bone_binding("RightToeTip", "RightToe", right_toe.get_node("RightToeTip"))
+		_bone_binding("RightToeTip", "RightToe", right_toe.get_node("RightToeTip") as Node3D)
 	])
 
 	_locomotion = HUMANOID_LOCOMOTION_SCRIPT.new()
@@ -659,7 +659,7 @@ func _add_hand(parent: Node3D, node_name: String, material: Material) -> Diction
 func _add_clavicle(parent: Node3D, pivot_name: String, side: float, material: Material) -> Node3D:
 	var pivot := Node3D.new()
 	pivot.name = pivot_name
-	pivot.position = Vector3(side * 0.16, 0.62, 0.015)
+	pivot.position = Vector3(side * 0.16, 0.16, 0.015)
 	parent.add_child(pivot)
 	var mesh := CapsuleMesh.new()
 	mesh.radius = 0.045
