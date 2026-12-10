@@ -2,6 +2,7 @@ extends Node3D
 
 const PLAYER_SCENE: PackedScene = preload("res://scenes/player/player_avatar.tscn")
 const PERFORMANCE_MONITOR_SCRIPT = preload("res://scripts/core/performance_monitor.gd")
+const ADAPTIVE_RENDER_QUALITY_SCRIPT = preload("res://scripts/core/adaptive_render_quality.gd")
 const MAX_PLAYERS: int = 2
 const LEVEL_ID: String = "forest_trial_01"
 const DEFAULT_CHECKPOINT_POSITION: Vector3 = Vector3(0.0, 0.0, 2.0)
@@ -16,6 +17,7 @@ var _camera_raycast: RayCast3D
 var menu: MainMenu
 var hud: GameHUD
 var performance_monitor: PerformanceMonitor
+var adaptive_render_quality: AdaptiveRenderQuality
 var is_solo_mode: bool = false
 var _game_started: bool = false
 var _dedicated_server: bool = false
@@ -45,6 +47,9 @@ func _ready() -> void:
 		performance_monitor = PERFORMANCE_MONITOR_SCRIPT.new()
 		performance_monitor.name = "PerformanceMonitor"
 		add_child(performance_monitor)
+		adaptive_render_quality = ADAPTIVE_RENDER_QUALITY_SCRIPT.new()
+		adaptive_render_quality.name = "AdaptiveRenderQuality"
+		add_child(adaptive_render_quality)
 	player_spawner.spawn_function = Callable(self, "_spawn_player")
 	_connect_network_signals()
 	world.checkpoint_activated.connect(_on_checkpoint_activated)
@@ -131,8 +136,7 @@ func _physics_process(_delta: float) -> void:
 	if not _dedicated_server and is_instance_valid(local_player) and is_instance_valid(hud):
 		var camera_input := Input.get_vector("camera_left", "camera_right", "camera_up", "camera_down", 0.18)
 		if camera_input.length_squared() > 0.025:
-			_camera_yaw = wrapf(_camera_yaw - camera_input.x * 2.4 * _delta, -PI, PI)
-			_camera_pitch = clampf(_camera_pitch - camera_input.y * 1.7 * _delta, -0.25, 0.36)
+			_apply_camera_axis_input(camera_input, _delta)
 		local_player.set_move_input(
 			hud.move_vector * float(GameProfile.get_setting("movement_sensitivity", 1.0)),
 			_camera_yaw
@@ -143,6 +147,11 @@ func _physics_process(_delta: float) -> void:
 			local_player.request_jump()
 	if not NetworkSession.is_active() or multiplayer.is_server():
 		_update_objectives()
+
+func _apply_camera_axis_input(camera_input: Vector2, delta: float) -> void:
+	# Reverse both camera axes consistently for the touchscreen and gamepad.
+	_camera_yaw = wrapf(_camera_yaw + camera_input.x * 2.4 * delta, -PI, PI)
+	_camera_pitch = clampf(_camera_pitch + camera_input.y * 1.7 * delta, -0.25, 0.36)
 
 func _camera_offset_for_yaw(camera_yaw: float, camera_pitch: float = 0.0) -> Vector3:
 	# Camera yaw is deliberately independent of avatar facing. Movement is
@@ -155,8 +164,10 @@ func _camera_offset_for_yaw(camera_yaw: float, camera_pitch: float = 0.0) -> Vec
 	return offset.rotated(Vector3.UP, camera_yaw)
 
 func _on_camera_look_changed(delta: Vector2) -> void:
-	_camera_yaw = wrapf(_camera_yaw - delta.x * 0.0065, -PI, PI)
-	_camera_pitch = clampf(_camera_pitch - delta.y * 0.0045, -0.25, 0.36)
+	# A right/down drag now rotates the view in the opposite direction
+	# from the previous build, matching the inverted gamepad axes.
+	_camera_yaw = wrapf(_camera_yaw + delta.x * 0.0065, -PI, PI)
+	_camera_pitch = clampf(_camera_pitch + delta.y * 0.0045, -0.25, 0.36)
 
 func _build_camera() -> void:
 	main_camera = Camera3D.new()
@@ -410,6 +421,8 @@ func _start_game_ui(status: String) -> void:
 		performance_monitor.reset()
 	_metric_timer = 0.0
 	_game_started = true
+	if is_instance_valid(adaptive_render_quality):
+		adaptive_render_quality.set_active(true)
 	if is_instance_valid(menu):
 		menu.queue_free()
 		menu = null
@@ -424,6 +437,8 @@ func _start_game_ui(status: String) -> void:
 	call_deferred("_find_local_player")
 
 func _on_pause_toggled(is_paused: bool) -> void:
+	if is_instance_valid(adaptive_render_quality):
+		adaptive_render_quality.set_active(not is_paused)
 	if is_paused and _game_started and not _victory_reached:
 		GameProfile.save_elapsed_seconds(_run_elapsed_seconds, LEVEL_ID)
 
@@ -648,6 +663,8 @@ func _restore_menu(message: String) -> void:
 	if _game_started and not _victory_reached and not _dedicated_server:
 		GameProfile.save_elapsed_seconds(_run_elapsed_seconds, LEVEL_ID)
 	get_tree().paused = false
+	if is_instance_valid(adaptive_render_quality):
+		adaptive_render_quality.set_active(false)
 	NetworkSession.shutdown(false)
 	for player_value in players.values():
 		if is_instance_valid(player_value):

@@ -263,6 +263,19 @@ func _run_tests() -> void:
 	main.call("_start_solo")
 	_expect(bool(main.get("_game_started")), "El modo práctica debe iniciar la partida.")
 	_expect(is_instance_valid(main.get("local_player")), "El modo práctica debe crear el jugador local.")
+	var adaptive_quality: Node = main.get("adaptive_render_quality") as Node
+	_expect(is_instance_valid(adaptive_quality), "La partida debe crear el regulador adaptativo de resolución 3D.")
+	if is_instance_valid(adaptive_quality):
+		adaptive_quality.call("set_active", true)
+		for _slow_frame in range(120):
+			adaptive_quality.call("_process", 0.020)
+		var reduced_scale := get_viewport().scaling_3d_scale
+		_expect(reduced_scale < 1.0 and reduced_scale >= 0.92, "La resolución 3D debe reducirse de forma limitada cuando los fotogramas superan el presupuesto.")
+		for _stable_frame in range(240):
+			adaptive_quality.call("_process", 1.0 / 60.0)
+		_expect(get_viewport().scaling_3d_scale >= reduced_scale, "La resolución 3D debe recuperarse cuando vuelve el margen de rendimiento.")
+		adaptive_quality.call("set_active", false)
+		_expect(absf(get_viewport().scaling_3d_scale - 1.0) < 0.001, "Al desactivar el regulador debe restaurarse la resolución nativa.")
 	var test_player: PlayerAvatar = main.get("local_player") as PlayerAvatar
 	_expect(test_player.health == PlayerAvatar.MAX_HEALTH, "El personaje debe comenzar con la vida completa.")
 	_expect(test_player.take_damage(35) and test_player.health == 65, "El obstáculo debe poder reducir la vida del personaje.")
@@ -470,6 +483,14 @@ func _run_tests() -> void:
 
 	# A right-side swipe rotates the camera independently from avatar facing.
 	var camera_yaw_before := float(main.get("_camera_yaw"))
+	var camera_pitch_before := float(main.get("_camera_pitch"))
+	main.call("_apply_camera_axis_input", Vector2(1.0, -1.0), 0.1)
+	_expect(float(main.get("_camera_yaw")) > camera_yaw_before, "El stick derecho debe invertir horizontalmente el giro de cámara.")
+	_expect(float(main.get("_camera_pitch")) < camera_pitch_before, "El stick derecho debe invertir verticalmente el giro de cámara.")
+	main.set("_camera_yaw", 0.0)
+	main.set("_camera_pitch", 0.0)
+	camera_yaw_before = float(main.get("_camera_yaw"))
+	camera_pitch_before = float(main.get("_camera_pitch"))
 	var viewport_size := get_viewport().get_visible_rect().size
 	var camera_touch := InputEventScreenTouch.new()
 	camera_touch.index = 41
@@ -481,7 +502,8 @@ func _run_tests() -> void:
 	camera_drag.index = 41
 	camera_drag.position = camera_touch.position + Vector2(44.0, -18.0)
 	hud.call("_input", camera_drag)
-	_expect(absf(float(main.get("_camera_yaw")) - camera_yaw_before) > 0.05, "Deslizar el dedo por la zona derecha debe girar la cámara.")
+	_expect(float(main.get("_camera_yaw")) > camera_yaw_before, "Deslizar a la derecha debe girar horizontalmente en el sentido invertido.")
+	_expect(float(main.get("_camera_pitch")) < camera_pitch_before, "Deslizar hacia arriba debe inclinar verticalmente en el sentido invertido.")
 	var camera_release := InputEventScreenTouch.new()
 	camera_release.index = 41
 	camera_release.pressed = false
