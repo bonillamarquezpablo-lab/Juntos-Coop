@@ -164,8 +164,8 @@ jobs:
           print(setting("application/version"))
           PY
           )
-          EXPECTED_SHORT_VERSION="$(printf '%s\\n' "$PRESET_VALUES" | sed -n '1p')"
-          EXPECTED_BUILD_VERSION="$(printf '%s\\n' "$PRESET_VALUES" | sed -n '2p')"
+          EXPECTED_SHORT_VERSION="$(sed -n '1p' <<< "$PRESET_VALUES")"
+          EXPECTED_BUILD_VERSION="$(sed -n '2p' <<< "$PRESET_VALUES")"
           test "$SHORT_VERSION" = "$EXPECTED_SHORT_VERSION"
           test "$BUILD_VERSION" = "$EXPECTED_BUILD_VERSION"
 
