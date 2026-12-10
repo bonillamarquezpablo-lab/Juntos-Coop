@@ -50,7 +50,7 @@ La base jugable conserva práctica individual, LAN, un servidor WebSocket de una
 ## 0.8.14 — Cierre WebSocket limpio (build 33)
 
 - La sesión cliente se separa de MultiplayerAPI antes del cierre WebSocket.
-- Se sondea el peer hasta STATE_CLOSED, con timeout explícito.
+- El método independiente shutdown_gracefully() sondea el peer hasta STATE_CLOSED, con timeout explícito; shutdown() mantiene su comportamiento síncrono para los cambios de sesión.
 - Los dos clientes de la prueba CI esperan el cierre y reportan CLEAN/PASS por separado.
 - La prueba de dos clientes cubre autenticación, replicación, locomoción y cierre; el despliegue público y la prueba desde redes externas siguen pendientes.
 
