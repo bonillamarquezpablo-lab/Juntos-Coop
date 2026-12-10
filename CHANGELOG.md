@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.8.22 Android — Joystick dinámico nativo de Godot 4.7 (build 41)
+- Sustituye el stick fijo de móvil por el nodo nativo `VirtualJoystick` de Godot 4.7 en modo dinámico: el control aparece bajo el dedo al tocar cualquier punto de la mitad izquierda de la pantalla y desaparece al soltarlo.
+- Configura respuesta analógica con zona muerta del 14 %, recorrido limitado, estilo visual redondeado y zonas de entrada independientes de la cámara.
+- Reserva cuatro acciones táctiles separadas para que el joystick móvil no interfiera con teclado ni mando; mantiene la sensibilidad del movimiento, la cámara, el sprint y el salto.
+- Conserva el joystick personalizado para escritorio y añade pruebas de entrada analógica, liberación del dedo y multitáctil.
+- No se eliminan funciones de juego ni se reduce la calidad gráfica.
+
 ## 0.8.21 Android — Sprint explícito y animación corporal más natural (build 40)
 - Corrige la velocidad de carrera: el joystick a fondo ya no activa el sprint automáticamente; el botón CORRER aumenta de forma clara la velocidad y cambia la locomoción a carrera.
 - Refuerza las pruebas táctiles con dos dedos y añade una regresión para comprobar marcha a joystick completo, activación del sprint y vuelta a la marcha.
