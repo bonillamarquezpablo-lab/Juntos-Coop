@@ -159,8 +159,41 @@ func get_skeleton_report() -> Dictionary:
 		"pose_synced": is_instance_valid(_skeleton),
 		"finger_joints": _left_fingers.size() + _right_fingers.size(),
 		"finger_bone_count": finger_bone_count,
-		"animated_joint_count": _skeleton_bone_bindings.size()
+		"animated_joint_count": _skeleton_bone_bindings.size(),
+		"anatomy_hierarchy_valid": _validate_anatomical_hierarchy()
 	}
+
+func _validate_anatomical_hierarchy() -> bool:
+	if not is_instance_valid(_skeleton):
+		return false
+	var expected_parent_by_bone: Dictionary = {
+		"SpineLower": "Hips",
+		"Spine": "SpineLower",
+		"SpineMid": "Spine",
+		"SpineUpper": "SpineMid",
+		"Neck": "SpineUpper",
+		"Head": "Neck",
+		"LeftClavicle": "SpineUpper",
+		"LeftUpperArm": "LeftClavicle",
+		"LeftForearm": "LeftUpperArm",
+		"LeftHand": "LeftForearm",
+		"RightClavicle": "SpineUpper",
+		"RightUpperArm": "RightClavicle",
+		"RightForearm": "RightUpperArm",
+		"RightHand": "RightForearm",
+		"LeftUpperLeg": "Hips",
+		"LeftLowerLeg": "LeftUpperLeg",
+		"LeftFoot": "LeftLowerLeg",
+		"RightUpperLeg": "Hips",
+		"RightLowerLeg": "RightUpperLeg",
+		"RightFoot": "RightLowerLeg"
+	}
+	for bone_name: String in expected_parent_by_bone:
+		var bone_index := _skeleton.find_bone(bone_name)
+		var parent_index := _skeleton.find_bone(String(expected_parent_by_bone[bone_name]))
+		if bone_index < 0 or parent_index < 0 or _skeleton.get_bone_parent(bone_index) != parent_index:
+			return false
+	return true
 
 func _build_runtime_skeleton(bindings: Array) -> bool:
 	if not is_instance_valid(_visual_root) or bindings.size() < 40:
@@ -392,7 +425,7 @@ func update_motion(
 	)
 	var upper_body_response := 1.0 - exp(-delta * 12.0)
 	_pelvis.rotation = _pelvis.rotation.lerp(pelvis_rotation_target, upper_body_response)
-	_torso.position.y = 0.20 + idle_breath * 0.45
+	_torso.position.y = 0.08 + idle_breath * 0.45
 	var torso_rotation_target := Vector3(
 		-0.025 * speed_ratio - acceleration_lean * 1.08 + braking_counterbalance - 0.052 * gait + air_pitch + 0.17 * _landing_amount - 0.055 * jump_anticipation - _start_amount * 0.09 + hit_roll * 0.34,
 		-sin(_phase + 0.18) * 0.075 * gait - turn_weight * 0.16,
@@ -449,8 +482,8 @@ func update_motion(
 
 	var left_support_normal := _left_plant_normal if _left_planted else floor_normal
 	var right_support_normal := _right_plant_normal if _right_planted else floor_normal
-	_apply_leg_pose(left_target, left_pose.z * gait, air_amount, _left_hip, _left_knee, _left_ankle, -0.025, left_stance_load, braking_amount, _landing_amount, _left_contact_amount, jump_anticipation, left_support_normal)
-	_apply_leg_pose(right_target, right_pose.z * gait, air_amount, _right_hip, _right_knee, _right_ankle, 0.025, right_stance_load, braking_amount, _landing_amount, _right_contact_amount, jump_anticipation, right_support_normal)
+	_apply_leg_pose(left_target, left_pose.z * gait, air_amount, _left_hip, _left_knee, _left_ankle, -0.025, left_stance_load, braking_amount, _landing_amount, _left_contact_amount, jump_anticipation, left_support_normal, delta, _left_planted)
+	_apply_leg_pose(right_target, right_pose.z * gait, air_amount, _right_hip, _right_knee, _right_ankle, 0.025, right_stance_load, braking_amount, _landing_amount, _right_contact_amount, jump_anticipation, right_support_normal, delta, _right_planted)
 	# At low speed the feet actively pivot into a turn instead of letting the
 	# upper body rotate over two rigid, forward-facing legs.
 	var turn_in_place_weight := clampf((1.05 - _smoothed_speed) / 1.05, 0.0, 1.0) * absf(turn_weight)
@@ -569,17 +602,17 @@ func _apply_leg_pose(
 	landing_amount: float = 0.0,
 	contact_amount: float = 0.0,
 	takeoff_amount: float = 0.0,
-	support_normal: Vector3 = Vector3.UP
+	support_normal: Vector3 = Vector3.UP,
+	delta: float = 1.0 / 60.0,
+	foot_locked: bool = false
 ) -> void:
-	var target_y := target_from_hip.y
-	var target_z := target_from_hip.z
-	var target_x := target_from_hip.x
-	var distance := Vector2(target_z, target_y).length()
+	var target_vector := target_from_hip
+	var distance := target_vector.length()
 	distance = clampf(distance, absf(HIP_LENGTH - KNEE_LENGTH) + 0.001, HIP_LENGTH + KNEE_LENGTH - 0.001)
+	var target_direction := target_vector.normalized()
+	if target_direction.length_squared() < 0.1:
+		target_direction = Vector3.DOWN
 
-	# Two-bone leg IK in the sagittal plane; lateral correction keeps the knee
-	# tracking the planted foot when the character shifts or turns.
-	var direction_angle := atan2(-target_z, -target_y)
 	var hip_cosine := clampf(
 		(HIP_LENGTH * HIP_LENGTH + distance * distance - KNEE_LENGTH * KNEE_LENGTH)
 		/ (2.0 * HIP_LENGTH * distance),
@@ -592,13 +625,29 @@ func _apply_leg_pose(
 		-1.0,
 		1.0
 	)
-	var ground_hip_angle := direction_angle + acos(hip_cosine)
+	var hip_angle := acos(hip_cosine)
 	var ground_knee_angle := -(PI - acos(knee_cosine))
-	# Keep the two-bone IK angles geometrically exact. Extra knee bending while
-	# a foot is planted moves the ankle away from its world-space anchor and
-	# recreates foot skating. Body compression above naturally bends the knee
-	# while the IK preserves the contact point.
-	var lateral_correction := clampf(atan2(target_x, maxf(-target_y, 0.16)), -0.20, 0.20)
+
+	# Solve the two bone links in 3D, not only in the sagittal plane. The knee
+	# bend direction is projected onto the plane perpendicular to the actual
+	# hip-to-ankle vector, so lateral foot placement is solved geometrically.
+	var bend_direction := Vector3(0.0, 0.0, -1.0)
+	bend_direction -= target_direction * bend_direction.dot(target_direction)
+	if bend_direction.length_squared() < 0.001:
+		bend_direction = Vector3.RIGHT - target_direction * target_direction.x
+	bend_direction = bend_direction.normalized()
+	var upper_leg_direction := (
+		target_direction * cos(hip_angle) + bend_direction * sin(hip_angle)
+	).normalized()
+	var hip_axis_x := upper_leg_direction.cross(bend_direction).normalized()
+	var hip_axis_y := -upper_leg_direction
+	var hip_axis_z := hip_axis_x.cross(hip_axis_y).normalized()
+	var ground_hip_basis := Basis(hip_axis_x, hip_axis_y, hip_axis_z)
+	var ground_hip_angle := atan2(-upper_leg_direction.z, -upper_leg_direction.y)
+
+	# This preserves the knee hinge plane and the exact leg lengths. When a
+	# foot is planted, its world-space anchor remains the IK target rather than
+	# being approximated by a lateral roll correction.
 	var local_support_normal := _visual_root.global_transform.basis.inverse() * support_normal.normalized()
 	if local_support_normal.length_squared() < 0.1:
 		local_support_normal = Vector3.UP
@@ -608,14 +657,19 @@ func _apply_leg_pose(
 	var support_roll := clampf(-atan2(local_support_normal.x, maxf(local_support_normal.y, 0.12)), -0.20, 0.20)
 	var ground_ankle_angle := -ground_hip_angle - ground_knee_angle + foot_pitch + support_pitch
 
-	hip.rotation = Vector3(lerpf(ground_hip_angle, 0.12, air_amount), 0.0, side_roll - lateral_correction)
-	knee.rotation = Vector3(lerpf(ground_knee_angle, -0.50, air_amount), 0.0, 0.0)
-	ankle.position.y = lerpf(-0.42, -0.385, air_amount)
-	ankle.rotation = Vector3(
+	var pose_response := 1.0 if foot_locked else 1.0 - exp(-delta * 22.0)
+	var air_hip_basis := Basis.from_euler(Vector3(0.12, 0.0, side_roll))
+	var target_hip_basis := air_hip_basis.slerp(ground_hip_basis, 1.0 - air_amount)
+	var target_knee := Vector3(lerpf(ground_knee_angle, -0.50, air_amount), 0.0, 0.0)
+	var ankle_target := Vector3(
 		lerpf(ground_ankle_angle, -0.28, air_amount) + landing_amount * 0.10 - contact_amount * 0.08,
 		0.0,
 		side_roll * 0.65 + support_roll
 	)
+	hip.quaternion = hip.quaternion.slerp(target_hip_basis.get_rotation_quaternion(), pose_response)
+	knee.rotation = knee.rotation.lerp(target_knee, pose_response)
+	ankle.position.y = lerpf(ankle.position.y, lerpf(-0.42, -0.385, air_amount), pose_response)
+	ankle.rotation = ankle.rotation.lerp(ankle_target, pose_response)
 
 func _foot_pose_for_phase(cycle: float, stride: float, run_weight: float, swing_fraction: float) -> Vector3:
 	if cycle < swing_fraction:

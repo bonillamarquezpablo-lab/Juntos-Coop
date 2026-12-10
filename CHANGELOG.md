@@ -1,5 +1,15 @@
 # Cambios
 
+## 0.8.19 Android — Jerarquía anatómica, IK suavizada y cámara física (build 38)
+- Reorganiza el rig de 53 huesos como cadenas anatómicas continuas: pelvis → columna inferior → columna → columna media → columna superior → cuello → cabeza; clavículas → brazos → antebrazos → muñecas; caderas → piernas → tobillos → pies.
+- Corrige los puntos de unión y conserva las posiciones globales de torso y cabeza al cambiar su jerarquía; los brazos superiores pasan a depender de sus clavículas.
+- Añade una validación de jerarquía real en el informe del esqueleto y pruebas de padres de hueso para columna, cabeza y brazo.
+- Suaviza la resolución angular de la IK de piernas dentro del paso físico para evitar cambios bruscos en cadera, rodilla y tobillo manteniendo el anclaje de los pies.
+- Refuerza el CharacterBody3D para terreno irregular: margen de contacto 0,015 m, 8 iteraciones de deslizamiento, snap de 0,30 m y pendiente máxima de 45°.
+- Conecta el seguimiento de cámara con la normal de apoyo y la velocidad vertical del jugador; suaviza el objetivo, aumenta el barrido volumétrico a una consulta de 30 Hz y amplía el despeje esférico a 0,22 m.
+- No se eliminan huesos, animaciones, contenido ni funciones. No se reducen densidad ni calidad gráfica. El avatar sigue siendo procedural hasta integrar la malla humana con skinning definitivo.
+- Android se actualiza a 0.8.19/build 38. iOS permanece intacto en 0.8.15/build 34.
+
 ## 0.8.18 Android — Rig humanoide ampliado y articulación avanzada (build 37)
 - Amplía el esqueleto runtime de 42 a 53 huesos: añade segmento medio de columna, falanges intermedias en los ocho dedos largos y articulaciones distales adicionales en ambos pies.
 - La columna superior pasa a una jerarquía de tres segmentos; cuello, cabeza, clavículas y brazos siguen el bloque torácico con retraso aditivo.

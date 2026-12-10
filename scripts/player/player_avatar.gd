@@ -64,10 +64,10 @@ func _ready() -> void:
 	collision_mask = PhysicsLayers.WORLD
 	# A smaller snap and explicit contact margin reduce stair-edge sticking
 	# while keeping a stable capsule on walkable slopes.
-	safe_margin = 0.01
-	max_slides = 6
-	floor_snap_length = 0.24
-	floor_max_angle = deg_to_rad(42.0)
+	safe_margin = 0.015
+	max_slides = 8
+	floor_snap_length = 0.30
+	floor_max_angle = deg_to_rad(45.0)
 	floor_constant_speed = true
 	floor_stop_on_slope = true
 	floor_block_on_wall = true
@@ -365,8 +365,8 @@ func _build_character() -> void:
 
 	var torso := Node3D.new()
 	torso.name = "TorsoPivot"
-	torso.position = Vector3(0.0, 0.20, 0.0)
-	pelvis.add_child(torso)
+	torso.position = Vector3(0.0, 0.08, 0.0)
+	spine_lower.add_child(torso)
 	var torso_mesh := CapsuleMesh.new()
 	torso_mesh.radius = 0.30
 	torso_mesh.height = 1.0
@@ -403,8 +403,8 @@ func _build_character() -> void:
 
 	var head := Node3D.new()
 	head.name = "HeadPivot"
-	head.position.y = 0.36
-	spine_upper.add_child(head)
+	head.position.y = 0.10
+	neck_pivot.add_child(head)
 	var head_mesh := SphereMesh.new()
 	head_mesh.radius = 0.235
 	head_mesh.height = 0.47
@@ -415,8 +415,10 @@ func _build_character() -> void:
 	head_instance.position.y = 0.18
 	head.add_child(head_instance)
 
-	var left_shoulder := _add_limb_segment(spine_upper, "LeftShoulder", "LeftUpperArm", Vector3(-0.34, 0.16, 0.0), 0.105, 0.44, accent_material)
-	var right_shoulder := _add_limb_segment(spine_upper, "RightShoulder", "RightUpperArm", Vector3(0.34, 0.16, 0.0), 0.105, 0.44, accent_material)
+	var left_clavicle := _add_clavicle(spine_upper, "LeftClavicle", -1.0, accent_material)
+	var right_clavicle := _add_clavicle(spine_upper, "RightClavicle", 1.0, accent_material)
+	var left_shoulder := _add_limb_segment(left_clavicle, "LeftShoulder", "LeftUpperArm", Vector3(-0.18, 0.0, -0.015), 0.105, 0.44, accent_material)
+	var right_shoulder := _add_limb_segment(right_clavicle, "RightShoulder", "RightUpperArm", Vector3(0.18, 0.0, -0.015), 0.105, 0.44, accent_material)
 	var left_elbow := _add_limb_segment(left_shoulder, "LeftElbow", "LeftForearm", Vector3(0.0, -0.42, 0.0), 0.085, 0.38, skin_material)
 	var right_elbow := _add_limb_segment(right_shoulder, "RightElbow", "RightForearm", Vector3(0.0, -0.42, 0.0), 0.085, 0.38, skin_material)
 	var left_hand_rig := _add_hand(left_elbow, "LeftHand", skin_material)
@@ -429,9 +431,6 @@ func _build_character() -> void:
 		left_fingers.append(finger)
 	for finger: Dictionary in right_hand_rig["fingers"]:
 		right_fingers.append(finger)
-
-	var left_clavicle := _add_clavicle(spine_upper, "LeftClavicle", -1.0, accent_material)
-	var right_clavicle := _add_clavicle(spine_upper, "RightClavicle", 1.0, accent_material)
 
 	var left_hip := _add_limb_segment(pelvis, "LeftHip", "LeftThigh", Vector3(-0.16, -0.12, 0.0), 0.13, 0.48, leg_material)
 	var right_hip := _add_limb_segment(pelvis, "RightHip", "RightThigh", Vector3(0.16, -0.12, 0.0), 0.13, 0.48, leg_material)
@@ -455,13 +454,13 @@ func _build_character() -> void:
 	var bone_bindings: Array[Dictionary] = [
 		_bone_binding("Hips", "", pelvis),
 		_bone_binding("SpineLower", "Hips", spine_lower),
-		_bone_binding("Spine", "Hips", torso),
+		_bone_binding("Spine", "SpineLower", torso),
 		_bone_binding("SpineMid", "Spine", spine_mid),
 		_bone_binding("SpineUpper", "SpineMid", spine_upper),
 		_bone_binding("Neck", "SpineUpper", neck_pivot),
-		_bone_binding("Head", "SpineUpper", head),
+		_bone_binding("Head", "Neck", head),
 		_bone_binding("LeftClavicle", "SpineUpper", left_clavicle),
-		_bone_binding("LeftUpperArm", "SpineUpper", left_shoulder),
+		_bone_binding("LeftUpperArm", "LeftClavicle", left_shoulder),
 		_bone_binding("LeftForearm", "LeftUpperArm", left_elbow),
 		_bone_binding("LeftHand", "LeftForearm", left_wrist)
 	]
@@ -476,7 +475,7 @@ func _build_character() -> void:
 			bone_bindings.append(_bone_binding("Left%sDistal" % finger_name, "Left%sProximal" % finger_name, finger["distal"]))
 	bone_bindings.append_array([
 		_bone_binding("RightClavicle", "SpineUpper", right_clavicle),
-		_bone_binding("RightUpperArm", "SpineUpper", right_shoulder),
+		_bone_binding("RightUpperArm", "RightClavicle", right_shoulder),
 		_bone_binding("RightForearm", "RightUpperArm", right_elbow),
 		_bone_binding("RightHand", "RightForearm", right_wrist)
 	])
