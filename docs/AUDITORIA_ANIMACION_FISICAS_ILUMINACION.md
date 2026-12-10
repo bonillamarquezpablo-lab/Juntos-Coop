@@ -120,7 +120,7 @@ La CI puede validar la estructura de las colisiones y ejecutar el personaje en s
 
 - Energía base solar: 1,38.
 - Ambiente: transición de 0,20 nocturno a 0,54 diurno.
-- Sombras solares: dos cascadas, 44 m de alcance, blur 0,75 y bias 0,025.
+- Sombras solares: dos cascadas, 38 m de alcance (se mantiene el presupuesto móvil establecido), blur 0,75 y bias 0,025.
 - Ajuste de color de bajo coste: contraste 1,06 y saturación 1,08.
 - Rugosidad ligeramente refinada en los materiales principales del terreno y caminos.
 - Se conserva una sola fuente de sombras dinámicas y no se activan SSAO, iluminación global ni niebla volumétrica.
