@@ -622,12 +622,14 @@ func _run_tests() -> void:
 		await get_tree().physics_frame
 		if bool(grounded_locomotion.get("_left_planted")):
 			var left_anchor: Vector3 = grounded_locomotion.get("_left_plant_world")
-			_expect(contact_left_ankle.global_position.distance_to(left_anchor) < 0.12, "El tobillo izquierdo debe conservar su punto de apoyo mientras el cuerpo avanza.")
+			var left_contact_error := contact_left_ankle.global_position.distance_to(left_anchor)
+			_expect(left_contact_error < 0.12, "El tobillo izquierdo debe conservar su apoyo; error %.3f m." % left_contact_error)
 			planted_foot_verified = true
 			break
 		if bool(grounded_locomotion.get("_right_planted")):
 			var right_anchor: Vector3 = grounded_locomotion.get("_right_plant_world")
-			_expect(contact_right_ankle.global_position.distance_to(right_anchor) < 0.12, "El tobillo derecho debe conservar su punto de apoyo mientras el cuerpo avanza.")
+			var right_contact_error := contact_right_ankle.global_position.distance_to(right_anchor)
+			_expect(right_contact_error < 0.12, "El tobillo derecho debe conservar su apoyo; error %.3f m." % right_contact_error)
 			planted_foot_verified = true
 			break
 	_expect(planted_foot_verified, "La marcha debe entrar en una fase de apoyo real.")
