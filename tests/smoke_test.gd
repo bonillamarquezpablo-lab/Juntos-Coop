@@ -112,11 +112,11 @@ func _run_tests() -> void:
 		_expect(is_instance_valid(cached_world_probe), "La copia persistente debe contener un WorldBuilder válido.")
 		if is_instance_valid(cached_world_probe):
 			_expect(bool(cached_world_probe.get("_is_cached_snapshot")), "La copia guardada debe identificarse como una escena preparada.")
-			var cache_probe_paths := ["WorldGround", "ForestRegionTrunks", "MountainPeaks", "OceanSurface", "DepthsLowerHall", "CoopGate/GateVisual", "SwingObstacle/DamageArea", "Sun", "Moon", "WorldEnvironment", "CheckpointMarker1", "CheckpointMarker2", "CoopPad0", "CoopPad1", "Collectible0", "Collectible1", "Collectible2"]
+			var cache_probe_paths := ["WorldGround", "ForestRegionTrunks", "MountainPeaks", "OceanSurface", "DepthsLowerHall", "FinishTrigger", "CoopGate/GateVisual", "CoopGate/CollisionShape3D", "SwingObstacle/DamageArea", "Sun", "Moon", "WorldEnvironment", "CheckpointTrigger1", "CheckpointTrigger2", "CheckpointMarker1", "CheckpointMarker2", "Pickup_healing_herb", "Pickup_ancient_key", "CoopPad0", "CoopPad1", "Collectible0", "Collectible1", "Collectible2"]
 			var cache_probe_report := PackedStringArray()
 			for cache_path in cache_probe_paths:
 				cache_probe_report.append("%s=%s" % [cache_path, str(cached_world_probe.get_node_or_null(cache_path))])
-			print("JUNTOS_WORLD_CACHE_DIAGNOSTIC: ", " | ".join(cache_probe_report))
+			print("JUNTOS_WORLD_CACHE_DIAGNOSTIC: valid=", cached_world_probe.call("_is_valid_cached_world"), " | ", " | ".join(cache_probe_report))
 			_expect(bool(cached_world_probe.call("_restore_cached_references")), "La copia persistente debe reconstruir las referencias de juego y sus colisiones.")
 			_expect(cached_world_probe.get("gate_body") is StaticBody3D and cached_world_probe.get("moving_bar") is AnimatableBody3D, "La copia debe conservar las referencias de puertas y obstáculos.")
 			_expect(cached_world_probe.get("heart_nodes").size() == 3 and cached_world_probe.get("item_pickups").size() == 2, "La copia debe conservar coleccionables y objetos interactivos.")
