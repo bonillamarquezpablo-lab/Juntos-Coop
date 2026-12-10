@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.8.23 Android — HDR interno, reflejos, sombras y animación mejorada (build 42)
+- Activa buffers internos de precisión completa RGBA16F en el renderizador móvil y un bloom moderado para luces intensas y materiales emisivos. En Android la salida de pantalla sigue siendo SDR: Godot 4.7 aún no ofrece HDR display output en esa plataforma.
+- Añade un ReflectionProbe local de una sola captura para el océano; el agua usa una capa de render separada para evitar autorreflejos y el probe se actualiza periódicamente con el ciclo día/noche, sin capturarse en cada fotograma.
+- Mejora la respuesta especular del agua y de los materiales metálicos de la ruta.
+- Refina las sombras solares conservando dos cascadas: más alcance cercano, mejor reparto de la primera cascada, sesgo ajustado y suavizado moderado. No se añaden luces con sombras extra.
+- Da más presencia a la respiración con expansión visible del pecho en reposo y durante la carrera; mejora el balanceo alterno de brazos, la flexión de codos, muñecas y la torsión de columna.
+- Añade pruebas de regresión para buffers HDR, bloom, reflejos locales, sombras, respiración en reposo/carrera y articulación de brazos.
+- Mantiene el joystick dinámico nativo de Godot 4.7 introducido en 0.8.22, los controles de escritorio, el cooperativo, el contenido y la densidad visual.
+
 ## 0.8.22 Android — Joystick dinámico nativo de Godot 4.7 (build 41)
 - Sustituye el stick fijo de móvil por el nodo nativo `VirtualJoystick` de Godot 4.7 en modo dinámico: el control aparece bajo el dedo al tocar cualquier punto de la mitad izquierda de la pantalla y desaparece al soltarlo.
 - Configura respuesta analógica con zona muerta del 14 %, recorrido limitado, estilo visual redondeado y zonas de entrada independientes de la cámara.
