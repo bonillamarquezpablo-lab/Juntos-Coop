@@ -77,7 +77,7 @@ func save_world_snapshot(snapshot: PackedScene) -> bool:
 	if not is_instance_valid(snapshot):
 		_stats["world_snapshot_failures"] = int(_stats["world_snapshot_failures"]) + 1
 		return false
-	var temporary_path := WORLD_SNAPSHOT_PATH + ".tmp"
+	var temporary_path := "user://juntos_cache/world_snapshot_v1.tmp.scn"
 	var save_error := ResourceSaver.save(snapshot, temporary_path, ResourceSaver.FLAG_COMPRESS)
 	if save_error != OK:
 		_stats["world_snapshot_failures"] = int(_stats["world_snapshot_failures"]) + 1
