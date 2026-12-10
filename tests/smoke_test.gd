@@ -587,7 +587,12 @@ func _run_tests() -> void:
 	if is_instance_valid(regional_trunks) and regional_trunks.multimesh.instance_count > 0 and is_instance_valid(sample_trunk_node):
 		var sample_trunk_origin := sample_trunk_node.global_position
 		var visual_trunk_origin := regional_trunks.to_global(regional_trunks.multimesh.get_instance_transform(0).origin)
-		_expect(sample_trunk_origin.distance_to(visual_trunk_origin) < 0.02, "La colisión convexa debe coincidir con la posición del tronco visible.")
+		var trunk_alignment_error := sample_trunk_origin.distance_to(visual_trunk_origin)
+		_expect(
+			trunk_alignment_error < 0.02,
+			"La colisión convexa debe coincidir con el tronco visible. Delta: %.3f; colisión: %s; visual: %s."
+			% [trunk_alignment_error, str(sample_trunk_origin), str(visual_trunk_origin)]
+		)
 		var trunk_ray := PhysicsRayQueryParameters3D.create(
 			Vector3(sample_trunk_origin.x + 3.0, sample_trunk_origin.y, sample_trunk_origin.z),
 			Vector3(sample_trunk_origin.x - 3.0, sample_trunk_origin.y, sample_trunk_origin.z)
