@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.8.6 — Recuperación de instalación Android (build 25)
+- Publica el APK con una identidad Android nueva y permanente: `com.juntoscoop.game.preview`. Evita el conflicto de firma al intentar actualizar directamente la instalación antigua 0.8.2/0.8.5.
+- Instala como una segunda aplicación junto a la anterior; no exige desinstalar Juntos antiguo ni borra sus datos locales. El progreso privado de la instalación anterior permanece dentro de esa aplicación y no se copia automáticamente a la nueva.
+- Mantiene la clave de firma permanente SHA-256 ya fijada. Las siguientes versiones deben conservar tanto este identificador de paquete como el certificado para actualizarse normalmente.
+- Conserva los cambios de 0.8.5: botón CORRER nativo de alternancia, locomoción procedural suavizada y optimización selectiva de sombras/cielo sin eliminar contenido.
+
 ## 0.8.5 — Controles nativos, animación y coste de sombras (build 24)
 - Sustituye la detección manual del botón CORRER por un botón nativo de alternancia de Godot. Android/iOS reciben el toque por el sistema GUI; el sprint permanece activo al levantar el dedo y se desactiva con otro toque.
 - Añade seguimiento amortiguado del torso, pelvis, cabeza, hombros y codos para separar el movimiento de cadera, pecho y brazos y reducir la rigidez del rig procedural.
