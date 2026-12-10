@@ -102,7 +102,7 @@ El renderizador Mobile, materiales compartidos y MultiMesh para vegetación se c
 
 ## Firma Android
 
-La firma de las vistas previas Android está fijada a una clave estable, almacenada como los secretos `DEBUG_KEYSTORE_BASE64` y `PASSWORD` en GitHub y verificada por SHA-256 antes y después de exportar. La CI no genera certificados alternativos. La instalación de transición desde builds 0.8.1/0.8.2 requiere desinstalar la versión anterior una sola vez; la firma nueva queda fija para futuras actualizaciones. Consulta [docs/ANDROID_SIGNING.md](docs/ANDROID_SIGNING.md).
+La firma de las vistas previas Android está fijada a una clave estable, almacenada mediante el secreto `DEBUG_KEYSTORE_BASE64` y verificada por SHA-256 antes y después de exportar. La contraseña se recupera de un sobre cifrado ligado al keystore si el secreto opcional `PASSWORD` no está configurado. La CI no genera certificados alternativos. La instalación de transición desde builds 0.8.1/0.8.2 requiere desinstalar la versión anterior una sola vez; la firma nueva queda fija para futuras actualizaciones. Consulta [docs/ANDROID_SIGNING.md](docs/ANDROID_SIGNING.md).
 
 ## Seguridad
 
