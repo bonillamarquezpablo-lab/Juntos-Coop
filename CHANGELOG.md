@@ -1,5 +1,15 @@
 # Cambios
 
+## 0.8.20 Android — Multijugador estable y recuperación ante desconexiones (build 39)
+- Añade una cola de snapshots remotos con 85 ms de retardo de interpolación, interpolación angular de orientación y extrapolación limitada a 40 ms; teletransportes y reapariciones se aplican como correcciones inmediatas.
+- Separa el render del avatar remoto de la posición física replicada: el root conserva los datos de red y el rig visible sigue una trayectoria suavizada a la frecuencia de pantalla.
+- Conserva posiciones y velocidades como replicación continua no fiable a 30 Hz; anima estado, salud y cambios discretos mediante sincronización fiable solo al cambiar.
+- Reduce la cola máxima de paquetes WebSocket de 256 a 64 para limitar la latencia acumulada si el receptor se retrasa.
+- Si se desconecta el compañero, la partida permanece abierta y permite continuar en modo individual sin perder checkpoint, coleccionables ni inventario.
+- Si desaparece el anfitrión LAN, el cliente superviviente intenta convertirse automáticamente en el nuevo anfitrión y conserva posición y estado del mundo; muestra la nueva IP para que el otro jugador pueda volver a entrar.
+- Si cae un servidor online, el cliente continúa localmente en vez de volver al menú.
+- Añade pruebas de interpolación, modos de replicación y estabilidad del avatar renderizado. Android pasa a 0.8.20/build 39; iOS no se modifica.
+
 ## 0.8.19 Android — Jerarquía anatómica, IK suavizada y cámara física (build 38)
 - Reorganiza el rig de 53 huesos como cadenas anatómicas continuas: pelvis → columna inferior → columna → columna media → columna superior → cuello → cabeza; clavículas → brazos → antebrazos → muñecas; caderas → piernas → tobillos → pies.
 - Corrige los puntos de unión y conserva las posiciones globales de torso y cabeza al cambiar su jerarquía; los brazos superiores pasan a depender de sus clavículas.
