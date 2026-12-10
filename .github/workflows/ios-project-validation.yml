@@ -2,7 +2,7 @@ name: iOS Xcode project validation
 
 on:
   push:
-    branches: [feat/persistent-gameplay-foundation]
+    branches: ["feat/**", feat/persistent-gameplay-foundation]
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
