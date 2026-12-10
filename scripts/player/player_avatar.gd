@@ -56,7 +56,11 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	health = MAX_HEALTH
-	floor_snap_length = 0.32
+	# A smaller snap and explicit contact margin reduce stair-edge sticking
+	# while keeping a stable capsule on walkable slopes.
+	safe_margin = 0.01
+	max_slides = 6
+	floor_snap_length = 0.24
 	floor_max_angle = deg_to_rad(42.0)
 	floor_constant_speed = true
 	floor_stop_on_slope = true
@@ -151,7 +155,7 @@ func _physics_process(delta: float) -> void:
 		elif horizontal_velocity.length_squared() > 0.16 and desired_horizontal.length_squared() > 0.16 and horizontal_velocity.dot(desired_horizontal) < 0.0:
 			acceleration = GROUND_TURN_ACCELERATION
 		else:
-			acceleration = GROUND_ACCELERATION
+			acceleration = GROUND_ACCELERATION * (1.25 if _sprint_input else 1.0)
 	horizontal_velocity = horizontal_velocity.move_toward(desired_horizontal, acceleration * delta)
 	velocity.x = horizontal_velocity.x
 	velocity.z = horizontal_velocity.z
@@ -206,7 +210,7 @@ func _physics_process(delta: float) -> void:
 		if _landing_timer > 0.0:
 			_landing_timer = maxf(0.0, _landing_timer - delta)
 			_set_animation(&"Land")
-		elif locomotion_speed > 4.35 or (_sprint_input and locomotion_speed > 3.0):
+		elif locomotion_speed > 4.35 or (_sprint_input and locomotion_speed > 1.65):
 			_set_animation(&"Run")
 		elif locomotion_speed > 0.30:
 			_set_animation(&"Walk")

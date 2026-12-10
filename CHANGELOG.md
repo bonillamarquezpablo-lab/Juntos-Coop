@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.8.8 — Sprint fiable, locomoción, física e iluminación (build 27)
+- CORRER se captura de forma explícita desde el mismo enrutador táctil que el joystick y SALTAR. Se admite un dedo para moverse y otro para activar/desactivar el sprint; levantar el dedo no cancela el modo.
+- La carrera se reconoce con velocidades intermedias de sprint y la pose del torso/brazos responde al estado Run, mientras la cadencia continúa basada en la distancia realmente recorrida.
+- Ajusta la respuesta de aceleración en sprint y refina el blend de zancada para evitar que un sprint parcial conserve una pose visual de marcha.
+- Elimina colisionadores de suelo coplanares duplicados: WorldGround permanece como suelo físico continuo; MainPath y las plazas se conservan como overlays visuales. Ajusta margen seguro y floor snap de la cápsula.
+- Mejora el balance solar/ambiente, corrección de contraste y saturación, y definición/alcance de sombras sin activar SSAO, GI ni niebla volumétrica en el renderer móvil.
+- Añade una prueba de integración que simula los toques reales de CORRER con el joystick mantenido, mide el incremento de velocidad y verifica el retorno a marcha.
+- El personaje sigue usando un rig geométrico procedural, no un Skeleton3D/GLB final. La mejora de animación no sustituye un modelo y clips de producción.
+
 ## 0.8.7 — Cámara invertida y calidad adaptativa (build 26)
 - Invierte los ejes horizontal y vertical de cámara tanto en el deslizamiento táctil como en el stick derecho, manteniendo el mismo comportamiento en ambos métodos de control.
 - Añade regulación adaptativa de resolución 3D con umbrales estables: baja en pasos pequeños cuando el tiempo de fotograma supera el presupuesto y recupera resolución cuando vuelve el margen. La interfaz 2D conserva su resolución.

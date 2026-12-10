@@ -16,9 +16,11 @@ var _jump_pending: bool = false
 var jump_held: bool = false
 var _jump_touch_index: int = -1
 var _move_touch_index: int = -1
+var _sprint_touch_index: int = -1
 var _camera_touch_index: int = -1
 var _camera_last_position: Vector2 = Vector2.ZERO
 var _jump_mouse_active: bool = false
+var _sprint_mouse_active: bool = false
 var _camera_mouse_active: bool = false
 var _status_label: Label
 var _run_label: Label
@@ -202,14 +204,19 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		_clear_control_state()
 
-# Touch is handled explicitly in viewport coordinates. The jump button is
-# visual-only so it works independently of mouse-emulation settings on Android.
+# Touch is routed here before GUI dispatch so movement, jump and sprint
+# can all be used at once with separate fingers on Android/iOS.
 func _input(event: InputEvent) -> void:
 	if is_paused or not is_instance_valid(_jump_button) or not _jump_button.is_visible_in_tree():
 		return
 
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
+		if touch.index == _sprint_touch_index:
+			if not touch.pressed or touch.canceled:
+				_sprint_touch_index = -1
+			get_viewport().set_input_as_handled()
+			return
 		if touch.index == _move_touch_index:
 			if not touch.pressed or touch.canceled:
 				_move_touch_index = -1
@@ -226,6 +233,13 @@ func _input(event: InputEvent) -> void:
 				_camera_touch_index = -1
 			get_viewport().set_input_as_handled()
 		elif touch.pressed and not touch.canceled:
+			if _sprint_touch_index == -1 and is_instance_valid(_sprint_button):
+				var sprint_position := _sprint_button.make_canvas_position_local(touch.position)
+				if Rect2(Vector2.ZERO, _sprint_button.size).has_point(sprint_position):
+					_sprint_touch_index = touch.index
+					_toggle_sprint_from_input()
+					get_viewport().set_input_as_handled()
+					return
 			if _jump_touch_index == -1:
 				var jump_position := _jump_button.make_canvas_position_local(touch.position)
 				if Rect2(Vector2.ZERO, _jump_button.size).has_point(jump_position):
@@ -261,17 +275,31 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and OS.get_name() != "Android" and OS.get_name() != "iOS":
 		var mouse_button := event as InputEventMouseButton
 		if mouse_button.button_index == MOUSE_BUTTON_LEFT:
-			if mouse_button.pressed and not _jump_mouse_active:
-				var jump_position := _jump_button.make_canvas_position_local(mouse_button.position)
-				if Rect2(Vector2.ZERO, _jump_button.size).has_point(jump_position):
-					_jump_mouse_active = true
-					_press_jump()
-					get_viewport().set_input_as_handled()
-					return
-			elif not mouse_button.pressed:
+			if mouse_button.pressed:
+				if not _sprint_mouse_active and is_instance_valid(_sprint_button):
+					var sprint_position := _sprint_button.make_canvas_position_local(mouse_button.position)
+					if Rect2(Vector2.ZERO, _sprint_button.size).has_point(sprint_position):
+						_sprint_mouse_active = true
+						_toggle_sprint_from_input()
+						get_viewport().set_input_as_handled()
+						return
+				if not _jump_mouse_active:
+					var jump_position := _jump_button.make_canvas_position_local(mouse_button.position)
+					if Rect2(Vector2.ZERO, _jump_button.size).has_point(jump_position):
+						_jump_mouse_active = true
+						_press_jump()
+						get_viewport().set_input_as_handled()
+						return
+			else:
+				var handled_release := false
+				if _sprint_mouse_active:
+					_sprint_mouse_active = false
+					handled_release = true
 				if _jump_mouse_active:
 					_release_jump_mouse()
-				get_viewport().set_input_as_handled()
+					handled_release = true
+				if handled_release:
+					get_viewport().set_input_as_handled()
 		elif mouse_button.button_index == MOUSE_BUTTON_RIGHT:
 			if mouse_button.pressed and not _camera_mouse_active and _is_camera_touch_position(mouse_button.position):
 				_camera_mouse_active = true
@@ -306,6 +334,11 @@ func _set_sprint_active(active: bool) -> void:
 	_sprint_button.add_theme_stylebox_override("hover", _sprint_style(active))
 	_sprint_button.add_theme_stylebox_override("pressed", _sprint_style(active))
 	_sprint_button.set_pressed_no_signal(active)
+
+func _toggle_sprint_from_input() -> void:
+	# Explicit touch/mouse routing avoids relying on the GUI's single-pointer
+	# button emulation while the other finger is holding the movement stick.
+	_on_sprint_button_toggled(not sprint_active)
 
 func _on_sprint_button_toggled(active: bool) -> void:
 	if is_paused:
@@ -503,8 +536,10 @@ func _clear_control_state() -> void:
 	jump_held = false
 	_jump_touch_index = -1
 	_move_touch_index = -1
+	_sprint_touch_index = -1
 	_camera_touch_index = -1
 	_jump_mouse_active = false
+	_sprint_mouse_active = false
 	_camera_mouse_active = false
 	_set_sprint_active(false)
 	if is_instance_valid(_jump_button):
