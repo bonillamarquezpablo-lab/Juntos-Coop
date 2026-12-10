@@ -96,6 +96,9 @@ func _process(delta: float) -> void:
 		if not NetworkSession.is_online_server():
 			_update_remote_interpolation(delta)
 		return
+	# Local avatars follow the physics body. Remote avatars use the independent
+	# presentation transform updated by the snapshot interpolator above.
+	_visual_root.global_position = global_position
 	if not _facing_initialized:
 		_rendered_facing_yaw = facing_yaw
 		_facing_initialized = true
@@ -485,6 +488,10 @@ func _build_character() -> void:
 	_visual_root = Node3D.new()
 	_visual_root.name = "VisualRoot"
 	add_child(_visual_root)
+	# Keep the visual rig in the avatar's node tree, but prevent CharacterBody3D
+	# network transform updates from moving it before the interpolation runs.
+	_visual_root.top_level = true
+	_visual_root.global_transform = global_transform
 
 	var torso_material := _make_material(player_color, 0.78)
 	var accent_material := _make_material(player_color.lightened(0.22), 0.76)
