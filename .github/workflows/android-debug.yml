@@ -204,11 +204,13 @@ jobs:
           MIN_SDK="$("$APKANALYZER" manifest min-sdk build/Juntos-debug.apk)"
           TARGET_SDK="$("$APKANALYZER" manifest target-sdk build/Juntos-debug.apk)"
           VERSION="$("$APKANALYZER" manifest version-name build/Juntos-debug.apk)"
-          printf 'applicationId=%s\nminSdk=%s\ntargetSdk=%s\nversion=%s\n' "$APP_ID" "$MIN_SDK" "$TARGET_SDK" "$VERSION" | tee build/apk-metadata.txt
+          VERSION_CODE="$("$APKANALYZER" manifest version-code build/Juntos-debug.apk)"
+          printf 'applicationId=%s\nminSdk=%s\ntargetSdk=%s\nversion=%s\nversionCode=%s\n' "$APP_ID" "$MIN_SDK" "$TARGET_SDK" "$VERSION" "$VERSION_CODE" | tee build/apk-metadata.txt
           test "$APP_ID" = "com.juntoscoop.game.preview.motion"
           test "$MIN_SDK" = "24"
           test -n "$TARGET_SDK"
           test "$VERSION" = "0.8.3-stable-signing"
+          test "$VERSION_CODE" = "22"
 
       - name: Upload debug APK
         if: steps.android_signing.outputs.path != ''
