@@ -415,7 +415,6 @@ func _build_environment() -> void:
 	_coast_reflection_probe.size = Vector3(118.0, 32.0, 118.0)
 	_coast_reflection_probe.blend_distance = 12.0
 	_coast_reflection_probe.max_distance = 132.0
-	_coast_reflection_probe.resolution = ReflectionProbe.RESOLUTION_128
 	_coast_reflection_probe.cull_mask = 1
 	_coast_reflection_probe.reflection_mask = 2
 	_coast_reflection_probe.update_mode = ReflectionProbe.UPDATE_ONCE
