@@ -140,35 +140,41 @@ jobs:
           grep -q "JUNTOS_ONLINE_TEST: PASS" "$CLIENT_ONE_LOG"
           grep -q "JUNTOS_ONLINE_TEST: PASS" "$CLIENT_TWO_LOG"
 
-      - name: Restore persistent Android debug keystore
-        uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: juntos-android-debug-keystore-v1-${{ runner.os }}
-
-      - name: Prepare persistent Android debug keystore
+      - name: Restore the pinned Android signing key from GitHub Secrets
         shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.JUNTOS_ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.JUNTOS_ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.JUNTOS_ANDROID_KEY_ALIAS }}
         run: |
           set -euo pipefail
-          mkdir -p "$HOME/.android"
-          if [ ! -s "$HOME/.android/debug.keystore" ]; then
-            keytool -genkeypair -v \
-              -keystore "$HOME/.android/debug.keystore" \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US" \
-              -deststoretype pkcs12
+          umask 077
+          if [[ -z "${KEYSTORE_BASE64:-}" || -z "${KEYSTORE_PASSWORD:-}" || -z "${KEY_ALIAS:-}" ]]; then
+            echo "::error::Faltan secretos de firma. Configura JUNTOS_ANDROID_KEYSTORE_BASE64, JUNTOS_ANDROID_KEYSTORE_PASSWORD y JUNTOS_ANDROID_KEY_ALIAS. No se generará una clave sustituta."
+            exit 1
           fi
-          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey >/dev/null
+          mkdir -p "$HOME/.android"
+          KEYSTORE_PATH="$HOME/.android/juntos-preview-signing.keystore"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+          keytool -list -keystore "$KEYSTORE_PATH" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
+          CERT_SHA256="$(keytool -list -v -keystore "$KEYSTORE_PATH" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" 2>/dev/null | awk '/SHA256:/{gsub(/:/, "", $2); print tolower($2); exit}')"
+          EXPECTED_CERT_SHA256="ead0af2b65030c0724054e1000eb0b1df3caa4ad460d715e15b702fe95d6dca7"
+          if [[ "$CERT_SHA256" != "$EXPECTED_CERT_SHA256" ]]; then
+            echo "::error::El certificado de firma no coincide con JUNTOS 0.8.2. Esperado: $EXPECTED_CERT_SHA256; obtenido: $CERT_SHA256. Se cancela la exportación para evitar APK incompatibles."
+            exit 1
+          fi
+          echo "ANDROID_SIGNING_KEYSTORE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+          echo "ANDROID_SIGNING_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "ANDROID_SIGNING_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "Certificado Android validado: $CERT_SHA256"
 
       - name: Export Android preview APK
         run: |
           mkdir -p build
-          GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$HOME/.android/debug.keystore" \
-          GODOT_ANDROID_KEYSTORE_DEBUG_USER="androiddebugkey" \
-          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD="android" \
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$ANDROID_SIGNING_KEYSTORE" \
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER="$ANDROID_SIGNING_ALIAS" \
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD="$ANDROID_SIGNING_PASSWORD" \
             godot --headless --path . --export-debug "Android" build/Juntos-debug.apk
           test -s build/Juntos-debug.apk
 
@@ -177,7 +183,11 @@ jobs:
         run: |
           set -euo pipefail
           BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.1"
-          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs build/Juntos-debug.apk
+          SIGNATURE_REPORT="$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs build/Juntos-debug.apk)"
+          printf '%s\\n' "$SIGNATURE_REPORT"
+          APK_CERT_SHA256="$(awk -F': ' '/certificate SHA-256 digest:/{print tolower($2); exit}' <<< "$SIGNATURE_REPORT" | tr -d ':')"
+          EXPECTED_CERT_SHA256="ead0af2b65030c0724054e1000eb0b1df3caa4ad460d715e15b702fe95d6dca7"
+          test "$APK_CERT_SHA256" = "$EXPECTED_CERT_SHA256" || { echo "::error::El APK ha sido firmado con un certificado distinto al fijado."; exit 1; }
           "$BUILD_TOOLS/zipalign" -c -v 4 build/Juntos-debug.apk
           APKANALYZER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name apkanalyzer | sort | tail -n 1)"
           test -x "$APKANALYZER"
