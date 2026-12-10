@@ -24,6 +24,20 @@ var _left_shoulder: Node3D
 var _right_shoulder: Node3D
 var _left_elbow: Node3D
 var _right_elbow: Node3D
+var _spine_lower: Node3D
+var _spine_upper: Node3D
+var _neck: Node3D
+var _left_clavicle: Node3D
+var _right_clavicle: Node3D
+var _left_wrist: Node3D
+var _right_wrist: Node3D
+var _left_toe: Node3D
+var _right_toe: Node3D
+var _left_fingers: Array[Dictionary] = []
+var _right_fingers: Array[Dictionary] = []
+var _skeleton: Skeleton3D
+var _skeleton_bone_bindings: Array[Dictionary] = []
+var _skeleton_bone_names: Array[String] = []
 
 var _bound: bool = false
 var _phase: float = 0.0
@@ -46,6 +60,11 @@ var _takeoff_amount: float = 0.0
 var _takeoff_spring_velocity: float = 0.0
 var _left_contact_amount: float = 0.0
 var _right_contact_amount: float = 0.0
+var _start_amount: float = 0.0
+var _stop_amount: float = 0.0
+var _hit_amount: float = 0.0
+var _hit_side: float = 1.0
+var _previous_animation_state: StringName = &"Idle"
 
 func bind_rig(rig: Dictionary) -> bool:
 	_visual_root = rig.get("visual_root") as Node3D
@@ -62,19 +81,36 @@ func bind_rig(rig: Dictionary) -> bool:
 	_right_shoulder = rig.get("right_shoulder") as Node3D
 	_left_elbow = rig.get("left_elbow") as Node3D
 	_right_elbow = rig.get("right_elbow") as Node3D
+	_spine_lower = rig.get("spine_lower") as Node3D
+	_spine_upper = rig.get("spine_upper") as Node3D
+	_neck = rig.get("neck") as Node3D
+	_left_clavicle = rig.get("left_clavicle") as Node3D
+	_right_clavicle = rig.get("right_clavicle") as Node3D
+	_left_wrist = rig.get("left_wrist") as Node3D
+	_right_wrist = rig.get("right_wrist") as Node3D
+	_left_toe = rig.get("left_toe") as Node3D
+	_right_toe = rig.get("right_toe") as Node3D
+	for finger: Dictionary in rig.get("left_fingers", []):
+		_left_fingers.append(finger)
+	for finger: Dictionary in rig.get("right_fingers", []):
+		_right_fingers.append(finger)
 
 	_bound = true
 	for node: Node3D in [
 		_visual_root, _pelvis, _torso, _head,
 		_left_hip, _right_hip, _left_knee, _right_knee,
 		_left_ankle, _right_ankle, _left_shoulder, _right_shoulder,
-		_left_elbow, _right_elbow
+		_left_elbow, _right_elbow, _spine_lower, _spine_upper, _neck,
+		_left_clavicle, _right_clavicle, _left_wrist, _right_wrist,
+		_left_toe, _right_toe
 	]:
 		if not is_instance_valid(node):
 			_bound = false
 			break
 	_left_planted = false
 	_right_planted = false
+	if _bound:
+		_bound = _build_runtime_skeleton(rig.get("bones", []))
 	return _bound
 
 func notify_landing(impact_speed: float = 0.0) -> void:
@@ -91,6 +127,82 @@ func notify_takeoff() -> void:
 	_left_planted = false
 	_right_planted = false
 
+func notify_hit(intensity: float = 1.0) -> void:
+	_hit_amount = maxf(_hit_amount, clampf(intensity, 0.0, 1.0))
+	var body := get_parent() as CharacterBody3D
+	if is_instance_valid(body):
+		_hit_side = -1.0 if body.velocity.x > 0.05 else 1.0
+
+func get_skeleton_report() -> Dictionary:
+	return {
+		"bone_count": _skeleton.get_bone_count() if is_instance_valid(_skeleton) else 0,
+		"bone_names": _skeleton_bone_names.duplicate(),
+		"pose_synced": is_instance_valid(_skeleton),
+		"finger_joints": _left_fingers.size() + _right_fingers.size()
+	}
+
+func _build_runtime_skeleton(bindings: Array) -> bool:
+	if not is_instance_valid(_visual_root) or bindings.size() < 40:
+		return false
+	_skeleton = Skeleton3D.new()
+	_skeleton.name = "ProceduralSkeleton"
+	_skeleton.show_rest_only = false
+	_visual_root.add_child(_skeleton)
+	var bone_indices: Dictionary = {}
+	for binding: Dictionary in bindings:
+		var bone_name: String = String(binding.get("name", ""))
+		var parent_name: String = String(binding.get("parent", ""))
+		var node := binding.get("node") as Node3D
+		if bone_name.is_empty() or not is_instance_valid(node) or bone_indices.has(bone_name):
+			push_error("JUNTOS_RIG: hueso inválido o duplicado (%s)." % bone_name)
+			return false
+		var bone_index := _skeleton.add_bone(bone_name)
+		if bone_index < 0:
+			push_error("JUNTOS_RIG: no se pudo crear el hueso %s." % bone_name)
+			return false
+		if not parent_name.is_empty():
+			if not bone_indices.has(parent_name):
+				push_error("JUNTOS_RIG: padre de hueso ausente (%s -> %s)." % [bone_name, parent_name])
+				return false
+			_skeleton.set_bone_parent(bone_index, int(bone_indices[parent_name]))
+		var rest_transform: Transform3D = node.transform
+		_skeleton.set_bone_rest(bone_index, rest_transform)
+		_skeleton.set_bone_pose(bone_index, Transform3D.IDENTITY)
+		_skeleton_bone_bindings.append({
+			"index": bone_index,
+			"node": node,
+			"rest": rest_transform
+		})
+		_skeleton_bone_names.append(bone_name)
+		bone_indices[bone_name] = bone_index
+	_sync_skeleton_pose()
+	return _skeleton.get_bone_count() == bindings.size()
+
+func _sync_skeleton_pose() -> void:
+	if not is_instance_valid(_skeleton):
+		return
+	for binding: Dictionary in _skeleton_bone_bindings:
+		var node := binding.get("node") as Node3D
+		if not is_instance_valid(node):
+			continue
+		var rest_transform: Transform3D = binding["rest"]
+		var current_transform: Transform3D = node.transform
+		var pose_transform := rest_transform.affine_inverse() * current_transform
+		_skeleton.set_bone_pose(int(binding["index"]), pose_transform)
+	_skeleton.force_update_all_bone_transforms()
+
+func _animate_fingers(fingers: Array[Dictionary], curl: float, delta: float) -> void:
+	for finger: Dictionary in fingers:
+		var proximal := finger.get("proximal") as Node3D
+		var distal := finger.get("distal") as Node3D
+		if not is_instance_valid(proximal) or not is_instance_valid(distal):
+			continue
+		var thumb: bool = bool(finger.get("thumb", false))
+		var proximal_target := curl * (0.68 if thumb else 1.0)
+		var distal_target := curl * (0.42 if thumb else 0.70)
+		proximal.rotation.x = lerpf(proximal.rotation.x, proximal_target, 1.0 - exp(-delta * 15.0))
+		distal.rotation.x = lerpf(distal.rotation.x, distal_target, 1.0 - exp(-delta * 13.0))
+
 func update_motion(
 	delta: float,
 	horizontal_speed: float,
@@ -104,6 +216,9 @@ func update_motion(
 		return
 
 	_idle_clock += delta
+	if state == &"Hit" and _previous_animation_state != &"Hit":
+		notify_hit(0.85)
+	_previous_animation_state = state
 	var is_walking: bool = state == &"Walk" or state == &"Run"
 	var is_jumping: bool = state == &"Jump"
 	var is_falling: bool = state == &"Fall"
@@ -120,6 +235,14 @@ func update_motion(
 	_takeoff_amount = clampf(_takeoff_amount + _takeoff_spring_velocity * delta, 0.0, 1.0)
 
 	_smoothed_speed = lerpf(_smoothed_speed, horizontal_speed, 1.0 - exp(-delta * 9.0))
+	var speed_acceleration := (_smoothed_speed - _previous_speed) / maxf(delta, 0.001)
+	if grounded and _previous_speed < 0.35 and _smoothed_speed > 0.55:
+		_start_amount = 1.0
+	if grounded and _previous_speed > 1.15 and speed_acceleration < -5.0:
+		_stop_amount = maxf(_stop_amount, clampf(-speed_acceleration / 18.0, 0.0, 1.0))
+	_start_amount = move_toward(_start_amount, 0.0, delta * 2.8)
+	_stop_amount = move_toward(_stop_amount, 0.0, delta * 2.4)
+	_hit_amount = move_toward(_hit_amount, 0.0, delta * 2.6)
 	var speed_ratio := clampf(_smoothed_speed / 6.7, 0.0, 1.0)
 	var speed_run_weight := _smooth_step_01(clampf((_smoothed_speed - 2.4) / 3.6, 0.0, 1.0))
 	# Sprint is an explicit movement mode. Do not let a partly tilted stick
@@ -208,31 +331,33 @@ func update_motion(
 	var pelvis_drop := 0.045 * double_support * gait
 	var side_sway := sin(_phase) * lerpf(0.016, 0.030, run_weight) * gait
 	var air_pitch := -0.19 if is_jumping else 0.15 if is_falling else 0.0
-	var braking_counterbalance := braking_amount * 0.065
+	var braking_counterbalance := braking_amount * 0.065 + _stop_amount * 0.11
 	var turn_weight := _turn_blend
 	var idle_head_look := sin(_idle_clock * 0.43) * 0.035 * (1.0 - gait)
 	var idle_head_nod := sin(_idle_clock * 1.45 + 0.6) * 0.010 * (1.0 - gait)
 	var turn_load := clampf(turn_weight * speed_ratio, -1.0, 1.0)
 	var jump_anticipation := _takeoff_amount
 	var contact_squat := maxf(_left_contact_amount, _right_contact_amount) * 0.025
+	var hit_roll := _hit_amount * 0.13 * _hit_side
+	var start_compression := _start_amount * 0.045
 
 	# The pelvis carries the body's centre of mass. It shifts into a turn, drops
 	# before takeoff and absorbs ground contact. The chest counterbalances the
 	# pelvis so the body does not look like a single rigid capsule.
-	_pelvis.position.y = 1.10 + run_bob + idle_breath - pelvis_drop - 0.105 * _landing_amount - 0.052 * jump_anticipation - contact_squat
+	_pelvis.position.y = 1.10 + run_bob + idle_breath - pelvis_drop - 0.105 * _landing_amount - 0.052 * jump_anticipation - contact_squat - start_compression - _stop_amount * 0.035
 	_pelvis.position.x = idle_weight_shift + side_sway * 0.18 + turn_load * 0.035
 	var pelvis_rotation_target := Vector3(
 		-acceleration_lean * 0.30 + 0.025 * jump_anticipation,
 		sin(_phase) * 0.075 * gait + turn_weight * 0.13,
-		side_sway * 1.10 + lateral_lean * 0.34 - turn_load * 0.10
+		side_sway * 1.10 + lateral_lean * 0.34 - turn_load * 0.10 + hit_roll * 0.55
 	)
 	var upper_body_response := 1.0 - exp(-delta * 12.0)
 	_pelvis.rotation = _pelvis.rotation.lerp(pelvis_rotation_target, upper_body_response)
 	_torso.position.y = 0.20 + idle_breath * 0.45
 	var torso_rotation_target := Vector3(
-		-0.025 * speed_ratio - acceleration_lean * 1.08 + braking_counterbalance - 0.052 * gait + air_pitch + 0.17 * _landing_amount - 0.055 * jump_anticipation,
+		-0.025 * speed_ratio - acceleration_lean * 1.08 + braking_counterbalance - 0.052 * gait + air_pitch + 0.17 * _landing_amount - 0.055 * jump_anticipation - _start_amount * 0.09 + hit_roll * 0.34,
 		-sin(_phase + 0.18) * 0.075 * gait - turn_weight * 0.16,
-		-side_sway * 1.04 - turn_weight * 0.20 - lateral_lean * 1.02
+		-side_sway * 1.04 - turn_weight * 0.20 - lateral_lean * 1.02 - hit_roll
 	)
 	# The pelvis leads and the chest follows a fraction later. This small
 	# rotational lag gives the spine weight instead of moving as one rigid block.
@@ -243,10 +368,16 @@ func update_motion(
 		1.0 + breathing_scale - 0.065 * _landing_amount - 0.025 * jump_anticipation,
 		1.0 + 0.025 * _landing_amount
 	)
+	var neck_rotation_target := Vector3(
+		-_torso.rotation.x * 0.22 + idle_head_nod * 0.40,
+		idle_head_look * 0.42 - turn_weight * 0.08,
+		-_torso.rotation.z * 0.24 - hit_roll * 0.20
+	)
+	_neck.rotation = _neck.rotation.lerp(neck_rotation_target, 1.0 - exp(-delta * 9.0))
 	var head_rotation_target := Vector3(
-		-_torso.rotation.x * 0.70 + idle_head_nod,
-		-turn_weight * 0.24 + idle_head_look - sin(_phase + 0.34) * 0.026 * gait,
-		-_torso.rotation.z * 0.62 - side_sway * 0.28
+		-_torso.rotation.x * 0.70 + idle_head_nod - _neck.rotation.x * 0.55,
+		-turn_weight * 0.24 + idle_head_look - sin(_phase + 0.34) * 0.026 * gait - _neck.rotation.y * 0.55,
+		-_torso.rotation.z * 0.62 - side_sway * 0.28 - _neck.rotation.z * 0.45
 	)
 	_head.rotation = _head.rotation.lerp(head_rotation_target, 1.0 - exp(-delta * 7.5))
 	_visual_root.position.x = side_sway * 0.26 + lateral_lean * 0.012
@@ -309,6 +440,31 @@ func update_motion(
 	_left_elbow.rotation = _left_elbow.rotation.lerp(left_elbow_target, 1.0 - exp(-delta * 13.0))
 	_right_elbow.rotation = _right_elbow.rotation.lerp(right_elbow_target, 1.0 - exp(-delta * 13.0))
 
+	# Wrist articulation, digit flexion and toe-off add secondary motion without
+	# changing the collision capsule or the established limb lengths.
+	var left_wrist_target := Vector3(0.08 + right_step * 0.10 * gait - hit_roll * 0.25, 0.0, -0.06 - turn_weight * 0.035)
+	var right_wrist_target := Vector3(0.08 + left_step * 0.10 * gait + hit_roll * 0.25, 0.0, 0.06 - turn_weight * 0.035)
+	_left_wrist.rotation = _left_wrist.rotation.lerp(left_wrist_target, 1.0 - exp(-delta * 12.0))
+	_right_wrist.rotation = _right_wrist.rotation.lerp(right_wrist_target, 1.0 - exp(-delta * 12.0))
+	var finger_curl := clampf(0.10 + run_weight * 0.22 + _hit_amount * 0.16 - air_amount * 0.05, 0.02, 0.56)
+	_animate_fingers(_left_fingers, finger_curl + right_lift * 0.06 * gait, delta)
+	_animate_fingers(_right_fingers, finger_curl + left_lift * 0.06 * gait, delta)
+	var left_toe_target := -0.12 * left_stance_load + 0.28 * left_lift + 0.12 * _left_contact_amount
+	var right_toe_target := -0.12 * right_stance_load + 0.28 * right_lift + 0.12 * _right_contact_amount
+	_left_toe.rotation.x = lerpf(_left_toe.rotation.x, left_toe_target, 1.0 - exp(-delta * 16.0))
+	_right_toe.rotation.x = lerpf(_right_toe.rotation.x, right_toe_target, 1.0 - exp(-delta * 16.0))
+
+	# The segmented spine and clavicles provide extra deformation pivots for
+	# the live skeleton and for future skinned character meshes.
+	var spine_lower_target := Vector3(_pelvis.rotation.x * 0.18, _pelvis.rotation.y * 0.12, _pelvis.rotation.z * 0.12)
+	var spine_upper_target := Vector3(_torso.rotation.x * 0.28, _torso.rotation.y * 0.24, _torso.rotation.z * 0.22)
+	_spine_lower.rotation = _spine_lower.rotation.lerp(spine_lower_target, 1.0 - exp(-delta * 8.0))
+	_spine_upper.rotation = _spine_upper.rotation.lerp(spine_upper_target, 1.0 - exp(-delta * 10.0))
+	var clavicle_lift := air_amount * 0.13 + _hit_amount * 0.18 + _landing_amount * 0.06
+	_left_clavicle.rotation = _left_clavicle.rotation.lerp(Vector3(0.0, turn_weight * 0.035, -clavicle_lift), 1.0 - exp(-delta * 11.0))
+	_right_clavicle.rotation = _right_clavicle.rotation.lerp(Vector3(0.0, -turn_weight * 0.035, clavicle_lift), 1.0 - exp(-delta * 11.0))
+
+	_sync_skeleton_pose()
 	_previous_speed = _smoothed_speed
 	_previous_facing_yaw = facing_yaw
 

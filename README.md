@@ -2,6 +2,10 @@
 
 Juntos es una aventura cooperativa 3D para dos personas. Android es la plataforma de pruebas actual y el proyecto ya incluye la preparación de exportación nativa para iPhone mediante TestFlight. La rama de desarrollo mantiene el modo práctica, la partida LAN y añade la base de conexión online mediante servidor dedicado WebSocket seguro.
 
+## Rig humanoide Android — 0.8.16
+
+El avatar procedural incorpora un Skeleton3D con 42 huesos y cadenas adicionales para cuello, columna, clavículas, muñecas, dedos de las manos y dedos de los pies. El sistema mantiene el rig y las animaciones anteriores y suma capas de anticipación, frenada, toe-off y reacción al daño. El Skeleton3D refleja las poses del rig actual y queda preparado para integrar más adelante un modelo skinned. Android es la plataforma de desarrollo activa; la versión iOS permanece aparcada en 0.8.15.
+
 ## Arranque por etapas — 0.8.15
 
 El mundo se construye progresivamente por regiones y grupos de instancias. Una pantalla de carga muestra el avance y bloquea el acceso al menú hasta que estén listos el escenario, la iluminación, la vegetación y las colisiones. Así se evitan los bloqueos largos de construcción en un único tramo y se mantiene todo el contenido y su densidad visual. El tiempo total y los FPS necesitan validación en móviles reales.

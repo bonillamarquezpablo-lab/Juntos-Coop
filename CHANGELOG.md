@@ -1,5 +1,15 @@
 # Cambios
 
+## 0.8.16 Android — Rig humanoide ampliado y animación procedural avanzada (build 35)
+- Se crea un Skeleton3D real con una jerarquía ampliada de 42 huesos: pelvis, columna segmentada, cuello, cabeza, clavículas, brazos, antebrazos, muñecas, falanges de ambas manos, piernas, tobillos y dedos de los pies.
+- El rig visible conserva sus nodos y cadenas de articulación existentes; el nuevo esqueleto refleja las poses locales para preparar futuras mallas con skinning sin sustituir el avatar actual.
+- Se añaden muñecas, cinco dedos articulados por mano con dos falanges, clavículas visibles y articulación de los dedos de los pies.
+- La locomoción incorpora anticipación de salida, absorción de frenada, flexión de dedos, control de muñecas, toe-off, columna segmentada y reacción al daño.
+- El estado Hit se replica junto con los estados de locomoción existentes para que el segundo jugador también vea la reacción.
+- Se amplían las pruebas para verificar jerarquía ósea, sincronización de poses y nuevos canales de animación. No se elimina contenido ni se reduce la calidad.
+- Android es la plataforma activa de esta iteración. iOS permanece aparcado en 0.8.15; no se ha cambiado su preset ni su versión.
+
+
 ## 0.8.15 — Preparación escalonada del mundo (build 34)
 - El mundo ya no se construye entero en un único bloqueo antes del primer fotograma: se reparte en etapas y cede tiempo al motor entre las regiones.
 - El bosque grande, sotobosque, montañas, laderas, costa y hierba generan sus instancias por bloques, con pausas breves entre lotes para mantener la interfaz viva.

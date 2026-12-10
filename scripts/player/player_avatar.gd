@@ -46,6 +46,7 @@ var _locomotion: HumanoidLocomotion
 var _synchronizer: MultiplayerSynchronizer
 var _visual_sample_position: Vector3 = Vector3.ZERO
 var _visual_sample_initialized: bool = false
+var _hit_reaction_remaining: float = 0.0
 
 func _init() -> void:
 	_create_synchronizer_before_tree_entry()
@@ -204,7 +205,10 @@ func _physics_process(delta: float) -> void:
 		global_position.z - previous_position.z
 	).length()
 	var grounded := is_on_floor()
-	if not grounded:
+	_hit_reaction_remaining = maxf(_hit_reaction_remaining - delta, 0.0)
+	if _hit_reaction_remaining > 0.0:
+		_set_animation(&"Hit")
+	elif not grounded:
 		_set_animation(&"Jump" if velocity.y > 0.0 else &"Fall")
 	else:
 		if _was_airborne:
@@ -244,6 +248,9 @@ func take_damage(amount: int = 25) -> bool:
 		return false
 	health = maxi(health - amount, 0)
 	_damage_cooldown = 1.0
+	_hit_reaction_remaining = maxf(_hit_reaction_remaining, 0.36)
+	if is_instance_valid(_locomotion):
+		_locomotion.notify_hit(clampf(float(amount) / 35.0, 0.45, 1.0))
 	health_changed.emit(health, MAX_HEALTH)
 	if health <= 0:
 		health = MAX_HEALTH
@@ -265,6 +272,7 @@ func respawn(at_position: Vector3) -> void:
 	global_position = at_position
 	health = MAX_HEALTH
 	_damage_cooldown = 0.0
+	_hit_reaction_remaining = 0.0
 	health_changed.emit(health, MAX_HEALTH)
 	velocity = Vector3.ZERO
 	_sprint_input = false
@@ -346,6 +354,11 @@ func _build_character() -> void:
 	pelvis_instance.mesh = pelvis_mesh
 	pelvis.add_child(pelvis_instance)
 
+	var spine_lower := Node3D.new()
+	spine_lower.name = "SpineLowerPivot"
+	spine_lower.position = Vector3(0.0, 0.12, 0.0)
+	pelvis.add_child(spine_lower)
+
 	var torso := Node3D.new()
 	torso.name = "TorsoPivot"
 	torso.position = Vector3(0.0, 0.20, 0.0)
@@ -360,6 +373,15 @@ func _build_character() -> void:
 	torso_instance.position.y = 0.32
 	torso.add_child(torso_instance)
 
+	var spine_upper := Node3D.new()
+	spine_upper.name = "SpineUpperPivot"
+	spine_upper.position = Vector3(0.0, 0.46, 0.0)
+	torso.add_child(spine_upper)
+
+	var neck_pivot := Node3D.new()
+	neck_pivot.name = "NeckPivot"
+	neck_pivot.position = Vector3(0.0, 0.72, 0.0)
+	torso.add_child(neck_pivot)
 	var neck_mesh := CapsuleMesh.new()
 	neck_mesh.radius = 0.09
 	neck_mesh.height = 0.22
@@ -367,8 +389,8 @@ func _build_character() -> void:
 	var neck := MeshInstance3D.new()
 	neck.name = "Neck"
 	neck.mesh = neck_mesh
-	neck.position.y = 0.76
-	torso.add_child(neck)
+	neck.position.y = 0.04
+	neck_pivot.add_child(neck)
 
 	var head := Node3D.new()
 	head.name = "HeadPivot"
@@ -388,8 +410,19 @@ func _build_character() -> void:
 	var right_shoulder := _add_limb_segment(torso, "RightShoulder", "RightUpperArm", Vector3(0.34, 0.62, 0.0), 0.105, 0.44, accent_material)
 	var left_elbow := _add_limb_segment(left_shoulder, "LeftElbow", "LeftForearm", Vector3(0.0, -0.42, 0.0), 0.085, 0.38, skin_material)
 	var right_elbow := _add_limb_segment(right_shoulder, "RightElbow", "RightForearm", Vector3(0.0, -0.42, 0.0), 0.085, 0.38, skin_material)
-	_add_hand(left_elbow, "LeftHand", skin_material)
-	_add_hand(right_elbow, "RightHand", skin_material)
+	var left_hand_rig := _add_hand(left_elbow, "LeftHand", skin_material)
+	var right_hand_rig := _add_hand(right_elbow, "RightHand", skin_material)
+	var left_wrist: Node3D = left_hand_rig["wrist"]
+	var right_wrist: Node3D = right_hand_rig["wrist"]
+	var left_fingers: Array[Dictionary] = []
+	var right_fingers: Array[Dictionary] = []
+	for finger: Dictionary in left_hand_rig["fingers"]:
+		left_fingers.append(finger)
+	for finger: Dictionary in right_hand_rig["fingers"]:
+		right_fingers.append(finger)
+
+	var left_clavicle := _add_clavicle(torso, "LeftClavicle", -1.0, accent_material)
+	var right_clavicle := _add_clavicle(torso, "RightClavicle", 1.0, accent_material)
 
 	var left_hip := _add_limb_segment(pelvis, "LeftHip", "LeftThigh", Vector3(-0.16, -0.12, 0.0), 0.13, 0.48, leg_material)
 	var right_hip := _add_limb_segment(pelvis, "RightHip", "RightThigh", Vector3(0.16, -0.12, 0.0), 0.13, 0.48, leg_material)
@@ -397,6 +430,8 @@ func _build_character() -> void:
 	var right_knee := _add_limb_segment(right_hip, "RightKnee", "RightCalf", Vector3(0.0, -0.46, 0.0), 0.105, 0.43, leg_material)
 	var left_ankle := _add_foot(left_knee, "LeftAnkle", "LeftFoot", shoe_material)
 	var right_ankle := _add_foot(right_knee, "RightAnkle", "RightFoot", shoe_material)
+	var left_toe := _add_toe(left_ankle, "LeftToe", shoe_material)
+	var right_toe := _add_toe(right_ankle, "RightToe", shoe_material)
 
 	var marker_mesh := SphereMesh.new()
 	marker_mesh.radius = 0.055
@@ -408,6 +443,43 @@ func _build_character() -> void:
 	marker.position = Vector3(0.0, 2.30, 0.0)
 	_visual_root.add_child(marker)
 
+	var bone_bindings: Array[Dictionary] = [
+		_bone_binding("Hips", "", pelvis),
+		_bone_binding("SpineLower", "Hips", spine_lower),
+		_bone_binding("Spine", "Hips", torso),
+		_bone_binding("SpineUpper", "Spine", spine_upper),
+		_bone_binding("Neck", "Spine", neck_pivot),
+		_bone_binding("Head", "Spine", head),
+		_bone_binding("LeftClavicle", "Spine", left_clavicle),
+		_bone_binding("LeftUpperArm", "Spine", left_shoulder),
+		_bone_binding("LeftForearm", "LeftUpperArm", left_elbow),
+		_bone_binding("LeftHand", "LeftForearm", left_wrist)
+	]
+	for finger: Dictionary in left_fingers:
+		var finger_name := String(finger["name"])
+		bone_bindings.append(_bone_binding("Left%sProximal" % finger_name, "LeftHand", finger["proximal"]))
+		bone_bindings.append(_bone_binding("Left%sDistal" % finger_name, "Left%sProximal" % finger_name, finger["distal"]))
+	bone_bindings.append_array([
+		_bone_binding("RightClavicle", "Spine", right_clavicle),
+		_bone_binding("RightUpperArm", "Spine", right_shoulder),
+		_bone_binding("RightForearm", "RightUpperArm", right_elbow),
+		_bone_binding("RightHand", "RightForearm", right_wrist)
+	])
+	for finger: Dictionary in right_fingers:
+		var finger_name := String(finger["name"])
+		bone_bindings.append(_bone_binding("Right%sProximal" % finger_name, "RightHand", finger["proximal"]))
+		bone_bindings.append(_bone_binding("Right%sDistal" % finger_name, "Right%sProximal" % finger_name, finger["distal"]))
+	bone_bindings.append_array([
+		_bone_binding("LeftUpperLeg", "Hips", left_hip),
+		_bone_binding("LeftLowerLeg", "LeftUpperLeg", left_knee),
+		_bone_binding("LeftFoot", "LeftLowerLeg", left_ankle),
+		_bone_binding("LeftToe", "LeftFoot", left_toe),
+		_bone_binding("RightUpperLeg", "Hips", right_hip),
+		_bone_binding("RightLowerLeg", "RightUpperLeg", right_knee),
+		_bone_binding("RightFoot", "RightLowerLeg", right_ankle),
+		_bone_binding("RightToe", "RightFoot", right_toe)
+	])
+
 	_locomotion = HUMANOID_LOCOMOTION_SCRIPT.new()
 	_locomotion.name = "HumanoidLocomotion"
 	add_child(_locomotion)
@@ -416,6 +488,17 @@ func _build_character() -> void:
 		"pelvis": pelvis,
 		"torso": torso,
 		"head": head,
+		"spine_lower": spine_lower,
+		"spine_upper": spine_upper,
+		"neck": neck_pivot,
+		"left_clavicle": left_clavicle,
+		"right_clavicle": right_clavicle,
+		"left_wrist": left_wrist,
+		"right_wrist": right_wrist,
+		"left_fingers": left_fingers,
+		"right_fingers": right_fingers,
+		"left_toe": left_toe,
+		"right_toe": right_toe,
 		"left_hip": left_hip,
 		"right_hip": right_hip,
 		"left_knee": left_knee,
@@ -425,8 +508,12 @@ func _build_character() -> void:
 		"left_shoulder": left_shoulder,
 		"right_shoulder": right_shoulder,
 		"left_elbow": left_elbow,
-		"right_elbow": right_elbow
+		"right_elbow": right_elbow,
+		"bones": bone_bindings
 	})
+
+func _bone_binding(bone_name: String, parent_name: String, node: Node3D) -> Dictionary:
+	return {"name": bone_name, "parent": parent_name, "node": node}
 
 func _add_limb_segment(parent: Node3D, pivot_name: String, mesh_name: String, pivot_position: Vector3, radius: float, height: float, material: Material) -> Node3D:
 	var pivot := Node3D.new()
@@ -444,16 +531,105 @@ func _add_limb_segment(parent: Node3D, pivot_name: String, mesh_name: String, pi
 	pivot.add_child(instance)
 	return pivot
 
-func _add_hand(parent: Node3D, node_name: String, material: Material) -> void:
-	var mesh := SphereMesh.new()
-	mesh.radius = 0.09
-	mesh.height = 0.18
+func _add_hand(parent: Node3D, node_name: String, material: Material) -> Dictionary:
+	var wrist := Node3D.new()
+	wrist.name = "%sWrist" % node_name
+	wrist.position.y = -0.36
+	parent.add_child(wrist)
+
+	var palm_mesh := BoxMesh.new()
+	palm_mesh.size = Vector3(0.15, 0.11, 0.075)
+	palm_mesh.material = material
+	var palm := MeshInstance3D.new()
+	palm.name = node_name
+	palm.mesh = palm_mesh
+	palm.position = Vector3(0.0, -0.015, -0.035)
+	wrist.add_child(palm)
+
+	var fingers: Array[Dictionary] = []
+	var digit_layout: Array[Dictionary] = [
+		{"name": "Thumb", "x": -0.082, "z": -0.015, "length": 0.092, "thumb": true},
+		{"name": "Index", "x": -0.048, "z": -0.095, "length": 0.105, "thumb": false},
+		{"name": "Middle", "x": -0.016, "z": -0.105, "length": 0.115, "thumb": false},
+		{"name": "Ring", "x": 0.016, "z": -0.098, "length": 0.105, "thumb": false},
+		{"name": "Little", "x": 0.047, "z": -0.080, "length": 0.086, "thumb": false}
+	]
+	for digit: Dictionary in digit_layout:
+		var digit_name: String = String(digit["name"])
+		var proximal := Node3D.new()
+		proximal.name = "%sProximal" % digit_name
+		proximal.position = Vector3(float(digit["x"]), -0.02, float(digit["z"]))
+		if bool(digit["thumb"]):
+			proximal.rotation.y = -0.72
+			proximal.rotation.x = -0.18
+		wrist.add_child(proximal)
+
+		var proximal_length: float = float(digit["length"])
+		var proximal_mesh := CapsuleMesh.new()
+		proximal_mesh.radius = 0.016 if not bool(digit["thumb"]) else 0.019
+		proximal_mesh.height = proximal_length
+		proximal_mesh.material = material
+		var proximal_instance := MeshInstance3D.new()
+		proximal_instance.name = "%sSegmentA" % digit_name
+		proximal_instance.mesh = proximal_mesh
+		proximal_instance.rotation.x = PI * 0.5
+		proximal_instance.position.z = -proximal_length * 0.48
+		proximal.add_child(proximal_instance)
+
+		var distal := Node3D.new()
+		distal.name = "%sDistal" % digit_name
+		distal.position.z = -proximal_length * 0.92
+		proximal.add_child(distal)
+		var distal_length := proximal_length * 0.66
+		var distal_mesh := CapsuleMesh.new()
+		distal_mesh.radius = 0.013 if not bool(digit["thumb"]) else 0.016
+		distal_mesh.height = distal_length
+		distal_mesh.material = material
+		var distal_instance := MeshInstance3D.new()
+		distal_instance.name = "%sSegmentB" % digit_name
+		distal_instance.mesh = distal_mesh
+		distal_instance.rotation.x = PI * 0.5
+		distal_instance.position.z = -distal_length * 0.46
+		distal.add_child(distal_instance)
+		fingers.append({
+			"name": digit_name,
+			"proximal": proximal,
+			"distal": distal,
+			"thumb": bool(digit["thumb"])
+		})
+	return {"wrist": wrist, "fingers": fingers}
+
+func _add_clavicle(parent: Node3D, pivot_name: String, side: float, material: Material) -> Node3D:
+	var pivot := Node3D.new()
+	pivot.name = pivot_name
+	pivot.position = Vector3(side * 0.16, 0.62, 0.015)
+	parent.add_child(pivot)
+	var mesh := CapsuleMesh.new()
+	mesh.radius = 0.045
+	mesh.height = 0.34
 	mesh.material = material
-	var hand := MeshInstance3D.new()
-	hand.name = node_name
-	hand.mesh = mesh
-	hand.position.y = -0.36
-	parent.add_child(hand)
+	var segment := MeshInstance3D.new()
+	segment.name = "%sBone" % pivot_name
+	segment.mesh = mesh
+	segment.rotation.z = PI * 0.5
+	segment.position.x = side * 0.13
+	pivot.add_child(segment)
+	return pivot
+
+func _add_toe(parent: Node3D, node_name: String, material: Material) -> Node3D:
+	var toe := Node3D.new()
+	toe.name = node_name
+	toe.position = Vector3(0.0, -0.045, -0.255)
+	parent.add_child(toe)
+	var toe_mesh := BoxMesh.new()
+	toe_mesh.size = Vector3(0.22, 0.075, 0.17)
+	toe_mesh.material = material
+	var toe_instance := MeshInstance3D.new()
+	toe_instance.name = "%sMesh" % node_name
+	toe_instance.mesh = toe_mesh
+	toe_instance.position.z = -0.045
+	toe.add_child(toe_instance)
+	return toe
 
 func _add_foot(parent: Node3D, pivot_name: String, mesh_name: String, material: Material) -> Node3D:
 	var pivot := Node3D.new()
