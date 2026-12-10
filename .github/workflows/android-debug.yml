@@ -2,7 +2,7 @@ name: Android debug APK
 
 on:
   push:
-    branches: [feat/persistent-gameplay-foundation]
+    branches: [main, feat/persistent-gameplay-foundation, "release/**"]
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
@@ -141,17 +141,18 @@ jobs:
           grep -q "JUNTOS_ONLINE_TEST: PASS" "$CLIENT_TWO_LOG"
 
       - name: Restore the pinned Android signing key from GitHub Secrets
-        if: github.event_name != 'pull_request'
+        id: android_signing
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         shell: bash
         env:
-          KEYSTORE_BASE64: ${{ secrets.JUNTOS_ANDROID_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.JUNTOS_ANDROID_KEYSTORE_PASSWORD }}
+          KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.PASSWORD }}
         run: |
           set -euo pipefail
           umask 077
           KEY_ALIAS="juntos-preview"
           if [[ -z "${KEYSTORE_BASE64:-}" || -z "${KEYSTORE_PASSWORD:-}" ]]; then
-            echo "::error::Faltan los secretos JUNTOS_ANDROID_KEYSTORE_BASE64 y JUNTOS_ANDROID_KEYSTORE_PASSWORD. No se generará una clave sustituta."
+            echo "::error::Faltan los secretos DEBUG_KEYSTORE_BASE64 y PASSWORD. No se generará una clave sustituta."
             exit 1
           fi
           mkdir -p "$HOME/.android"
@@ -165,13 +166,14 @@ jobs:
             echo "::error::El certificado de firma no coincide con la clave permanente de JUNTOS Preview. Esperado: $EXPECTED_CERT_SHA256; obtenido: $CERT_SHA256. Se cancela la exportación para evitar APK incompatibles."
             exit 1
           fi
+          echo "path=$KEYSTORE_PATH" >> "$GITHUB_OUTPUT"
           echo "ANDROID_SIGNING_KEYSTORE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
           echo "ANDROID_SIGNING_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
           echo "ANDROID_SIGNING_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
           echo "Certificado Android validado: $CERT_SHA256"
 
       - name: Explain skipped signing for pull requests
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
         run: echo "Pruebas ejecutadas; la clave privada no se expone a pull requests. La firma se valida en main/release."
 
       - name: Export Android preview APK
