@@ -7,7 +7,7 @@ class_name AdaptiveRenderQuality
 const WINDOW_SECONDS: float = 0.8
 const SLOW_FRAME_MS: float = 18.0
 const DOWNSCALE_AVERAGE_MS: float = 17.2
-const RECOVER_AVERAGE_MS: float = 15.8
+const RECOVER_AVERAGE_MS: float = 16.8
 const MIN_SCALE: float = 0.88
 const MAX_SCALE: float = 1.0
 const SCALE_STEP: float = 0.03
