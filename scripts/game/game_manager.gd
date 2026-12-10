@@ -62,6 +62,11 @@ func _ready() -> void:
 	world.world_build_completed.connect(_on_world_build_completed, CONNECT_ONE_SHOT)
 
 	if _dedicated_server:
+		# Do not accept peers while the authoritative world is still being built.
+		# This keeps server snapshots, spawn positions and collision state aligned
+		# with the exact same ready barrier used by local players.
+		if not world.is_world_ready():
+			await world.world_build_completed
 		var result := NetworkSession.start_online_server(
 			NetworkSession.get_server_port_from_environment(),
 			NetworkSession.get_server_bind_address_from_environment()
