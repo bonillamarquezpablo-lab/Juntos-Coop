@@ -112,7 +112,7 @@ func _run_tests() -> void:
 		_expect(is_instance_valid(cached_world_probe), "La copia persistente debe contener un WorldBuilder válido.")
 		if is_instance_valid(cached_world_probe):
 			_expect(bool(cached_world_probe.get("_is_cached_snapshot")), "La copia guardada debe identificarse como una escena preparada.")
-			var cache_probe_paths := ["WorldGround", "ForestRegionTrunks", "MountainPeaks", "OceanSurface", "DepthsLowerHall", "FinishTrigger", "CoopGate/GateVisual", "CoopGate/CollisionShape3D", "SwingObstacle/DamageArea", "Sun", "Moon", "WorldEnvironment", "CheckpointTrigger1", "CheckpointTrigger2", "CheckpointMarker1", "CheckpointMarker2", "Pickup_healing_herb", "Pickup_ancient_key", "CoopPad0", "CoopPad1", "Collectible0", "Collectible1", "Collectible2"]
+			var cache_probe_paths := ["WorldGround", "ForestRegionTrunks", "MountainPeaks", "OceanSurface", "DepthsLowerHall", "FinishTrigger", "CoopGate/GateVisual", "CoopGate/GateCollision", "SwingObstacle/DamageArea", "Sun", "Moon", "WorldEnvironment", "CheckpointTrigger1", "CheckpointTrigger2", "CheckpointMarker1", "CheckpointMarker2", "Pickup_healing_herb", "Pickup_ancient_key", "CoopPad0", "CoopPad1", "Collectible0", "Collectible1", "Collectible2"]
 			var cache_probe_report := PackedStringArray()
 			for cache_path in cache_probe_paths:
 				cache_probe_report.append("%s=%s" % [cache_path, str(cached_world_probe.get_node_or_null(cache_path))])
