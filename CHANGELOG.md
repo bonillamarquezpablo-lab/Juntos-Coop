@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.8.17 Android — Contacto de pies, audio 3D y sincronización de impacto (build 36)
+- La IK guarda tanto la posición como la normal real de apoyo de cada pie cuando entra en fase de contacto; los tobillos ajustan pitch y roll respecto al terreno, sin añadir raycasts continuos.
+- Cada aterrizaje de zancada emite un evento de pisada con intensidad y lado. AudioManager reutiliza dos muestras WAV procedurales y crea emisores AudioStreamPlayer3D posicionales, también para los pasos del jugador remoto.
+- La reacción al daño se separa de animation_state y se replica como una capa aditiva con peso y lado. Ya no sustituye Jump/Fall/Walk/Run ni altera el cálculo de apoyo remoto.
+- Se añaden regresiones de normales, eventos de pisada, recursos de audio 3D, esqueleto remoto y replicación de la reacción al daño.
+- Android continúa como única plataforma activa; iOS conserva la versión 0.8.15 / build 34.
+
+
 ## 0.8.16 Android — Rig humanoide ampliado y animación procedural avanzada (build 35)
 - Se crea un Skeleton3D real con una jerarquía ampliada de 42 huesos: pelvis, columna segmentada, cuello, cabeza, clavículas, brazos, antebrazos, muñecas, falanges de ambas manos, piernas, tobillos y dedos de los pies.
 - El rig visible conserva sus nodos y cadenas de articulación existentes; el nuevo esqueleto refleja las poses locales para preparar futuras mallas con skinning sin sustituir el avatar actual.
