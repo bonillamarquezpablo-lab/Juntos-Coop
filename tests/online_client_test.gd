@@ -67,6 +67,19 @@ func _run_online_test() -> void:
 		get_tree().quit(1)
 		return
 
+	var remote_locomotion := remote_player.get_node_or_null("HumanoidLocomotion") as HumanoidLocomotion
+	var remote_skeleton := remote_player.get_node_or_null("VisualRoot/ProceduralSkeleton") as Skeleton3D
+	if not is_instance_valid(remote_locomotion) or not is_instance_valid(remote_skeleton):
+		push_error("JUNTOS_ONLINE_TEST: el avatar remoto no construyó su rig y esqueleto.")
+		NetworkSession.shutdown(false)
+		get_tree().quit(1)
+		return
+	if remote_skeleton.get_bone_count() < 40:
+		push_error("JUNTOS_ONLINE_TEST: el esqueleto remoto no contiene la jerarquía ósea ampliada.")
+		NetworkSession.shutdown(false)
+		get_tree().quit(1)
+		return
+
 	var local_start_z := local_player.position.z
 	var remote_start_z := remote_player.position.z
 	await get_tree().create_timer(0.15).timeout
@@ -97,6 +110,31 @@ func _run_online_test() -> void:
 		await get_tree().create_timer(1.1).timeout
 		get_tree().quit(1)
 		return
+
+	# Hit reaction is an additive replicated layer. It must not replace the
+	# remote player's real movement state (Jump/Fall/Walk/Run).
+	local_player.hit_reaction_weight = 0.95
+	local_player.hit_reaction_side = -1.0
+	var hit_sync_window := get_tree().create_timer(0.55)
+	var remote_hit_seen := false
+	while hit_sync_window.time_left > 0.0:
+		if remote_player.hit_reaction_weight > 0.25 and float(remote_locomotion.get("_hit_amount")) > 0.20:
+			remote_hit_seen = true
+		await get_tree().process_frame
+	local_player.hit_reaction_weight = 0.0
+	if not remote_hit_seen:
+		push_error("JUNTOS_ONLINE_TEST: la reacción al daño no se replicó como capa de animación.")
+		NetworkSession.shutdown(false)
+		await get_tree().create_timer(1.1).timeout
+		get_tree().quit(1)
+		return
+	if remote_player.animation_state == &"Hit":
+		push_error("JUNTOS_ONLINE_TEST: Hit no debe sustituir el estado real de locomoción.")
+		NetworkSession.shutdown(false)
+		await get_tree().create_timer(1.1).timeout
+		get_tree().quit(1)
+		return
+
 	# Keep both test clients alive so each can finish its movement and receive
 	# the other client's final authoritative transform before either disconnects.
 	await get_tree().create_timer(5.0).timeout
