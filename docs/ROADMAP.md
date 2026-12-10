@@ -1,8 +1,16 @@
 # Hoja de ruta actual de Juntos
 
-## Base actual — 0.8.12
+## Base actual — 0.8.14
 
 La base jugable conserva práctica individual, LAN, un servidor WebSocket de una sala, perfil local, checkpoints, inventario inicial, objetivos, recorrido cooperativo y mundo continuo de 1.200 × 1.200 m. La locomoción y la iluminación son funcionales, pero el avatar y gran parte del entorno siguen siendo procedurales/low-poly.
+
+## 0.8.14 — Caché persistente de recursos del mundo (build 33)
+
+- Las texturas procedurales de suelo y caminos se guardan en el almacenamiento privado de la aplicación y se reutilizan entre sesiones.
+- La caché valida los PNG, regenera los dañados o ausentes y reconstruye mipmaps al cargar.
+- El contenido visual y la resolución de textura permanecen intactos.
+- La regresión automatizada comprueba escritura, lectura y reutilización desde disco.
+- Siguiente paso: medir arranque y frame time en Android real antes de ampliar el sistema a más recursos.
 
 ## 0.8.9 — Higiene del proyecto y física cooperativa
 
