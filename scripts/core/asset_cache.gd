@@ -25,15 +25,16 @@ func load_or_build_texture(cache_key: String, builder: Callable) -> Texture2D:
 	var safe_key := _safe_key(cache_key)
 	if safe_key.is_empty() or not builder.is_valid():
 		push_warning("Juntos: clave o generador de textura no válido; se omite la caché.")
-		return builder.call() as Texture2D if builder.is_valid() else null
+		return null
 
-	var cache_path := "%s/%s_v%d.res" % [CACHE_DIRECTORY, safe_key, CACHE_SCHEMA_VERSION]
+	var cache_path := "%s/%s_v%d.png" % [CACHE_DIRECTORY, safe_key, CACHE_SCHEMA_VERSION]
 	if FileAccess.file_exists(cache_path):
-		var cached_resource := ResourceLoader.load(cache_path, "Texture2D", ResourceLoader.CACHE_MODE_REUSE)
-		var cached_texture := cached_resource as Texture2D
-		if is_instance_valid(cached_texture) and cached_texture.get_width() >= MIN_CACHED_TEXTURE_SIZE and cached_texture.get_height() >= MIN_CACHED_TEXTURE_SIZE:
+		var cached_image := Image.new()
+		var load_error := cached_image.load(cache_path)
+		if load_error == OK and not cached_image.is_empty() and cached_image.get_width() >= MIN_CACHED_TEXTURE_SIZE and cached_image.get_height() >= MIN_CACHED_TEXTURE_SIZE:
+			cached_image.generate_mipmaps()
 			_stats["hits"] = int(_stats["hits"]) + 1
-			return cached_texture
+			return ImageTexture.create_from_image(cached_image)
 		_stats["invalid_entries"] = int(_stats["invalid_entries"]) + 1
 
 	_stats["misses"] = int(_stats["misses"]) + 1
@@ -42,12 +43,17 @@ func load_or_build_texture(cache_key: String, builder: Callable) -> Texture2D:
 		push_warning("Juntos: el generador no devolvió una textura válida para '%s'." % safe_key)
 		return null
 
-	var save_error := ResourceSaver.save(generated_texture, cache_path)
-	if save_error == OK:
-		_stats["writes"] = int(_stats["writes"]) + 1
+	var generated_image := generated_texture.get_image()
+	if is_instance_valid(generated_image) and not generated_image.is_empty():
+		var save_error := generated_image.save_png(cache_path)
+		if save_error == OK:
+			_stats["writes"] = int(_stats["writes"]) + 1
+		else:
+			_stats["write_failures"] = int(_stats["write_failures"]) + 1
+			push_warning("Juntos: no se pudo guardar la textura '%s' en caché (%s)." % [safe_key, error_string(save_error)])
 	else:
 		_stats["write_failures"] = int(_stats["write_failures"]) + 1
-		push_warning("Juntos: no se pudo guardar la textura '%s' en caché (%s)." % [safe_key, error_string(save_error)])
+		push_warning("Juntos: no se pudo extraer la imagen de la textura '%s' para guardarla." % safe_key)
 	return generated_texture
 
 
