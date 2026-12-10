@@ -1,5 +1,16 @@
 # Cambios
 
+## 0.8.18 Android — Rig humanoide ampliado y articulación avanzada (build 37)
+- Amplía el esqueleto runtime de 42 a 53 huesos: añade segmento medio de columna, falanges intermedias en los ocho dedos largos y articulaciones distales adicionales en ambos pies.
+- La columna superior pasa a una jerarquía de tres segmentos; cuello, cabeza, clavículas y brazos siguen el bloque torácico con retraso aditivo.
+- Las manos incorporan flexión por falange, apertura lateral y perfiles diferenciados por dedo; la pose varía con reposo, carrera, salto y reacción al impacto.
+- Los pies añaden una articulación distal visible para acompañar el despegue y la absorción del apoyo.
+- Los giros a baja velocidad añaden pivote progresivo de caderas y tobillos para evitar que solo rote el torso.
+- Se amplían las regresiones para contar y comprobar las articulaciones nuevas, verificar sus poses y mantener el rig enlazado.
+- No se cambia la cápsula física, la red, los controles, el contenido ni la densidad visual. No se modifica el preset iOS, que permanece en 0.8.15/build 34.
+- El rig sigue siendo procedural y no sustituye un modelo humano GLB con skinning y clips profesionales; el coste y la sensación visual deben validarse en Android físico.
+
+
 ## 0.8.17 Android — Contacto de pies, audio 3D y sincronización de impacto (build 36)
 - La IK guarda tanto la posición como la normal real de apoyo de cada pie cuando entra en fase de contacto; los tobillos ajustan pitch y roll respecto al terreno, sin añadir raycasts continuos.
 - Cada aterrizaje de zancada emite un evento de pisada con intensidad y lado. AudioManager reutiliza dos muestras WAV procedurales y crea emisores AudioStreamPlayer3D posicionales, también para los pasos del jugador remoto.

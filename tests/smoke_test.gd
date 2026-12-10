@@ -669,8 +669,8 @@ func _run_tests() -> void:
 	_expect(player.get_node_or_null("HumanoidLocomotion") != null, "El avatar debe cargar el controlador de locomoción procedural.")
 	_expect(player.get_node_or_null("VisualRoot/Pelvis/LeftHip/LeftKnee/LeftAnkle") != null, "La pierna debe contener cadera, rodilla y tobillo articulados.")
 	_expect(player.get_node_or_null("VisualRoot/Pelvis/RightHip/RightKnee/RightAnkle") != null, "La segunda pierna debe contener la cadena articulada completa.")
-	_expect(player.get_node_or_null("VisualRoot/Pelvis/TorsoPivot/LeftShoulder/LeftElbow") != null, "El brazo debe contener hombro y codo articulados.")
-	_expect(player.get_node_or_null("VisualRoot/Pelvis/TorsoPivot/RightShoulder/RightElbow") != null, "El segundo brazo debe contener hombro y codo articulados.")
+	_expect(player.get_node_or_null("VisualRoot/Pelvis/TorsoPivot/SpineMidPivot/SpineUpperPivot/LeftShoulder/LeftElbow") != null, "El brazo debe contener hombro y codo articulados.")
+	_expect(player.get_node_or_null("VisualRoot/Pelvis/TorsoPivot/SpineMidPivot/SpineUpperPivot/RightShoulder/RightElbow") != null, "El segundo brazo debe contener hombro y codo articulados.")
 	var locomotion: Node = player.get_node("HumanoidLocomotion")
 	var footstep_events: Array[Dictionary] = []
 	locomotion.footstep.connect(func(world_position: Vector3, intensity: float, side: int) -> void:
@@ -679,19 +679,23 @@ func _run_tests() -> void:
 	var skeleton := player.get_node_or_null("VisualRoot/ProceduralSkeleton") as Skeleton3D
 	_expect(is_instance_valid(skeleton), "El avatar debe construir un esqueleto Skeleton3D real.")
 	var skeleton_report: Dictionary = locomotion.call("get_skeleton_report")
-	_expect(int(skeleton_report.get("bone_count", 0)) >= 40, "El rig debe ampliar la jerarquía a más de 40 huesos.")
+	_expect(int(skeleton_report.get("bone_count", 0)) >= 53, "El rig Android debe disponer de al menos 53 huesos articulados.")
 	_expect(bool(skeleton_report.get("pose_synced", false)), "El esqueleto debe permanecer sincronizado con el rig procedural.")
 	if is_instance_valid(skeleton):
-		_expect(skeleton.find_bone("SpineUpper") >= 0 and skeleton.find_bone("Neck") >= 0, "El esqueleto debe incluir columna segmentada y cuello.")
-		_expect(skeleton.find_bone("LeftThumbDistal") >= 0 and skeleton.find_bone("RightLittleDistal") >= 0, "Las dos manos deben incluir huesos articulados para los dedos.")
-		_expect(skeleton.find_bone("LeftToe") >= 0 and skeleton.find_bone("RightToe") >= 0, "Los dos pies deben incluir huesos de dedos.")
+		_expect(skeleton.find_bone("SpineMid") >= 0 and skeleton.find_bone("SpineUpper") >= 0 and skeleton.find_bone("Neck") >= 0, "El esqueleto debe incluir tres segmentos de columna, cuello y cabeza.")
+		_expect(skeleton.find_bone("LeftIndexMiddle") >= 0 and skeleton.find_bone("RightLittleMiddle") >= 0, "Los cuatro dedos largos de ambas manos deben tener una falange intermedia.")
+		_expect(skeleton.find_bone("LeftThumbDistal") >= 0 and skeleton.find_bone("RightLittleDistal") >= 0, "Las dos manos deben conservar sus falanges distales.")
+		_expect(skeleton.find_bone("LeftToeTip") >= 0 and skeleton.find_bone("RightToeTip") >= 0, "Ambos pies deben tener articulación distal adicional.")
 	var left_hip: Node3D = player.get_node("VisualRoot/Pelvis/LeftHip")
 	var left_ankle: Node3D = player.get_node("VisualRoot/Pelvis/LeftHip/LeftKnee/LeftAnkle")
 	var right_ankle: Node3D = player.get_node("VisualRoot/Pelvis/RightHip/RightKnee/RightAnkle")
 	var torso: Node3D = player.get_node("VisualRoot/Pelvis/TorsoPivot")
-	var left_wrist: Node3D = player.get_node("VisualRoot/Pelvis/TorsoPivot/LeftShoulder/LeftElbow/LeftHandWrist")
+	var left_wrist: Node3D = player.get_node("VisualRoot/Pelvis/TorsoPivot/SpineMidPivot/SpineUpperPivot/LeftShoulder/LeftElbow/LeftHandWrist")
 	var left_index: Node3D = left_wrist.get_node("IndexProximal") as Node3D
+	var left_index_middle: Node3D = left_index.get_node("IndexMiddle") as Node3D
 	var left_toe: Node3D = left_ankle.get_node("LeftToe") as Node3D
+	var left_toe_tip: Node3D = left_toe.get_node("LeftToeTip") as Node3D
+	var spine_mid: Node3D = player.get_node("VisualRoot/Pelvis/TorsoPivot/SpineMidPivot") as Node3D
 	var left_max_height: float = -INF
 	var right_max_height: float = -INF
 	var left_min_height: float = INF
@@ -721,11 +725,18 @@ func _run_tests() -> void:
 	_expect(absf(torso.rotation.z) > 0.04, "El torso debe compensar visualmente un giro rápido.")
 	_expect(absf(left_wrist.rotation.x) > 0.01, "Las muñecas deben articularse durante la carrera.")
 	_expect(absf(left_index.rotation.x) > 0.01, "Los dedos deben flexionarse de forma procedural al correr.")
+	_expect(absf(left_index_middle.rotation.x) > 0.01, "La falange intermedia debe articularse durante la locomoción.")
+	_expect(absf(spine_mid.rotation.x) + absf(spine_mid.rotation.y) + absf(spine_mid.rotation.z) > 0.001, "El segmento medio de columna debe recibir una pose aditiva.")
+	_expect(int(skeleton_report.get("finger_bone_count", 0)) >= 28, "El informe debe contabilizar las falanges adicionales de ambas manos.")
+	_expect(int(skeleton_report.get("animated_joint_count", 0)) >= 53, "Todas las articulaciones deben estar enlazadas al esqueleto runtime.")
 	var toe_articulation_peak := 0.0
+	var toe_tip_articulation_peak := 0.0
 	for _toe_frame in range(24):
 		locomotion.call("update_motion", 0.016, 5.8, &"Run", 0.8, Vector3.UP, true, 0.12)
 		toe_articulation_peak = maxf(toe_articulation_peak, absf(left_toe.rotation.x))
+		toe_tip_articulation_peak = maxf(toe_tip_articulation_peak, absf(left_toe_tip.rotation.x))
 	_expect(toe_articulation_peak > 0.02, "Los dedos del pie deben participar en el despegue de cada zancada.")
+	_expect(toe_tip_articulation_peak > 0.005, "La articulación distal del pie debe acompañar el despegue.")
 	if is_instance_valid(skeleton):
 		var forearm_bone := skeleton.find_bone("LeftForearm")
 		_expect(forearm_bone >= 0 and skeleton.get_bone_count() >= int(skeleton_report.get("bone_count", 0)), "La cadena de antebrazo debe estar representada en el Skeleton3D.")
