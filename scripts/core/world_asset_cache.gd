@@ -9,6 +9,7 @@ const TEXTURE_SIZE: int = 256
 var _textures: Dictionary = {}
 var _disk_cache_hits: int = 0
 var _generated_textures: int = 0
+var _bundled_asset_hits: int = 0
 var _cache_read_failures: int = 0
 var _cache_write_failures: int = 0
 
@@ -25,9 +26,14 @@ func get_surface_texture(cache_key: String, base_color: Color, seed_value: int, 
 	if image != null:
 		_disk_cache_hits += 1
 	else:
-		image = _generate_surface_image(base_color, seed_value, contrast)
-		_generated_textures += 1
-		_save_cached_image(image, get_cache_file_path(safe_key))
+		image = _load_bundled_image(safe_key)
+		if image != null:
+			_bundled_asset_hits += 1
+			_save_cached_image(image, get_cache_file_path(safe_key))
+		else:
+			image = generate_surface_image(base_color, seed_value, contrast)
+			_generated_textures += 1
+			_save_cached_image(image, get_cache_file_path(safe_key))
 
 	# PNG stores the full-resolution image; mipmaps are rebuilt for the active
 	# renderer on each launch and retained by the GPU texture for this session.
@@ -50,6 +56,7 @@ func get_cache_report() -> Dictionary:
 		"memory_textures": _textures.size(),
 		"disk_cache_hits": _disk_cache_hits,
 		"generated_textures": _generated_textures,
+		"bundled_asset_hits": _bundled_asset_hits,
 		"cache_read_failures": _cache_read_failures,
 		"cache_write_failures": _cache_write_failures,
 		"cache_directory": CACHE_ROOT
@@ -81,7 +88,23 @@ func _save_cached_image(image: Image, path: String) -> void:
 		_cache_write_failures += 1
 		push_warning("JUNTOS_CACHE: no se pudo guardar una textura (%s)." % error_string(save_error))
 
-func _generate_surface_image(base_color: Color, seed_value: int, contrast: float) -> Image:
+func _load_bundled_image(cache_key: String) -> Image:
+	var resource_path := "res://assets/generated/%s_surface.png" % cache_key
+	if not ResourceLoader.exists(resource_path):
+		return null
+	var texture := ResourceLoader.load(resource_path) as Texture2D
+	if texture == null:
+		return null
+	var image := texture.get_image()
+	if image == null or image.is_empty():
+		return null
+	if image.get_width() != TEXTURE_SIZE or image.get_height() != TEXTURE_SIZE:
+		return null
+	if image.get_format() != Image.FORMAT_RGBA8:
+		image.convert(Image.FORMAT_RGBA8)
+	return image
+
+func generate_surface_image(base_color: Color, seed_value: int, contrast: float) -> Image:
 	# Deterministic seamless layered noise. The first launch generates the PNG;
 	# later launches read the same pixels from private app storage.
 	var broad_noise := FastNoiseLite.new()
