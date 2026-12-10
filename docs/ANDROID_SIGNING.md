@@ -14,10 +14,10 @@ Las claves temporales anteriores no se han podido recuperar. El nuevo certificad
 
 ## Secretos obligatorios del repositorio
 
-En GitHub: **Settings → Secrets and variables → Actions → New repository secret**. Configurar solamente estos dos secretos:
+En GitHub: **Settings → Secrets and variables → Actions → New repository secret**. Configurar estos dos secretos (ya creados en el repositorio):
 
-- `JUNTOS_ANDROID_KEYSTORE_BASE64`: contenido completo del archivo `JUNTOS_ANDROID_KEYSTORE_BASE64.txt`.
-- `JUNTOS_ANDROID_KEYSTORE_PASSWORD`: contenido del archivo `JUNTOS_ANDROID_KEYSTORE_PASSWORD.txt`.
+- `DEBUG_KEYSTORE_BASE64`: contenido completo del archivo `JUNTOS_ANDROID_KEYSTORE_BASE64.txt`.
+- `PASSWORD`: contenido del archivo `JUNTOS_ANDROID_KEYSTORE_PASSWORD.txt`.
 
 El alias queda fijado en el workflow como `juntos-preview`. La contraseña de clave y keystore es la misma. No guardar el archivo keystore, la contraseña ni el Base64 en el repositorio, issues, logs o commits.
 
@@ -41,7 +41,7 @@ PowerShell:
 [Convert]::ToBase64String([IO.File]::ReadAllBytes(".\juntos-preview-signing.keystore"))
 ```
 
-Pegar la salida directamente como valor del secreto `JUNTOS_ANDROID_KEYSTORE_BASE64`. No pegarla en el chat ni en un archivo versionado.
+Pegar la salida directamente como valor del secreto `DEBUG_KEYSTORE_BASE64`. No pegarla en el chat ni en un archivo versionado.
 
 ## Comprobación local antes de configurar los secretos
 
