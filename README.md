@@ -10,7 +10,7 @@ Juntos es una aventura cooperativa 3D para dos personas. Android es la plataform
 - Servidor dedicado Godot para una sala privada de hasta dos jugadores.
 - Menú principal simplificado con una acción clara para jugar; práctica/continuar, LAN, online y ajustes aparecen en pantallas secundarias.
 - Mundo continuo de 1.200 × 1.200 metros (1,2 km por lado) con campamento central y rutas hacia bosque, montañas, costa y profundidades.
-- Colisión estática agrupada para los troncos del bosque, árboles del sendero, rocas laterales, estribaciones de montaña y costa, conservando todo el renderizado instanciado.
+- Colisión estática agrupada para los troncos del bosque, árboles del sendero, rocas laterales, las 38 cumbres, estribaciones de montaña y costa; tiendas, mirador y faro también bloquean físicamente con formas simplificadas.
 - Recorrido cooperativo con dos pulsadores, puerta, obstáculo móvil, coleccionables, checkpoints y meta integrado en el mundo abierto.
 - Perfil local y progresión de nivel: nueva partida/continuar, checkpoints, reaparición, recuerdos persistentes, cronómetro, récord y rango final.
 - Inventario de sesión extensible con definiciones de objetos, acumulación, consumo y reconstrucción desde el progreso guardado.
