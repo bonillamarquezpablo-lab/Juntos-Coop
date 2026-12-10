@@ -6,7 +6,7 @@
 - Refuerza la legibilidad de las 19 fichas de puntuación con el valor +10 sobre cada ficha; amplía ligeramente el radio de recogida y mantiene el guardado y la sincronización cooperativa de puntos.
 - Reduce la exposición, la energía ambiental y la intensidad del bloom; aumenta el umbral de altas luces y ajusta saturación/contraste para recuperar una iluminación menos lavada y más natural.
 - Reduce la energía solar y lunar manteniendo el ciclo día/noche, las sombras dinámicas y el HDR interno RGBA16F.
-- Mejora la respuesta del regulador de resolución 3D: baja antes ante carga sostenida y recupera más despacio para evitar oscilaciones; solo escala el buffer 3D, no elimina geometría ni texturas.
+- Mejora la respuesta del regulador de resolución 3D: detecta antes la carga sostenida y recupera de forma gradual para evitar oscilaciones. Conserva el límite mínimo anterior del 88 %; no reduce más la resolución ni elimina geometría o texturas.
 - Añade regresiones para recogida real de puntos, HUD, persistencia, ausencia de colisiones en copas, colisión física de troncos, iluminación natural y escala adaptativa.
 - Conserva árboles, hierba, densidad visual, regiones, reflejos, controles, animación y modo cooperativo.
 
