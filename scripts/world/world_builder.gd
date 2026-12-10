@@ -76,12 +76,15 @@ func _physics_process(delta: float) -> void:
 func _build_level() -> void:
 	var ground_material := _material(Color("#b2c5a5"), 0.98)
 	ground_material.albedo_texture = _build_ground_texture()
+	ground_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	ground_material.uv1_scale = Vector3(22.0, 22.0, 1.0)
 	var path_material := _material(Color("#b8a987"), 0.96)
 	path_material.albedo_texture = _build_path_texture()
+	path_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	path_material.uv1_scale = Vector3(13.0, 13.0, 1.0)
 	var forest_floor_material := _material(Color("#718b5b"), 0.98)
 	forest_floor_material.albedo_texture = ground_material.albedo_texture
+	forest_floor_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	forest_floor_material.uv1_scale = Vector3(22.0, 10.0, 1.0)
 	var stone_material := _material(Color("#64747b"), 0.84)
 	var gold_material := _material(Color("#edbd55"), 0.48, 0.08)
@@ -888,6 +891,9 @@ func _build_surface_texture(base_color: Color, seed_value: int, contrast: float)
 				fleck = 1.08
 			var rgb := base_color * (shade * fleck)
 			image.set_pixel(x, y, Color(rgb.r, rgb.g, rgb.b, 1.0))
+	# Mipmaps reduce shimmer on long oblique ground views; anisotropic filtering
+	# keeps the terrain and paths sharp without increasing mesh or draw-call counts.
+	image.generate_mipmaps()
 	return ImageTexture.create_from_image(image)
 
 
@@ -916,6 +922,7 @@ func _build_open_world(ground_material: StandardMaterial3D, path_material: Stand
 
 	var camp_material := _material(Color("#bba98a"), 0.98)
 	camp_material.albedo_texture = _build_path_texture()
+	camp_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	camp_material.uv1_scale = Vector3(34.0, 34.0, 1.0)
 	var mountain_floor := _material(Color("#85847c"), 0.96)
 	var shore_material := _material(Color("#d7c49b"), 0.98)
