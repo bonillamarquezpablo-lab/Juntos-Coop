@@ -108,6 +108,7 @@ func _is_valid_cached_world() -> bool:
 
 func _restore_cached_references() -> bool:
 	if not _is_valid_cached_world():
+		push_warning("Juntos: la copia carece de nodos principales del mundo.")
 		return false
 	gate_body = get_node("CoopGate") as StaticBody3D
 	gate_visual = gate_body.get_node("GateVisual") as MeshInstance3D
@@ -118,6 +119,7 @@ func _restore_cached_references() -> bool:
 	for index in range(HEART_POSITIONS.size()):
 		var heart := get_node_or_null("Collectible%d" % index) as MeshInstance3D
 		if not is_instance_valid(heart):
+			push_warning("Juntos: falta el coleccionable %d en la copia del mundo." % index)
 			return false
 		heart_nodes.append(heart)
 	pad_visuals.clear()
@@ -125,10 +127,12 @@ func _restore_cached_references() -> bool:
 	for index in range(PAD_POSITIONS.size()):
 		var pad_root := get_node_or_null("CoopPad%d" % index) as Node3D
 		if not is_instance_valid(pad_root) or pad_root.get_child_count() == 0:
+			push_warning("Juntos: falta la plataforma cooperativa %d en la copia del mundo." % index)
 			return false
 		var pad_visual := pad_root.get_child(0) as MeshInstance3D
 		var pad_material := pad_visual.material_override as StandardMaterial3D if is_instance_valid(pad_visual) else null
 		if not is_instance_valid(pad_visual) or not is_instance_valid(pad_material):
+			push_warning("Juntos: faltan los materiales de la plataforma cooperativa %d." % index)
 			return false
 		pad_visuals.append(pad_visual)
 		pad_materials.append(pad_material)
@@ -138,10 +142,12 @@ func _restore_cached_references() -> bool:
 		var checkpoint_area := get_node("CheckpointTrigger%d" % checkpoint_id) as Area3D
 		var marker := get_node_or_null("CheckpointMarker%d" % checkpoint_id) as Node3D
 		if not is_instance_valid(marker) or marker.get_child_count() < 2:
+			push_warning("Juntos: falta el marcador del punto de control %d." % checkpoint_id)
 			return false
 		var flag := marker.get_child(1) as MeshInstance3D
 		var flag_material := flag.material_override as StandardMaterial3D if is_instance_valid(flag) else null
 		if not is_instance_valid(flag_material):
+			push_warning("Juntos: falta el material de la bandera del punto de control %d." % checkpoint_id)
 			return false
 		checkpoint_areas.append(checkpoint_area)
 		_checkpoint_materials.append(flag_material)
@@ -153,9 +159,11 @@ func _restore_cached_references() -> bool:
 	var world_environment := get_node("WorldEnvironment") as WorldEnvironment
 	_environment = world_environment.environment
 	if not is_instance_valid(_environment) or not is_instance_valid(_environment.sky):
+		push_warning("Juntos: falta el entorno o el cielo en la copia del mundo.")
 		return false
 	_sky_material = _environment.sky.sky_material as ProceduralSkyMaterial
 	if not is_instance_valid(_sky_material):
+		push_warning("Juntos: falta el material del cielo en la copia del mundo.")
 		return false
 	_materials.clear()
 	_players_at_finish.clear()
