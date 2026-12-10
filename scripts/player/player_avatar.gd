@@ -7,6 +7,8 @@ signal health_changed(current_health: int, maximum_health: int)
 @export_range(0.0, 10.0, 0.01) var locomotion_speed: float = 0.0
 @export var animation_state: StringName = &"Idle"
 @export_range(-PI, PI, 0.001) var facing_yaw: float = 0.0
+@export_range(0.0, 1.0, 0.01) var hit_reaction_weight: float = 0.0
+@export_range(-1.0, 1.0, 0.01) var hit_reaction_side: float = 1.0
 
 const WALK_SPEED: float = 3.8
 const RUN_SPEED: float = 6.7
@@ -46,7 +48,6 @@ var _locomotion: HumanoidLocomotion
 var _synchronizer: MultiplayerSynchronizer
 var _visual_sample_position: Vector3 = Vector3.ZERO
 var _visual_sample_initialized: bool = false
-var _hit_reaction_remaining: float = 0.0
 
 func _init() -> void:
 	_create_synchronizer_before_tree_entry()
@@ -116,6 +117,7 @@ func _physics_process(delta: float) -> void:
 	if NetworkSession.is_active() and active_peer != null and not is_multiplayer_authority():
 		_update_remote_visuals(delta)
 		return
+	hit_reaction_weight = move_toward(hit_reaction_weight, 0.0, delta * 2.8)
 
 	# Releasing a held jump early cuts the upward impulse for a short hop.
 	# Holding it only modifies gravity for a bounded window, never indefinitely.
@@ -205,10 +207,7 @@ func _physics_process(delta: float) -> void:
 		global_position.z - previous_position.z
 	).length()
 	var grounded := is_on_floor()
-	_hit_reaction_remaining = maxf(_hit_reaction_remaining - delta, 0.0)
-	if _hit_reaction_remaining > 0.0:
-		_set_animation(&"Hit")
-	elif not grounded:
+	if not grounded:
 		_set_animation(&"Jump" if velocity.y > 0.0 else &"Fall")
 	else:
 		if _was_airborne:
@@ -248,9 +247,11 @@ func take_damage(amount: int = 25) -> bool:
 		return false
 	health = maxi(health - amount, 0)
 	_damage_cooldown = 1.0
-	_hit_reaction_remaining = maxf(_hit_reaction_remaining, 0.36)
+	hit_reaction_weight = maxf(hit_reaction_weight, clampf(float(amount) / 35.0, 0.45, 1.0))
+	var local_impact_direction := Basis(Vector3.UP, -facing_yaw) * Vector3(velocity.x, 0.0, velocity.z)
+	hit_reaction_side = -1.0 if local_impact_direction.x > 0.05 else 1.0
 	if is_instance_valid(_locomotion):
-		_locomotion.notify_hit(clampf(float(amount) / 35.0, 0.45, 1.0))
+		_locomotion.notify_hit(hit_reaction_weight, hit_reaction_side)
 	health_changed.emit(health, MAX_HEALTH)
 	if health <= 0:
 		health = MAX_HEALTH
@@ -272,7 +273,8 @@ func respawn(at_position: Vector3) -> void:
 	global_position = at_position
 	health = MAX_HEALTH
 	_damage_cooldown = 0.0
-	_hit_reaction_remaining = 0.0
+	hit_reaction_weight = 0.0
+	hit_reaction_side = 1.0
 	health_changed.emit(health, MAX_HEALTH)
 	velocity = Vector3.ZERO
 	_sprint_input = false
@@ -311,6 +313,8 @@ func _update_remote_visuals(delta: float) -> void:
 	).length()
 	_visual_sample_position = current_position
 	var remote_grounded := animation_state != &"Jump" and animation_state != &"Fall"
+	if hit_reaction_weight > 0.01:
+		_locomotion.notify_hit(hit_reaction_weight, hit_reaction_side)
 	_locomotion.update_motion(
 		delta,
 		locomotion_speed,
@@ -511,6 +515,11 @@ func _build_character() -> void:
 		"right_elbow": right_elbow,
 		"bones": bone_bindings
 	})
+	_locomotion.footstep.connect(_on_locomotion_footstep)
+
+func _on_locomotion_footstep(world_position: Vector3, intensity: float, side: int) -> void:
+	if is_instance_valid(AudioManager):
+		AudioManager.play_footstep(world_position, intensity, side)
 
 func _bone_binding(bone_name: String, parent_name: String, node: Node3D) -> Dictionary:
 	return {"name": bone_name, "parent": parent_name, "node": node}
@@ -664,6 +673,8 @@ func _create_synchronizer_before_tree_entry() -> void:
 	replication.add_property(NodePath(".:animation_state"))
 	replication.add_property(NodePath(".:locomotion_speed"))
 	replication.add_property(NodePath(".:facing_yaw"))
+	replication.add_property(NodePath(".:hit_reaction_weight"))
+	replication.add_property(NodePath(".:hit_reaction_side"))
 	replication.add_property(NodePath(".:health"))
 	_synchronizer.replication_config = replication
 	# Authority is assigned in _enter_tree, before this child enters the scene tree.
