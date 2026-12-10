@@ -3,12 +3,35 @@ class_name WorldBuilder
 
 signal checkpoint_activated(checkpoint_id: int, respawn_position: Vector3)
 signal item_collected(body: Node3D, item_id: StringName, pickup_id: int)
+signal score_pickup_collected(body: Node3D, pickup_id: int, score_value: int)
 signal hazard_contact(body: Node3D, damage: int)
 signal world_build_progress(stage: String, progress: float)
 signal world_build_completed
 
 const PAD_POSITIONS: Array[Vector3] = [Vector3(-3.1, 0.0, -11.2), Vector3(3.1, 0.0, -11.2)]
 const HEART_POSITIONS: Array[Vector3] = [Vector3(4.0, 0.85, -4.5), Vector3(-4.0, 0.85, -28.0), Vector3(4.2, 0.85, -42.0)]
+const SCORE_PICKUP_VALUE: int = 10
+const SCORE_PICKUP_POSITIONS: Array[Vector3] = [
+	Vector3(0.0, 0.95, 8.0),
+	Vector3(0.0, 0.95, -5.0),
+	Vector3(-3.2, 0.95, -20.0),
+	Vector3(3.8, 1.35, -33.0),
+	Vector3(-3.4, 1.45, -38.0),
+	Vector3(0.0, 0.95, -48.0),
+	Vector3(-52.0, 1.0, -38.0),
+	Vector3(-108.0, 1.0, -79.0),
+	Vector3(-170.0, 1.0, -125.0),
+	Vector3(-218.0, 1.0, -163.0),
+	Vector3(270.0, 5.5, -340.0),
+	Vector3(270.0, 23.0, -430.0),
+	Vector3(270.0, 40.0, -500.0),
+	Vector3(95.0, 1.0, 82.0),
+	Vector3(190.0, 1.0, 153.0),
+	Vector3(275.0, 1.0, 198.0),
+	Vector3(-105.0, 1.0, 96.0),
+	Vector3(-205.0, 1.0, 195.0),
+	Vector3(-292.0, 1.0, 270.0)
+]
 
 const MAP_WORLD_SIZE: float = 1200.0
 const DAY_CYCLE_SECONDS: float = 1800.0
@@ -38,6 +61,8 @@ var _materials: Dictionary = {}
 var _ground_texture: Texture2D
 var _path_texture: Texture2D
 var item_pickups: Dictionary = {}
+var score_pickups: Dictionary = {}
+var _pickup_animation_clock: float = 0.0
 var _day_cycle_elapsed: float = 0.0
 var _environment_update_remaining: float = 0.0
 var _sun_light: DirectionalLight3D
@@ -88,6 +113,14 @@ func _process(delta: float) -> void:
 			var visual := pickup.get_node_or_null("Visual") as Node3D
 			if is_instance_valid(visual):
 				visual.rotate_y(delta * 1.35)
+	_pickup_animation_clock += delta
+	for pickup_id: Variant in score_pickups.keys():
+		var score_pickup := score_pickups[pickup_id] as Area3D
+		if is_instance_valid(score_pickup) and score_pickup.visible:
+			var visual := score_pickup.get_node_or_null("Visual") as Node3D
+			if is_instance_valid(visual):
+				visual.rotate_y(delta * 1.8)
+				visual.position.y = 0.14 + sin(_pickup_animation_clock * 2.2 + float(pickup_id)) * 0.075
 
 	# Refresh the 30-minute day cycle at 2 Hz. A half-second step is visually
 	# imperceptible at this cycle speed, while avoiding repeated procedural-sky
@@ -247,6 +280,7 @@ func _build_level() -> void:
 	_build_finish_area()
 	_build_checkpoints()
 	_build_item_pickups()
+	_build_score_pickups()
 	_report_build_progress("Afinando iluminación y vegetación…", 0.94)
 	await _build_environment()
 	_world_ready = true
@@ -281,7 +315,7 @@ func _build_environment() -> void:
 	light.name = "Sun"
 	light.rotation_degrees = Vector3(-42.0, -28.0, 0.0)
 	light.light_color = Color("#fff1d9")
-	light.light_energy = 1.38
+	light.light_energy = 1.12
 	light.shadow_enabled = true
 	# Keep the two-cascade mobile path, but preserve more detail around the
 	# player and reduce shadow acne on the low-poly ground and character.
@@ -328,12 +362,12 @@ func _build_environment() -> void:
 	environment.sky = sky
 	# Sky illumination lifts shadows without flattening the direction of the sun.
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_energy = 0.54
-	environment.ambient_light_color = Color("#c2cbd4")
-	environment.ambient_light_sky_contribution = 0.58
+	environment.ambient_light_energy = 0.36
+	environment.ambient_light_color = Color("#aab8c0")
+	environment.ambient_light_sky_contribution = 0.42
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	environment.tonemap_exposure = 1.0
-	environment.tonemap_white = 1.12
+	environment.tonemap_exposure = 0.88
+	environment.tonemap_white = 1.24
 	# HDR output to Android displays is not exposed by Godot 4.7 yet. HDR 2D
 	# upgrades the Mobile renderer's internal color buffer to RGBA16F; glow
 	# then uses only restrained highlights, while the final Android image
@@ -343,22 +377,22 @@ func _build_environment() -> void:
 	# Mobile has a narrower internal luminance range; use the documented
 	# 0.9 threshold and 1.5 intensity, with low pyramid weights to keep the
 	# visible halo tight around emissive pads, lanterns and water highlights.
-	environment.glow_intensity = 1.5
-	environment.glow_strength = 1.15
-	environment.glow_hdr_threshold = 0.9
-	environment.glow_hdr_luminance_cap = 4.5
-	environment.glow_hdr_scale = 1.0
-	environment.set_glow_level(2, 0.20)
-	environment.set_glow_level(3, 0.06)
-	environment.set_glow_level(4, 0.015)
+	environment.glow_intensity = 0.68
+	environment.glow_strength = 0.78
+	environment.glow_hdr_threshold = 1.05
+	environment.glow_hdr_luminance_cap = 3.2
+	environment.glow_hdr_scale = 0.88
+	environment.set_glow_level(2, 0.12)
+	environment.set_glow_level(3, 0.035)
+	environment.set_glow_level(4, 0.008)
 	# Use the live procedural sky for reflections outside local probes so
 	# highlights track the day/night cycle without per-frame probe captures.
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	# Low-cost color grading restores definition between sunlit and shaded areas.
 	environment.adjustment_enabled = true
-	environment.adjustment_brightness = 1.0
-	environment.adjustment_contrast = 1.06
-	environment.adjustment_saturation = 1.08
+	environment.adjustment_brightness = 0.98
+	environment.adjustment_contrast = 1.035
+	environment.adjustment_saturation = 1.02
 	# Depth fog gives the forest a clearer foreground and a softer distant layer.
 	# Volumetric fog is intentionally avoided on the Android mobile renderer.
 	environment.fog_enabled = true
@@ -378,9 +412,10 @@ func _build_environment() -> void:
 	_coast_reflection_probe = ReflectionProbe.new()
 	_coast_reflection_probe.name = "CoastReflectionProbe"
 	_coast_reflection_probe.position = Vector3(490.0, 6.0, 220.0)
-	_coast_reflection_probe.size = Vector3(174.0, 50.0, 174.0)
-	_coast_reflection_probe.blend_distance = 14.0
-	_coast_reflection_probe.max_distance = 180.0
+	_coast_reflection_probe.size = Vector3(118.0, 32.0, 118.0)
+	_coast_reflection_probe.blend_distance = 12.0
+	_coast_reflection_probe.max_distance = 132.0
+	_coast_reflection_probe.resolution = ReflectionProbe.RESOLUTION_128
 	_coast_reflection_probe.cull_mask = 1
 	_coast_reflection_probe.reflection_mask = 2
 	_coast_reflection_probe.update_mode = ReflectionProbe.UPDATE_ONCE
@@ -658,6 +693,84 @@ func _create_item_pickup(item_id: StringName, pickup_id: int, pickup_position: V
 func _on_item_pickup_body_entered(body: Node3D, item_id: StringName, pickup_id: int) -> void:
 	if is_instance_valid(body) and body.is_in_group("players"):
 		item_collected.emit(body, item_id, pickup_id)
+
+func _build_score_pickups() -> void:
+	for pickup_id: int in range(SCORE_PICKUP_POSITIONS.size()):
+		_create_score_pickup(pickup_id, SCORE_PICKUP_POSITIONS[pickup_id])
+
+func _create_score_pickup(pickup_id: int, pickup_position: Vector3) -> void:
+	var area := Area3D.new()
+	area.name = "ScorePickup_%02d" % pickup_id
+	area.position = pickup_position
+	area.collision_layer = 0
+	area.collision_mask = PhysicsLayers.PLAYER
+	area.monitoring = true
+	var collision := CollisionShape3D.new()
+	var trigger := SphereShape3D.new()
+	trigger.radius = 1.10
+	collision.shape = trigger
+	area.add_child(collision)
+
+	var visual := Node3D.new()
+	visual.name = "Visual"
+	area.add_child(visual)
+	var coin_material := StandardMaterial3D.new()
+	coin_material.albedo_color = Color("#d8ad5a")
+	coin_material.metallic = 0.62
+	coin_material.roughness = 0.34
+	coin_material.emission_enabled = true
+	coin_material.emission = Color("#a8752d") * 0.10
+	var coin_mesh := TorusMesh.new()
+	coin_mesh.inner_radius = 0.16
+	coin_mesh.outer_radius = 0.34
+	coin_mesh.rings = 8
+	coin_mesh.ring_segments = 12
+	var coin := MeshInstance3D.new()
+	coin.name = "ScoreCoin"
+	coin.mesh = coin_mesh
+	coin.material_override = coin_material
+	coin.rotation.x = PI * 0.5
+	visual.add_child(coin)
+	var center_mesh := SphereMesh.new()
+	center_mesh.radius = 0.13
+	center_mesh.height = 0.26
+	center_mesh.radial_segments = 8
+	var center := MeshInstance3D.new()
+	center.name = "ScoreCore"
+	center.mesh = center_mesh
+	center.material_override = coin_material
+	visual.add_child(center)
+
+	area.body_entered.connect(_on_score_pickup_body_entered.bind(pickup_id, SCORE_PICKUP_VALUE))
+	add_child(area)
+	score_pickups[pickup_id] = area
+
+func _on_score_pickup_body_entered(body: Node3D, pickup_id: int, score_value: int) -> void:
+	if is_instance_valid(body) and body.is_in_group("players"):
+		score_pickup_collected.emit(body, pickup_id, score_value)
+
+func set_score_pickup_collected(pickup_id: int) -> void:
+	if not score_pickups.has(pickup_id):
+		return
+	var area := score_pickups[pickup_id] as Area3D
+	if is_instance_valid(area):
+		area.monitoring = false
+		area.visible = false
+
+func reset_score_pickups() -> void:
+	for pickup_value: Variant in score_pickups.values():
+		var area := pickup_value as Area3D
+		if is_instance_valid(area):
+			area.monitoring = true
+			area.visible = true
+
+func get_visible_score_pickups() -> int:
+	var count := 0
+	for pickup_value: Variant in score_pickups.values():
+		var area := pickup_value as Area3D
+		if is_instance_valid(area) and area.visible:
+			count += 1
+	return count
 
 func set_item_collected(pickup_id: int) -> void:
 	if not item_pickups.has(pickup_id):
@@ -1197,6 +1310,7 @@ func _build_forest_grove() -> void:
 	# All tree trunks share one static concave collider. Rendering remains fully
 	# instanced and foliage stays non-colliding, avoiding hundreds of physics bodies.
 	var trunk_collision_faces := PackedVector3Array()
+	var canopy_collision_faces := PackedVector3Array()
 	var trunks := MultiMesh.new()
 	trunks.transform_format = MultiMesh.TRANSFORM_3D
 	trunks.use_colors = true
@@ -1245,6 +1359,14 @@ func _build_forest_grove() -> void:
 				8
 			)
 		)
+		# The canopy is visible solid geometry too. A low-poly closed collision
+		# hull prevents a jumping player from entering the foliage and becoming
+		# trapped between the trunk and the leaves; all hulls share one body.
+		var crown_collision_transform := Transform3D(
+			Basis().scaled(Vector3(3.7, 2.9, 3.7) * scale_value),
+			tree_position + Vector3(0.0, 4.85 * scale_value, 0.0)
+		)
+		_append_octahedron_collision_faces(canopy_collision_faces, crown_collision_transform, 0.92)
 		var trunk_basis := Basis().scaled(Vector3.ONE * scale_value)
 		trunks.set_instance_transform(index, Transform3D(trunk_basis, tree_position + Vector3(0.0, 2.0 * scale_value, 0.0)))
 		crowns.set_instance_transform(
@@ -1324,6 +1446,11 @@ func _build_forest_grove() -> void:
 	oak_crown.material_override = _material(Color("#3d6740"), 0.96)
 	oak_crown.position.y = 16.0
 	landmark.add_child(oak_crown)
+	var oak_crown_collision_transform := Transform3D(
+		Basis().scaled(Vector3(10.0, 7.5, 10.0)),
+		landmark.position + Vector3(0.0, 16.0, 0.0)
+	)
+	_append_octahedron_collision_faces(canopy_collision_faces, oak_crown_collision_transform, 0.98)
 	_add_label("ROBLE ANTIGUO", Vector3(FOREST_CENTER.x, 30.0, FOREST_CENTER.y - 12.0), 0.72, Color("#eff4d9"))
 
 	var forest_collision_shape := ConcavePolygonShape3D.new()
@@ -1337,6 +1464,7 @@ func _build_forest_grove() -> void:
 	forest_collision_body.collision_mask = PhysicsLayers.PLAYER
 	forest_collision_body.add_child(forest_collision_node)
 	add_child(forest_collision_body)
+	add_child(_create_batched_static_collision("ForestCanopyCollision", canopy_collision_faces))
 
 func _build_cone_collision_faces(
 	center: Vector3,
