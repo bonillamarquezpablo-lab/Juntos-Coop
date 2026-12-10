@@ -104,6 +104,18 @@ func _run_tests() -> void:
 	var cache_hits_before := int(AssetCache.get_cache_stats().get("hits", 0))
 	var cache_probe_reloaded := AssetCache.load_or_build_texture("ci_smoke_probe", Callable(self, "_unexpected_cache_rebuild"))
 	_expect(is_instance_valid(cache_probe_reloaded) and int(AssetCache.get_cache_stats().get("hits", 0)) > cache_hits_before, "La segunda lectura debe reutilizar la textura persistida sin regenerarla.")
+	_expect(AssetCache.has_world_snapshot(), "La preparación inicial debe guardar una copia persistente del mundo completo.")
+	var cached_world_scene := AssetCache.load_world_snapshot()
+	_expect(is_instance_valid(cached_world_scene), "La copia guardada del mundo debe poder cargarse como escena.")
+	if is_instance_valid(cached_world_scene):
+		var cached_world_probe := cached_world_scene.instantiate() as WorldBuilder
+		_expect(is_instance_valid(cached_world_probe), "La copia persistente debe contener un WorldBuilder válido.")
+		if is_instance_valid(cached_world_probe):
+			_expect(bool(cached_world_probe.get("_is_cached_snapshot")), "La copia guardada debe identificarse como una escena preparada.")
+			_expect(bool(cached_world_probe.call("_restore_cached_references")), "La copia persistente debe reconstruir las referencias de juego y sus colisiones.")
+			_expect(cached_world_probe.get("gate_body") is StaticBody3D and cached_world_probe.get("moving_bar") is AnimatableBody3D, "La copia debe conservar las referencias de puertas y obstáculos.")
+			_expect(cached_world_probe.get("heart_nodes").size() == 3 and cached_world_probe.get("item_pickups").size() == 2, "La copia debe conservar coleccionables y objetos interactivos.")
+			cached_world_probe.free()
 	main.call("apply_game_snapshot", true, PackedInt32Array([0, 2]), false, 1, Vector3(0.0, 0.0, -32.0), 47.5)
 	_expect(absf(float(main.get("_run_elapsed_seconds")) - 47.5) < 0.01, "El snapshot de sesión debe sincronizar el cronómetro autoritativo para el cliente.")
 	_expect(bool(main.get("_gate_open")), "El snapshot debe restaurar el estado de la puerta.")
