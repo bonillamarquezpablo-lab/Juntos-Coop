@@ -220,8 +220,27 @@ func _run_tests() -> void:
 	_expect(is_instance_valid(forest_understory) and forest_understory.multimesh.instance_count >= 700, "El bosque debe incluir sotobosque instanciado sin crear cuerpos físicos por planta.")
 	_expect(forest_understory.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "El sotobosque debe conservar su volumen visual sin proyectar miles de sombras pequeñas.")
 	_expect(world.get_node_or_null("ForestFallenLogs") is MultiMeshInstance3D, "El bosque debe incluir troncos caídos agrupados como detalle natural.")
+	var pathside_collision := world.get_node_or_null("PathsideObstacleCollision") as StaticBody3D
+	var pathside_collision_shape_node := pathside_collision.get_node_or_null("BatchedCollisionShape") as CollisionShape3D if is_instance_valid(pathside_collision) else null
+	var pathside_collision_shape := pathside_collision_shape_node.shape as ConcavePolygonShape3D if is_instance_valid(pathside_collision_shape_node) else null
+	_expect(is_instance_valid(pathside_collision_shape) and pathside_collision_shape.get_faces().size() >= 3120, "Los árboles y rocas junto al sendero deben compartir una única colisión agrupada.")
+	if is_instance_valid(pathside_collision):
+		_expect(pathside_collision.collision_layer == PhysicsLayers.WORLD and pathside_collision.collision_mask == PhysicsLayers.PLAYER, "Los obstáculos del sendero deben usar las capas físicas WORLD/PLAYER.")
+		_expect(pathside_collision.get_child_count() == 1, "Los obstáculos del sendero no deben crear un cuerpo físico independiente por elemento.")
 	var foothill_boulders := world.get_node_or_null("MountainFoothillBoulders") as MultiMeshInstance3D
 	_expect(is_instance_valid(foothill_boulders) and foothill_boulders.multimesh.instance_count >= 150, "La transición de montaña debe incluir bloques de roca instanciados.")
+	var mountain_boulder_collision := world.get_node_or_null("MountainBoulderCollision") as StaticBody3D
+	var mountain_boulder_shape_node := mountain_boulder_collision.get_node_or_null("BatchedCollisionShape") as CollisionShape3D if is_instance_valid(mountain_boulder_collision) else null
+	var mountain_boulder_shape := mountain_boulder_shape_node.shape as ConcavePolygonShape3D if is_instance_valid(mountain_boulder_shape_node) else null
+	_expect(is_instance_valid(mountain_boulder_shape) and mountain_boulder_shape.get_faces().size() >= 3840, "Las 160 rocas de montaña deben tener colisión aproximada agrupada.")
+	if is_instance_valid(mountain_boulder_collision):
+		_expect(mountain_boulder_collision.collision_layer == PhysicsLayers.WORLD and mountain_boulder_collision.collision_mask == PhysicsLayers.PLAYER, "Las rocas de montaña deben detectar a los jugadores.")
+	var coast_shore_collision := world.get_node_or_null("CoastRockCollision") as StaticBody3D
+	var coast_shore_shape_node := coast_shore_collision.get_node_or_null("BatchedCollisionShape") as CollisionShape3D if is_instance_valid(coast_shore_collision) else null
+	var coast_shore_shape := coast_shore_shape_node.shape as ConcavePolygonShape3D if is_instance_valid(coast_shore_shape_node) else null
+	_expect(is_instance_valid(coast_shore_shape) and coast_shore_shape.get_faces().size() >= 1536, "Las 64 rocas de costa deben tener colisión aproximada agrupada.")
+	if is_instance_valid(coast_shore_collision):
+		_expect(coast_shore_collision.collision_layer == PhysicsLayers.WORLD and coast_shore_collision.collision_mask == PhysicsLayers.PLAYER, "Las rocas de costa deben detectar a los jugadores.")
 	var coast_foam := world.get_node_or_null("CoastFoamLine") as MultiMeshInstance3D
 	_expect(is_instance_valid(coast_foam) and coast_foam.multimesh.instance_count >= 100, "La costa debe marcar visualmente la transición entre arena y mar.")
 	var cave_floor := world.get_node_or_null("DepthsFloorDetails") as MultiMeshInstance3D
