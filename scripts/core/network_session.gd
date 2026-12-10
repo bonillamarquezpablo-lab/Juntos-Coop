@@ -100,7 +100,7 @@ func join_online(server_url: String, room_code: String) -> Error:
 	peer.handshake_timeout = 8.0
 	peer.inbound_buffer_size = 131072
 	peer.outbound_buffer_size = 131072
-	peer.max_queued_packets = 256
+	peer.max_queued_packets = 64
 	var result: Error = peer.create_client(clean_url)
 	if result != OK:
 		status_changed.emit("No se pudo iniciar la conexión online (error %d)." % result)
@@ -126,7 +126,7 @@ func start_online_server(port: int = ONLINE_PORT, bind_address: String = "0.0.0.
 	var peer := WebSocketMultiplayerPeer.new()
 	peer.inbound_buffer_size = 131072
 	peer.outbound_buffer_size = 131072
-	peer.max_queued_packets = 256
+	peer.max_queued_packets = 64
 	var result: Error = peer.create_server(port, bind_address)
 	if result != OK:
 		push_error("JUNTOS_SERVER: no se pudo abrir WebSocket en %s:%d (error %d)." % [bind_address, port, result])
@@ -159,6 +159,16 @@ func is_online_server() -> bool:
 
 func is_online_client() -> bool:
 	return _mode == &"online_client"
+
+func is_lan_client() -> bool:
+	return _mode == &"lan_client"
+
+func promote_lan_client_to_host() -> Error:
+	if _mode != &"lan_client":
+		return ERR_UNAVAILABLE
+	# The previous host is gone. Keep this device's world and let it become
+	# the new LAN authority so the other player can rejoin using the new IP.
+	return start_host()
 
 func is_active() -> bool:
 	return _active and multiplayer.multiplayer_peer != null
