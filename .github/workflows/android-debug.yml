@@ -208,3 +208,9 @@ jobs:
           path: build/Juntos-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Remove temporary Android signing material
+        if: always()
+        shell: bash
+        run: |
+          rm -f "$HOME/.android/juntos-preview-signing.keystore"
