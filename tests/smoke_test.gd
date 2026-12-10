@@ -669,8 +669,8 @@ func _run_tests() -> void:
 	_expect(player.get_node_or_null("HumanoidLocomotion") != null, "El avatar debe cargar el controlador de locomoción procedural.")
 	_expect(player.get_node_or_null("VisualRoot/Pelvis/LeftHip/LeftKnee/LeftAnkle") != null, "La pierna debe contener cadera, rodilla y tobillo articulados.")
 	_expect(player.get_node_or_null("VisualRoot/Pelvis/RightHip/RightKnee/RightAnkle") != null, "La segunda pierna debe contener la cadena articulada completa.")
-	_expect(player.get_node_or_null("VisualRoot/Pelvis/TorsoPivot/LeftShoulder/LeftElbow") != null, "El brazo debe contener hombro y codo articulados.")
-	_expect(player.get_node_or_null("VisualRoot/Pelvis/TorsoPivot/RightShoulder/RightElbow") != null, "El segundo brazo debe contener hombro y codo articulados.")
+	_expect(player.get_node_or_null("VisualRoot/Pelvis/TorsoPivot/SpineMidPivot/SpineUpperPivot/LeftShoulder/LeftElbow") != null, "El brazo debe contener hombro y codo articulados.")
+	_expect(player.get_node_or_null("VisualRoot/Pelvis/TorsoPivot/SpineMidPivot/SpineUpperPivot/RightShoulder/RightElbow") != null, "El segundo brazo debe contener hombro y codo articulados.")
 	var locomotion: Node = player.get_node("HumanoidLocomotion")
 	var footstep_events: Array[Dictionary] = []
 	locomotion.footstep.connect(func(world_position: Vector3, intensity: float, side: int) -> void:
