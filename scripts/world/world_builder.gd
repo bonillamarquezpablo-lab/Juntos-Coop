@@ -45,11 +45,184 @@ var _moon_light: DirectionalLight3D
 var _sky_material: ProceduralSkyMaterial
 var _environment: Environment
 var is_world_ready: bool = false
+@export_storage var _is_cached_snapshot: bool = false
 
 func _ready() -> void:
 	set_process(false)
 	set_physics_process(false)
+	if _is_cached_snapshot:
+		if _restore_cached_references():
+			call_deferred("_activate_cached_world")
+			return
+		_is_cached_snapshot = false
+		_clear_cached_children()
+		call_deferred("_build_level")
+		return
+	if _try_restore_cached_world():
+		return
 	call_deferred("_build_level")
+
+func _try_restore_cached_world() -> bool:
+	var snapshot := AssetCache.load_world_snapshot()
+	if not is_instance_valid(snapshot):
+		return false
+	var restored_world := snapshot.instantiate() as WorldBuilder
+	if not is_instance_valid(restored_world):
+		push_warning("Juntos: la copia local no contiene un mundo compatible; se reconstruirá.")
+		return false
+	if not restored_world._is_cached_snapshot or not restored_world._is_valid_cached_world():
+		restored_world.free()
+		push_warning("Juntos: la copia local del mundo no está completa; se reconstruirá.")
+		return false
+	var parent := get_parent()
+	if not is_instance_valid(parent):
+		restored_world.free()
+		return false
+	var sibling_index := get_index()
+	restored_world.name = name
+	parent.remove_child(self)
+	parent.add_child(restored_world)
+	parent.move_child(restored_world, sibling_index)
+	queue_free()
+	return true
+
+func _is_valid_cached_world() -> bool:
+	return (
+		get_node_or_null("WorldGround") is StaticBody3D
+		and get_node_or_null("ForestRegionTrunks") is MultiMeshInstance3D
+		and get_node_or_null("MountainPeaks") is MultiMeshInstance3D
+		and get_node_or_null("OceanSurface") is MeshInstance3D
+		and get_node_or_null("DepthsLowerHall") is Node3D
+		and get_node_or_null("FinishTrigger") is Area3D
+		and get_node_or_null("CoopGate/GateVisual") is MeshInstance3D
+		and get_node_or_null("CoopGate/CollisionShape3D") is CollisionShape3D
+		and get_node_or_null("SwingObstacle/DamageArea") is Area3D
+		and get_node_or_null("Sun") is DirectionalLight3D
+		and get_node_or_null("Moon") is DirectionalLight3D
+		and get_node_or_null("WorldEnvironment") is WorldEnvironment
+		and get_node_or_null("CheckpointTrigger1") is Area3D
+		and get_node_or_null("CheckpointTrigger2") is Area3D
+		and get_node_or_null("Pickup_healing_herb") is Area3D
+		and get_node_or_null("Pickup_ancient_key") is Area3D
+	)
+
+func _restore_cached_references() -> bool:
+	if not _is_valid_cached_world():
+		return false
+	gate_body = get_node("CoopGate") as StaticBody3D
+	gate_visual = gate_body.get_node("GateVisual") as MeshInstance3D
+	gate_collision = gate_body.get_node("CollisionShape3D") as CollisionShape3D
+	moving_bar = get_node("SwingObstacle") as AnimatableBody3D
+	finish_area = get_node("FinishTrigger") as Area3D
+	heart_nodes.clear()
+	for index in range(HEART_POSITIONS.size()):
+		var heart := get_node_or_null("Collectible%d" % index) as MeshInstance3D
+		if not is_instance_valid(heart):
+			return false
+		heart_nodes.append(heart)
+	pad_visuals.clear()
+	pad_materials.clear()
+	for index in range(PAD_POSITIONS.size()):
+		var pad_root := get_node_or_null("CoopPad%d" % index) as Node3D
+		if not is_instance_valid(pad_root) or pad_root.get_child_count() == 0:
+			return false
+		var pad_visual := pad_root.get_child(0) as MeshInstance3D
+		var pad_material := pad_visual.material_override as StandardMaterial3D if is_instance_valid(pad_visual) else null
+		if not is_instance_valid(pad_visual) or not is_instance_valid(pad_material):
+			return false
+		pad_visuals.append(pad_visual)
+		pad_materials.append(pad_material)
+	checkpoint_areas.clear()
+	_checkpoint_materials.clear()
+	for checkpoint_id in [1, 2]:
+		var checkpoint_area := get_node("CheckpointTrigger%d" % checkpoint_id) as Area3D
+		var marker := get_node_or_null("CheckpointMarker%d" % checkpoint_id) as Node3D
+		if not is_instance_valid(marker) or marker.get_child_count() < 2:
+			return false
+		var flag := marker.get_child(1) as MeshInstance3D
+		var flag_material := flag.material_override as StandardMaterial3D if is_instance_valid(flag) else null
+		if not is_instance_valid(flag_material):
+			return false
+		checkpoint_areas.append(checkpoint_area)
+		_checkpoint_materials.append(flag_material)
+	item_pickups.clear()
+	item_pickups[0] = get_node("Pickup_healing_herb") as Area3D
+	item_pickups[1] = get_node("Pickup_ancient_key") as Area3D
+	_sun_light = get_node("Sun") as DirectionalLight3D
+	_moon_light = get_node("Moon") as DirectionalLight3D
+	var world_environment := get_node("WorldEnvironment") as WorldEnvironment
+	_environment = world_environment.environment
+	if not is_instance_valid(_environment) or not is_instance_valid(_environment.sky):
+		return false
+	_sky_material = _environment.sky.sky_material as ProceduralSkyMaterial
+	if not is_instance_valid(_sky_material):
+		return false
+	_materials.clear()
+	_players_at_finish.clear()
+	_pad_active = [false, false]
+	_active_checkpoint_id = 0
+	_obstacle_phase = 0.0
+	_day_cycle_elapsed = 0.0
+	_environment_update_remaining = 0.0
+	_connect_cached_world_signals()
+	return true
+
+func _connect_cached_world_signals() -> void:
+	var damage_area := get_node("SwingObstacle/DamageArea") as Area3D
+	var hazard_callback := Callable(self, "_on_hazard_body_entered")
+	if not damage_area.body_entered.is_connected(hazard_callback):
+		damage_area.body_entered.connect(hazard_callback)
+	var finish_enter_callback := Callable(self, "_on_finish_body_entered")
+	var finish_exit_callback := Callable(self, "_on_finish_body_exited")
+	if not finish_area.body_entered.is_connected(finish_enter_callback):
+		finish_area.body_entered.connect(finish_enter_callback)
+	if not finish_area.body_exited.is_connected(finish_exit_callback):
+		finish_area.body_exited.connect(finish_exit_callback)
+	for checkpoint_index in range(checkpoint_areas.size()):
+		var checkpoint_id := checkpoint_index + 1
+		var spawn_z := -32.0 if checkpoint_id == 1 else -45.0
+		var checkpoint_callback := Callable(self, "_on_checkpoint_body_entered").bind(checkpoint_id, Vector3(0.0, 0.0, spawn_z))
+		if not checkpoint_areas[checkpoint_index].body_entered.is_connected(checkpoint_callback):
+			checkpoint_areas[checkpoint_index].body_entered.connect(checkpoint_callback)
+	for pickup_id in [0, 1]:
+		var pickup := item_pickups[pickup_id] as Area3D
+		var item_id: StringName = &"healing_herb" if pickup_id == 0 else &"ancient_key"
+		var pickup_callback := Callable(self, "_on_item_pickup_body_entered").bind(item_id, pickup_id)
+		if not pickup.body_entered.is_connected(pickup_callback):
+			pickup.body_entered.connect(pickup_callback)
+
+func _activate_cached_world() -> void:
+	if not is_inside_tree():
+		return
+	_save_world_snapshot()
+	is_world_ready = true
+	set_process(true)
+	set_physics_process(true)
+	_report_build_progress(1.0, "Mundo cargado desde el teléfono")
+	world_ready.emit()
+
+func _clear_cached_children() -> void:
+	for child in get_children():
+		remove_child(child)
+		child.queue_free()
+
+func _save_world_snapshot() -> void:
+	_report_build_progress(0.99, "Guardando el mundo en el teléfono")
+	_assign_cached_owners(self)
+	_is_cached_snapshot = true
+	var snapshot := PackedScene.new()
+	var pack_error := snapshot.pack(self)
+	_is_cached_snapshot = false
+	if pack_error != OK:
+		push_warning("Juntos: no se pudo preparar la copia del mundo (%s)." % error_string(pack_error))
+		return
+	if not AssetCache.save_world_snapshot(snapshot):
+		push_warning("Juntos: se continuará con el mundo en memoria; la copia local no se ha podido guardar.")
+
+func _assign_cached_owners(parent_node: Node) -> void:
+	for child in parent_node.get_children():
+		child.owner = self
+		_assign_cached_owners(child)
 
 func _process(delta: float) -> void:
 	# Decorative collectibles do not participate in physics; animate them at render rate.
