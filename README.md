@@ -6,7 +6,7 @@ Juntos es una aventura cooperativa 3D para dos personas. Android es la plataform
 
 - Modo práctica individual.
 - Partida LAN por ENet/UDP 7777 cuando ambos móviles están en la misma Wi-Fi.
-- Cliente online por WebSocket seguro `wss://`, con código privado y cierre ordenado de sesión.
+- Cliente online por WebSocket seguro `wss://`, con código privado y cierre ordenado de sesión mediante una ruta explícita que no altera los cambios inmediatos de partida.
 - Servidor dedicado Godot para una sala privada de hasta dos jugadores.
 - Menú principal simplificado con una acción clara para jugar; práctica/continuar, LAN, online y ajustes aparecen en pantallas secundarias.
 - Mundo continuo de 1.200 × 1.200 metros (1,2 km por lado) con campamento central y rutas hacia bosque, montañas, costa y profundidades.
