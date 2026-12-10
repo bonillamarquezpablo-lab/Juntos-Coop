@@ -568,6 +568,8 @@ func _run_tests() -> void:
 
 	_expect(is_instance_valid(main.get("hud")), "El modo práctica debe crear el HUD.")
 	var gameplay_hud: GameHUD = main.get("hud") as GameHUD
+	_expect(gameplay_hud.find_child("PerformancePanel", true, false) is PanelContainer, "Las métricas de rendimiento deben aparecer en un panel discreto y legible.")
+	_expect(gameplay_hud.find_child("PerformanceMetrics", true, false) is Label, "El panel de rendimiento debe conservar FPS, tiempos de fotograma y draw calls.")
 	_expect(gameplay_hud.find_child("HealthBar", true, false) is ProgressBar, "El HUD debe mostrar la vida del personaje.")
 	_expect(gameplay_hud.find_child("UseHerbButton", true, false) is Button, "El inventario debe ofrecer el uso de hierbas medicinales cuando estén disponibles.")
 	_expect(gameplay_hud.find_child("ScoreDisplay", true, false) is Label, "El HUD debe mostrar los puntos recogidos durante la partida.")
@@ -639,7 +641,7 @@ func _run_tests() -> void:
 	_expect(absf(player.safe_margin - 0.030) < 0.001 and player.max_slides >= 12, "El cuerpo debe tener margen y pasos de resolución suficientes para no atravesar obstáculos.")
 	var physical_ground := world.get_node_or_null("WorldGround") as StaticBody3D
 	_expect(is_instance_valid(physical_ground) and physical_ground.collision_layer == PhysicsLayers.WORLD, "El suelo debe pertenecer a la capa física del mundo.")
-	var stone_block_mesh := world.get_node("LowStepA").get_child(0) as MeshInstance3D
+	var stone_block_mesh := world.get_node("LowStepA").get_child(1) as MeshInstance3D
 	var stone_block_box := stone_block_mesh.mesh as BoxMesh if is_instance_valid(stone_block_mesh) else null
 	var stone_block_material := stone_block_box.material as StandardMaterial3D if is_instance_valid(stone_block_box) else null
 	_expect(is_instance_valid(stone_block_material) and stone_block_material.albedo_texture != null, "Los obstáculos de piedra deben tener detalle de superficie y no un gris plano.")
