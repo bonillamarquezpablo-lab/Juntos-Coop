@@ -51,6 +51,14 @@ Esta es una revisión del código de la rama, no una certificación de publicaci
 - El ciclo de cielo/ambiente se actualiza a 1 Hz en vez de 2 Hz. El ciclo de 30 minutos permanece sin cambios.
 - La CI prueba el estado toggle y la velocidad de carrera; verifica el presupuesto de sombras. No sustituye una medición de GPU/FPS en el Galaxy S26 Ultra ni en dispositivos de gama baja.
 
+## Ajustes — 0.8.7
+
+- La cámara invierte ambos ejes: el gesto táctil y el stick derecho usan la misma convención de signos.
+- La resolución 3D se regula en ventanas de un segundo. Si la media supera 17,8 ms y al menos el 20 % de los fotogramas rebasa 18 ms, reduce el factor en pasos de 0,02 hasta 0,92. Con media inferior a 16,8 ms y pocos fotogramas lentos, recupera resolución en pasos de 0,02 hasta 1,0. La interfaz 2D no se escala.
+- El regulador usa el escalado bilineal del búfer 3D, disponible en los renderizadores; actúa como ayuda cuando el renderizado limita los FPS, no como solución a un cuello de botella de CPU.
+- El terreno, el claro del campamento y los caminos usan mipmaps y filtrado anisotrópico 4x. No aumenta geometría, densidad ni draw calls.
+- La configuración conserva 60 FPS máximos y el renderizador Mobile. La CI valida la lógica y los signos; no puede certificar FPS o temperatura de un teléfono físico.
+
 ## Limitaciones importantes
 
 - **Visuales:** el personaje continúa siendo un rig geométrico provisional. El mundo es procedural/low-poly: el bosque usa 480 troncos con copas compuestas, 720 arbustos y 32 troncos caídos; las estribaciones agrupan 160 rocas, la costa 104 parches de espuma y la cueva 34 formaciones superiores y 34 inferiores. No es fotorrealista.
