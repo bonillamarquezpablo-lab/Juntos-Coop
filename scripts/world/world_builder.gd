@@ -74,15 +74,15 @@ func _physics_process(delta: float) -> void:
 		moving_bar.rotation.y = sin(_obstacle_phase) * 0.88
 
 func _build_level() -> void:
-	var ground_material := _material(Color("#b2c5a5"), 0.98)
+	var ground_material := _material(Color("#b2c5a5"), 0.94)
 	ground_material.albedo_texture = _build_ground_texture()
 	ground_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	ground_material.uv1_scale = Vector3(22.0, 22.0, 1.0)
-	var path_material := _material(Color("#b8a987"), 0.96)
+	var path_material := _material(Color("#b8a987"), 0.88)
 	path_material.albedo_texture = _build_path_texture()
 	path_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	path_material.uv1_scale = Vector3(13.0, 13.0, 1.0)
-	var forest_floor_material := _material(Color("#718b5b"), 0.98)
+	var forest_floor_material := _material(Color("#718b5b"), 0.95)
 	forest_floor_material.albedo_texture = ground_material.albedo_texture
 	forest_floor_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	forest_floor_material.uv1_scale = Vector3(22.0, 10.0, 1.0)
@@ -96,13 +96,17 @@ func _build_level() -> void:
 	# The original cooperative trial is retained inside a much larger continuous world.
 	_build_open_world(ground_material, path_material, forest_floor_material, stone_material)
 
-	_add_box(Vector3(0.0, -0.55, -22.0), Vector3(15.0, 1.0, 58.0), ground_material, true, "MainPath")
+	# WorldGround is the sole continuous floor collider. MainPath is only a
+	# visual material overlay; a second coplanar StaticBody caused ambiguous contacts.
+	_add_box(Vector3(0.0, -0.55, -22.0), Vector3(15.0, 1.0, 58.0), ground_material, false, "MainPath")
 	# Grass shoulders extend the forest floor beyond the playable path without
 	# adding extra collision bodies or narrowing the course.
 	_add_box(Vector3(-8.95, -0.55, -22.0), Vector3(3.0, 1.0, 58.0), forest_floor_material, false, "ForestBankLeft")
 	_add_box(Vector3(8.95, -0.55, -22.0), Vector3(3.0, 1.0, 58.0), forest_floor_material, false, "ForestBankRight")
-	_add_box(Vector3(0.0, -0.18, 3.8), Vector3(17.0, 0.28, 8.0), path_material, true, "StartPlaza")
-	_add_box(Vector3(0.0, -0.18, -50.5), Vector3(17.0, 0.28, 8.0), path_material, true, "FinishPlaza")
+	# Start/finish plazas sit on the same continuous world floor and therefore
+	# remain visual-only overlays rather than stacked floor colliders.
+	_add_box(Vector3(0.0, -0.18, 3.8), Vector3(17.0, 0.28, 8.0), path_material, false, "StartPlaza")
+	_add_box(Vector3(0.0, -0.18, -50.5), Vector3(17.0, 0.28, 8.0), path_material, false, "FinishPlaza")
 
 	for side_index: int in range(2):
 		var side := -1.0 if side_index == 0 else 1.0
@@ -223,20 +227,19 @@ func _build_environment() -> void:
 	light.name = "Sun"
 	light.rotation_degrees = Vector3(-42.0, -28.0, 0.0)
 	light.light_color = Color("#fff1d9")
-	light.light_energy = 1.28
+	light.light_energy = 1.38
 	light.shadow_enabled = true
-	light.shadow_blur = 1.0
-	light.shadow_bias = 0.035
+	light.shadow_blur = 0.75
+	light.shadow_bias = 0.025
 	_sun_light = light
 	# Keep the mobile-friendly two-cascade shadow setup, concentrating the
 	# useful range around the playable route and softening its far transition.
 	light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	# Keep both cascades tightly around the shoulder camera; the 38 m range
-	# retains readable character and nearby terrain shadows while reducing
-	# the shadow-map footprint on mobile GPUs.
-	light.directional_shadow_max_distance = 38.0
-	light.directional_shadow_split_1 = 0.28
-	light.directional_shadow_fade_start = 0.80
+	# Extend useful shadow coverage around the shoulder camera while retaining
+	# the two-cascade mobile budget and the single shadow-casting sun.
+	light.directional_shadow_max_distance = 44.0
+	light.directional_shadow_split_1 = 0.30
+	light.directional_shadow_fade_start = 0.82
 	add_child(light)
 
 	# The moon is a low-energy fill light. It deliberately casts no shadows,
@@ -266,12 +269,17 @@ func _build_environment() -> void:
 	environment.sky = sky
 	# Sky illumination lifts shadows without flattening the direction of the sun.
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_energy = 0.62
+	environment.ambient_light_energy = 0.54
 	environment.ambient_light_color = Color("#c2cbd4")
 	environment.ambient_light_sky_contribution = 0.58
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	environment.tonemap_exposure = 1.0
 	environment.tonemap_white = 1.12
+	# Low-cost color grading restores definition between sunlit and shaded areas.
+	environment.adjustment_enabled = true
+	environment.adjustment_brightness = 1.0
+	environment.adjustment_contrast = 1.06
+	environment.adjustment_saturation = 1.08
 	# Depth fog gives the forest a clearer foreground and a softer distant layer.
 	# Volumetric fog is intentionally avoided on the Android mobile renderer.
 	environment.fog_enabled = true
@@ -319,7 +327,7 @@ func _update_day_night() -> void:
 	var night := 1.0 - daylight
 	var dusk := 1.0 - _smooth_transition(0.04, 0.48, absf(sun_height))
 	_sun_light.light_color = Color("#fff1d9").lerp(Color("#ffad78"), dusk)
-	_sun_light.light_energy = 1.28 * daylight
+	_sun_light.light_energy = 1.38 * daylight
 	_sun_light.visible = daylight > 0.005
 	_moon_light.light_energy = 0.14 * night
 	_moon_light.visible = night > 0.08
@@ -334,7 +342,7 @@ func _update_day_night() -> void:
 	_sky_material.ground_bottom_color = ground_bottom
 	_sky_material.ground_horizon_color = ground_horizon.lerp(Color("#765447"), dusk_mix)
 	_environment.ambient_light_color = Color("#52627a").lerp(Color("#c2cbd4"), daylight).lerp(Color("#e1ad87"), dusk_mix)
-	_environment.ambient_light_energy = lerpf(0.24, 0.62, daylight)
+	_environment.ambient_light_energy = lerpf(0.20, 0.54, daylight)
 	_environment.fog_light_color = _sky_material.sky_horizon_color
 
 func _smooth_transition(edge_start: float, edge_end: float, value: float) -> float:
@@ -920,13 +928,13 @@ func _build_open_world(ground_material: StandardMaterial3D, path_material: Stand
 		"WorldGround"
 	)
 
-	var camp_material := _material(Color("#bba98a"), 0.98)
+	var camp_material := _material(Color("#bba98a"), 0.92)
 	camp_material.albedo_texture = _build_path_texture()
 	camp_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	camp_material.uv1_scale = Vector3(34.0, 34.0, 1.0)
-	var mountain_floor := _material(Color("#85847c"), 0.96)
-	var shore_material := _material(Color("#d7c49b"), 0.98)
-	var depths_floor := _material(Color("#4b5553"), 0.98)
+	var mountain_floor := _material(Color("#85847c"), 0.92)
+	var shore_material := _material(Color("#d7c49b"), 0.94)
+	var depths_floor := _material(Color("#4b5553"), 0.94)
 
 	_add_box(Vector3(0.0, -0.038, 0.0), Vector3(104.0, 0.024, 100.0), camp_material, false, "CampClearing")
 	_add_box(Vector3(FOREST_CENTER.x, -0.038, FOREST_CENTER.y), Vector3(310.0, 0.024, 320.0), forest_material, false, "ForestRegion")
