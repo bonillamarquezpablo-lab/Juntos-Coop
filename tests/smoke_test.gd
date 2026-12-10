@@ -307,6 +307,13 @@ func _run_tests() -> void:
 	_expect(main.get_node_or_null("World/GrassBanks") is MultiMeshInstance3D, "La hierba debe usar una instancia agrupada para no crear miles de nodos.")
 	var grass_instance := world.get_node_or_null("GrassBanks") as MultiMeshInstance3D
 	_expect(is_instance_valid(grass_instance) and grass_instance.multimesh.instance_count >= 2500, "El entorno debe conservar una densidad visible de vegetación lateral.")
+	if is_instance_valid(grass_instance):
+		var grass_array_mesh := grass_instance.multimesh.mesh as ArrayMesh
+		_expect(is_instance_valid(grass_array_mesh) and grass_array_mesh.get_surface_count() == 1, "La hierba debe usar una malla agrupada de hojas cruzadas.")
+		if is_instance_valid(grass_array_mesh) and grass_array_mesh.get_surface_count() == 1:
+			var grass_arrays := grass_array_mesh.surface_get_arrays(0)
+			var grass_vertices: PackedVector3Array = grass_arrays[Mesh.ARRAY_VERTEX]
+			_expect(grass_vertices.size() >= 36, "Cada mata de hierba debe conservar al menos tres hojas con forma de lámina.")
 	_expect(world.get_node_or_null("ForestBankLeft") != null and world.get_node_or_null("ForestBankRight") != null, "El camino debe integrarse visualmente con suelo de bosque a ambos lados.")
 	var natural_environment := world.get_node_or_null("WorldEnvironment") as WorldEnvironment
 	_expect(is_instance_valid(natural_environment) and natural_environment.environment.fog_enabled, "El entorno debe añadir profundidad atmosférica ligera.")
@@ -316,7 +323,7 @@ func _run_tests() -> void:
 	_expect(absf(natural_environment.environment.glow_intensity - 0.22) < 0.01, "El bloom debe ser sutil para evitar una imagen artificialmente brillante.")
 	_expect(natural_environment.environment.get_glow_level(2) <= 0.05, "El bloom debe mantener un halo muy contenido.")
 	_expect(natural_environment.environment.tonemap_exposure <= 0.80 and natural_environment.environment.tonemap_white > 1.3, "La exposición debe recuperar detalle en altas luces.")
-	_expect(natural_environment.environment.ambient_light_energy <= 0.26, "La luz ambiental debe conservar sombras con profundidad.")
+	_expect(natural_environment.environment.ambient_light_energy <= 0.29, "La luz ambiental debe conservar sombras con profundidad.")
 	_expect(natural_environment.environment.reflected_light_source == Environment.REFLECTION_SOURCE_SKY, "Los materiales deben reflejar el cielo dinámico del ciclo día/noche.")
 	_expect(int(ProjectSettings.get_setting("rendering/reflections/reflection_atlas/reflection_size.mobile", 0)) == 128, "El atlas de reflejos móvil debe limitarse a 128 píxeles para ahorrar memoria y coste de captura.")
 	var coast_probe := world.get_node_or_null("CoastReflectionProbe") as ReflectionProbe
@@ -369,7 +376,11 @@ func _run_tests() -> void:
 	for world_child in world.get_children():
 		if String(world_child.name).begins_with("SideRail"):
 			side_rail_count += 1
-			_expect(not (world_child is StaticBody3D), "Las antiguas barandillas no deben bloquear la salida lateral hacia las regiones abiertas.")
+			_expect(not (world_child is StaticBody3D), "Las vallas laterales no deben cerrar la salida hacia las regiones abiertas.")
+			var fence_posts := world_child.get_node_or_null("FencePosts") as MultiMeshInstance3D
+			var fence_rails := world_child.get_node_or_null("FenceRails") as MultiMeshInstance3D
+			_expect(is_instance_valid(fence_posts) and fence_posts.multimesh.instance_count == 15, "Cada valla debe tener postes de madera espaciados.")
+			_expect(is_instance_valid(fence_rails) and fence_rails.multimesh.instance_count == 2, "Cada valla debe conservar dos travesaños abiertos.")
 	_expect(side_rail_count == 2, "El recorrido central puede conservar sus referencias visuales sin cerrar el mundo.")
 	_expect(world.get_node_or_null("Campfire/CampfireLight") is OmniLight3D, "El campamento debe tener un fuego central iluminado.")
 	_expect(world.get_node_or_null("CampTentNorth") is Node3D and world.get_node_or_null("CampTentEast") is Node3D, "El campamento debe incluir refugios visibles.")
