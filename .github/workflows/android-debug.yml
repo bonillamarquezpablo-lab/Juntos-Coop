@@ -145,12 +145,12 @@ jobs:
         env:
           KEYSTORE_BASE64: ${{ secrets.JUNTOS_ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.JUNTOS_ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.JUNTOS_ANDROID_KEY_ALIAS }}
         run: |
           set -euo pipefail
           umask 077
-          if [[ -z "${KEYSTORE_BASE64:-}" || -z "${KEYSTORE_PASSWORD:-}" || -z "${KEY_ALIAS:-}" ]]; then
-            echo "::error::Faltan secretos de firma. Configura JUNTOS_ANDROID_KEYSTORE_BASE64, JUNTOS_ANDROID_KEYSTORE_PASSWORD y JUNTOS_ANDROID_KEY_ALIAS. No se generará una clave sustituta."
+          KEY_ALIAS="juntos-preview"
+          if [[ -z "${KEYSTORE_BASE64:-}" || -z "${KEYSTORE_PASSWORD:-}" ]]; then
+            echo "::error::Faltan los secretos JUNTOS_ANDROID_KEYSTORE_BASE64 y JUNTOS_ANDROID_KEYSTORE_PASSWORD. No se generará una clave sustituta."
             exit 1
           fi
           mkdir -p "$HOME/.android"
@@ -159,9 +159,9 @@ jobs:
           test -s "$KEYSTORE_PATH"
           keytool -list -keystore "$KEYSTORE_PATH" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
           CERT_SHA256="$(keytool -list -v -keystore "$KEYSTORE_PATH" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" 2>/dev/null | awk '/SHA256:/{gsub(/:/, "", $2); print tolower($2); exit}')"
-          EXPECTED_CERT_SHA256="ead0af2b65030c0724054e1000eb0b1df3caa4ad460d715e15b702fe95d6dca7"
+          EXPECTED_CERT_SHA256="e6f51f56524150f7d8228d8fc80144da5b2982c67b2eadbe61f56bdf1b858e35"
           if [[ "$CERT_SHA256" != "$EXPECTED_CERT_SHA256" ]]; then
-            echo "::error::El certificado de firma no coincide con JUNTOS 0.8.2. Esperado: $EXPECTED_CERT_SHA256; obtenido: $CERT_SHA256. Se cancela la exportación para evitar APK incompatibles."
+            echo "::error::El certificado de firma no coincide con la clave permanente de JUNTOS Preview. Esperado: $EXPECTED_CERT_SHA256; obtenido: $CERT_SHA256. Se cancela la exportación para evitar APK incompatibles."
             exit 1
           fi
           echo "ANDROID_SIGNING_KEYSTORE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
