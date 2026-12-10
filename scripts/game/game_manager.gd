@@ -13,7 +13,7 @@ const DEFAULT_CHECKPOINT_POSITION: Vector3 = Vector3(0.0, 0.0, 2.0)
 var players: Dictionary = {}
 var local_player: PlayerAvatar
 var main_camera: Camera3D
-var _camera_raycast: RayCast3D
+var _camera_shapecast: ShapeCast3D
 var menu: MainMenu
 var hud: GameHUD
 var performance_monitor: PerformanceMonitor
@@ -32,7 +32,7 @@ var _camera_resolved_position: Vector3 = Vector3.ZERO
 var _camera_obstruction_timer: float = 0.0
 var _camera_has_obstruction: bool = false
 var _camera_obstruction_distance: float = INF
-var _camera_ray_excluded_player: Node3D
+var _camera_cast_excluded_player: Node3D
 var _camera_yaw: float = 0.0
 var _camera_pitch: float = 0.0
 var _current_checkpoint_id: int = 0
@@ -98,18 +98,23 @@ func _process(delta: float) -> void:
 		_camera_obstruction_timer -= delta
 		if _camera_obstruction_timer <= 0.0:
 			_camera_obstruction_timer = 0.075
-			if is_instance_valid(_camera_raycast):
-				if _camera_ray_excluded_player != local_player:
-					_camera_raycast.clear_exceptions()
-					_camera_raycast.add_exception(local_player)
-					_camera_ray_excluded_player = local_player
-				_camera_raycast.global_transform = Transform3D(Basis.IDENTITY, _camera_look_target)
-				_camera_raycast.target_position = desired_camera_position - _camera_look_target
-				_camera_raycast.force_raycast_update()
-				_camera_has_obstruction = _camera_raycast.is_colliding()
+			if is_instance_valid(_camera_shapecast):
+				if _camera_cast_excluded_player != local_player:
+					_camera_shapecast.clear_exceptions()
+					_camera_shapecast.add_exception(local_player)
+					_camera_cast_excluded_player = local_player
+				_camera_shapecast.global_transform = Transform3D(Basis.IDENTITY, _camera_look_target)
+				_camera_shapecast.target_position = desired_camera_position - _camera_look_target
+				_camera_shapecast.force_shapecast_update()
+				_camera_has_obstruction = _camera_shapecast.is_colliding()
 				if _camera_has_obstruction:
+					var safe_fraction := clampf(
+						_camera_shapecast.get_closest_collision_safe_fraction(),
+						0.0,
+						1.0
+					)
 					_camera_obstruction_distance = maxf(
-						_camera_look_target.distance_to(_camera_raycast.get_collision_point()) - 0.30,
+						_camera_look_target.distance_to(desired_camera_position) * safe_fraction - 0.04,
 						0.25
 					)
 		var camera_target := desired_camera_position
@@ -119,7 +124,17 @@ func _process(delta: float) -> void:
 			camera_target = _camera_look_target + camera_vector / camera_distance * _camera_obstruction_distance
 		_camera_resolved_position = camera_target
 		var camera_response := float(GameProfile.get_setting("camera_response", 9.0))
-		main_camera.global_position = main_camera.global_position.lerp(_camera_resolved_position, 1.0 - exp(-delta * camera_response))
+		var current_camera_distance := main_camera.global_position.distance_to(_camera_look_target)
+		var resolved_camera_distance := camera_target.distance_to(_camera_look_target)
+		var contracting_into_clearance := _camera_has_obstruction and current_camera_distance > resolved_camera_distance + 0.08
+		if contracting_into_clearance:
+			# Move inward promptly so the camera does not spend several frames
+			# behind a wall after a new obstruction has been detected. Recovery
+			# back to the preferred distance remains smoothly interpolated.
+			var contraction := 1.0 - exp(-delta * maxf(camera_response * 3.5, 28.0))
+			main_camera.global_position = main_camera.global_position.lerp(_camera_resolved_position, contraction)
+		else:
+			main_camera.global_position = main_camera.global_position.lerp(_camera_resolved_position, 1.0 - exp(-delta * camera_response))
 		main_camera.look_at(_camera_look_target, Vector3.UP)
 	if is_instance_valid(hud):
 		_metric_timer += delta
@@ -178,13 +193,18 @@ func _build_camera() -> void:
 	main_camera.near = 0.06
 	main_camera.far = 1300.0
 	add_child(main_camera)
-	_camera_raycast = RayCast3D.new()
-	_camera_raycast.name = "CameraObstructionRay"
-	_camera_raycast.collision_mask = PhysicsLayers.WORLD
-	_camera_raycast.collide_with_areas = false
-	_camera_raycast.collide_with_bodies = true
-	_camera_raycast.enabled = true
-	add_child(_camera_raycast)
+	_camera_shapecast = ShapeCast3D.new()
+	_camera_shapecast.name = "CameraObstructionCast"
+	_camera_shapecast.collision_mask = PhysicsLayers.WORLD
+	_camera_shapecast.collide_with_areas = false
+	_camera_shapecast.collide_with_bodies = true
+	_camera_shapecast.max_results = 1
+	_camera_shapecast.margin = 0.04
+	var camera_clearance_shape := SphereShape3D.new()
+	camera_clearance_shape.radius = 0.18
+	_camera_shapecast.shape = camera_clearance_shape
+	_camera_shapecast.enabled = true
+	add_child(_camera_shapecast)
 
 func _build_menu() -> void:
 	menu = MainMenu.new()

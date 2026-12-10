@@ -217,8 +217,12 @@ jobs:
           test "$APP_ID" = "com.juntoscoop.game.preview"
           test "$MIN_SDK" = "24"
           test -n "$TARGET_SDK"
-          test "$VERSION" = "0.8.11-natural-collision"
-          test "$VERSION_CODE" = "30"
+          EXPECTED_VERSION="$(awk -F '"' '/^version\/name=/{print $2; exit}' export_presets.cfg)"
+          EXPECTED_VERSION_CODE="$(awk -F '=' '/^version\/code=/{print $2; exit}' export_presets.cfg)"
+          test -n "$EXPECTED_VERSION"
+          test -n "$EXPECTED_VERSION_CODE"
+          test "$VERSION" = "$EXPECTED_VERSION"
+          test "$VERSION_CODE" = "$EXPECTED_VERSION_CODE"
 
       - name: Upload debug APK
         if: steps.android_signing.outputs.path != ''
