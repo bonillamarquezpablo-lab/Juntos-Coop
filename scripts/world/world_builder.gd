@@ -1,6 +1,8 @@
 extends Node3D
 class_name WorldBuilder
 
+signal build_progress(progress: float, stage: String)
+signal world_ready
 signal checkpoint_activated(checkpoint_id: int, respawn_position: Vector3)
 signal item_collected(body: Node3D, item_id: StringName, pickup_id: int)
 signal hazard_contact(body: Node3D, damage: int)
@@ -42,9 +44,12 @@ var _sun_light: DirectionalLight3D
 var _moon_light: DirectionalLight3D
 var _sky_material: ProceduralSkyMaterial
 var _environment: Environment
+var is_world_ready: bool = false
 
 func _ready() -> void:
-	_build_level()
+	set_process(false)
+	set_physics_process(false)
+	call_deferred("_build_level")
 
 func _process(delta: float) -> void:
 	# Decorative collectibles do not participate in physics; animate them at render rate.
@@ -75,6 +80,7 @@ func _physics_process(delta: float) -> void:
 		moving_bar.rotation.y = sin(_obstacle_phase) * 0.88
 
 func _build_level() -> void:
+	_report_build_progress(0.02, "Preparando los recursos del terreno")
 	var ground_material := _material(Color("#b2c5a5"), 0.94)
 	ground_material.albedo_texture = _build_ground_texture()
 	ground_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
@@ -95,7 +101,11 @@ func _build_level() -> void:
 	var heart_material := _material(Color("#ef6d91"), 0.34)
 
 	# The original cooperative trial is retained inside a much larger continuous world.
-	_build_open_world(ground_material, path_material, forest_floor_material, stone_material)
+	_report_build_progress(0.10, "Construyendo el mundo abierto")
+	await get_tree().process_frame
+	await _build_open_world(ground_material, path_material, forest_floor_material, stone_material)
+	_report_build_progress(0.93, "Terminando el recorrido cooperativo")
+	await get_tree().process_frame
 
 	# WorldGround is the sole continuous floor collider. MainPath is only a
 	# visual material overlay; a second coplanar StaticBody caused ambiguous contacts.
@@ -206,7 +216,17 @@ func _build_level() -> void:
 	_build_finish_area()
 	_build_checkpoints()
 	_build_item_pickups()
-	_build_environment()
+	_report_build_progress(0.95, "Preparando la iluminación y el entorno")
+	await _build_environment()
+	_report_build_progress(0.98, "Calentando gráficos y materiales")
+	for _warmup_frame in range(3):
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+	is_world_ready = true
+	set_process(true)
+	set_physics_process(true)
+	_report_build_progress(1.0, "Mundo preparado")
+	world_ready.emit()
 
 func _build_lantern_caps(material: Material) -> void:
 	var mesh := BoxMesh.new()
@@ -301,7 +321,11 @@ func _build_environment() -> void:
 	_sky_material = sky_material
 	_environment = environment
 	_update_day_night()
+	_report_build_progress(0.965, "Preparando vegetación y cielo")
+	await get_tree().process_frame
 	_build_forest_edges()
+	_report_build_progress(0.975, "Preparando los detalles del paisaje")
+	await get_tree().process_frame
 	_build_grass_banks()
 
 func get_day_cycle_phase() -> float:
@@ -887,14 +911,26 @@ func _build_forest_edges() -> void:
 func _build_ground_texture() -> Texture2D:
 	if is_instance_valid(_ground_texture):
 		return _ground_texture
-	_ground_texture = _build_surface_texture(Color("#e0dbc9"), 20261209, 0.22)
+	_ground_texture = AssetCache.load_or_build_texture("ground_surface", Callable(self, "_generate_ground_texture"))
+	if not is_instance_valid(_ground_texture):
+		_ground_texture = _generate_ground_texture()
 	return _ground_texture
+
+
+func _generate_ground_texture() -> Texture2D:
+	return _build_surface_texture(Color("#e0dbc9"), 20261209, 0.22)
 
 func _build_path_texture() -> Texture2D:
 	if is_instance_valid(_path_texture):
 		return _path_texture
-	_path_texture = _build_surface_texture(Color("#ead8bd"), 20261211, 0.19)
+	_path_texture = AssetCache.load_or_build_texture("path_surface", Callable(self, "_generate_path_texture"))
+	if not is_instance_valid(_path_texture):
+		_path_texture = _generate_path_texture()
 	return _path_texture
+
+
+func _generate_path_texture() -> Texture2D:
+	return _build_surface_texture(Color("#ead8bd"), 20261211, 0.19)
 
 func _build_surface_texture(base_color: Color, seed_value: int, contrast: float) -> Texture2D:
 	# Layered seamless noise creates broad earth variation, compact soil grain
@@ -986,15 +1022,37 @@ func _build_open_world(ground_material: StandardMaterial3D, path_material: Stand
 	_add_label("LA COSTA", Vector3(COAST_CENTER.x, 6.0, COAST_CENTER.y), 1.15, Color("#fff0d6"))
 	_add_label("LAS PROFUNDIDADES", Vector3(DEPTHS_CENTER.x, 7.0, DEPTHS_CENTER.y - 70.0), 1.0, Color("#d6e6e2"))
 
+	_report_build_progress(0.14, "Creando el campamento central")
+	await get_tree().process_frame
 	_build_central_camp()
+	_report_build_progress(0.22, "Preparando el bosque")
+	await get_tree().process_frame
 	_build_forest_grove()
+	_report_build_progress(0.36, "Preparando la vegetación del bosque")
+	await get_tree().process_frame
 	_build_forest_understory()
+	_report_build_progress(0.49, "Construyendo las montañas")
+	await get_tree().process_frame
 	_build_mountain_range(stone_material)
+	_report_build_progress(0.61, "Terminando las rutas de montaña")
+	await get_tree().process_frame
 	_build_mountain_foothills(stone_material)
+	_report_build_progress(0.70, "Construyendo la costa")
+	await get_tree().process_frame
 	_build_coastline()
+	_report_build_progress(0.79, "Añadiendo agua y espuma")
+	await get_tree().process_frame
 	_build_coast_foam()
+	_report_build_progress(0.85, "Abriendo las profundidades")
+	await get_tree().process_frame
 	_build_depths_entrance(stone_material)
+	_report_build_progress(0.90, "Terminando el mundo")
+	await get_tree().process_frame
 	_build_depths_details(stone_material)
+
+func _report_build_progress(progress: float, stage: String) -> void:
+	build_progress.emit(clampf(progress, 0.0, 1.0), stage)
+
 
 func _add_world_route(start: Vector3, finish: Vector3, width: float, material: Material, node_name: String) -> void:
 	var direction := finish - start
