@@ -582,10 +582,14 @@ func _run_tests() -> void:
 	await get_tree().physics_frame
 	var depth_wall_blocks_player := player.test_move(player.global_transform, Vector3(-8.0, 0.0, 0.0))
 	_expect(depth_wall_blocks_player, "Un muro físico del mapa debe detener al jugador y no permitir atravesarlo.")
+	player.global_transform = Transform3D(Basis.IDENTITY, Vector3(-264.0, 0.0, -220.0))
+	await get_tree().physics_frame
+	var oak_trunk_blocks_player := player.test_move(player.global_transform, Vector3(-4.0, 0.0, 0.0))
+	_expect(oak_trunk_blocks_player, "El tronco del roble debe bloquear físicamente el paso.")
 	player.global_transform = Transform3D(Basis.IDENTITY, Vector3(-257.0, 14.725, -220.0))
 	await get_tree().physics_frame
 	var oak_canopy_blocks_player := player.test_move(player.global_transform, Vector3(-6.0, 0.0, 0.0))
-	_expect(oak_canopy_blocks_player, "La copa del roble debe detener un salto y evitar que el personaje quede dentro del árbol.")
+	_expect(not oak_canopy_blocks_player, "El follaje del roble no debe encerrar al personaje cuando salta dentro de la copa.")
 	player.global_transform = saved_collision_transform
 	await get_tree().physics_frame
 	var moving_obstacle := world.get("moving_bar") as AnimatableBody3D
