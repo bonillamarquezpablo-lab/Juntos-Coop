@@ -179,9 +179,9 @@ func get_local_ipv4_addresses() -> PackedStringArray:
 func shutdown(show_status: bool = true) -> void:
 	# Finish any older close before replacing the MultiplayerPeer.
 	if _closing_peer != null:
-		_closing_peer.close()
 		if multiplayer.multiplayer_peer == _closing_peer:
 			multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+		_closing_peer.close()
 		_closing_peer = null
 		_intentional_shutdown = false
 
@@ -208,12 +208,17 @@ func shutdown(show_status: bool = true) -> void:
 	if can_close_gracefully:
 		_intentional_shutdown = true
 		_closing_peer = previous_peer as WebSocketMultiplayerPeer
+		# Detach the socket from MultiplayerAPI before entering STATE_CLOSING.
+		# This prevents its normal packet pump from trying to send new frames
+		# while the WebSocket close handshake is in progress.
+		if multiplayer.multiplayer_peer == _closing_peer:
+			multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 		_closing_peer.disconnect_peer(1, false)
-		_finish_client_websocket_shutdown(_closing_peer, previous_websocket_peer)
+		await _finish_client_websocket_shutdown(_closing_peer, previous_websocket_peer)
 	elif previous_peer != null:
-		previous_peer.close()
 		if multiplayer.multiplayer_peer == previous_peer:
 			multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+		previous_peer.close()
 	elif not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer):
 		multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 
@@ -221,9 +226,14 @@ func shutdown(show_status: bool = true) -> void:
 		status_changed.emit("Desconectado.")
 
 func _finish_client_websocket_shutdown(peer: WebSocketMultiplayerPeer, remote_peer: WebSocketPeer) -> void:
-	var deadline := get_tree().create_timer(1.0)
-	while deadline.time_left > 0.0:
-		if remote_peer == null or remote_peer.get_ready_state() == WebSocketPeer.STATE_CLOSED:
+	var clean_close := remote_peer == null
+	var deadline := get_tree().create_timer(2.0)
+	while deadline.time_left > 0.0 and not clean_close:
+		# The MultiplayerAPI is already detached, so poll the WebSocket directly.
+		# Godot requires polling until STATE_CLOSED to complete a clean close.
+		remote_peer.poll()
+		clean_close = remote_peer.get_ready_state() == WebSocketPeer.STATE_CLOSED
+		if clean_close:
 			break
 		await get_tree().process_frame
 	if multiplayer.multiplayer_peer == peer:
@@ -232,6 +242,7 @@ func _finish_client_websocket_shutdown(peer: WebSocketMultiplayerPeer, remote_pe
 	if _closing_peer == peer:
 		_closing_peer = null
 		_intentional_shutdown = false
+	print("JUNTOS_NETWORK_CLOSE: %s" % ("CLEAN" if clean_close else "FORCED_TIMEOUT"))
 
 func _watch_connection_timeout(attempt: int) -> void:
 	await get_tree().create_timer(CONNECTION_TIMEOUT_SECONDS).timeout
