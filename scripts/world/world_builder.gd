@@ -1087,6 +1087,9 @@ func _build_forest_grove() -> void:
 	crown_mesh.material = crown_material
 
 	var tree_count: int = 480
+	# All tree trunks share one static concave collider. Rendering remains fully
+	# instanced and foliage stays non-colliding, avoiding hundreds of physics bodies.
+	var trunk_collision_faces := PackedVector3Array()
 	var trunks := MultiMesh.new()
 	trunks.transform_format = MultiMesh.TRANSFORM_3D
 	trunks.use_colors = true
@@ -1122,6 +1125,15 @@ func _build_forest_grove() -> void:
 			continue
 		var scale_value := rng.randf_range(0.82, 1.38)
 		var tree_position := Vector3(x_position, 0.0, z_position)
+		trunk_collision_faces.append_array(
+			_build_frustum_collision_faces(
+				tree_position + Vector3(0.0, 2.0 * scale_value, 0.0),
+				0.24 * scale_value,
+				0.16 * scale_value,
+				4.0 * scale_value,
+				8
+			)
+		)
 		var trunk_basis := Basis().scaled(Vector3.ONE * scale_value)
 		trunks.set_instance_transform(index, Transform3D(trunk_basis, tree_position + Vector3(0.0, 2.0 * scale_value, 0.0)))
 		crowns.set_instance_transform(
@@ -1182,6 +1194,15 @@ func _build_forest_grove() -> void:
 	oak_trunk.material_override = _material(Color("#67513b"), 0.98)
 	oak_trunk.position.y = 7.5
 	landmark.add_child(oak_trunk)
+	trunk_collision_faces.append_array(
+		_build_frustum_collision_faces(
+			landmark.position + Vector3(0.0, 7.5, 0.0),
+			1.8,
+			0.85,
+			15.0,
+			12
+		)
+	)
 	var oak_crown_mesh := SphereMesh.new()
 	oak_crown_mesh.radius = 10.0
 	oak_crown_mesh.height = 15.0
@@ -1193,6 +1214,47 @@ func _build_forest_grove() -> void:
 	oak_crown.position.y = 16.0
 	landmark.add_child(oak_crown)
 	_add_label("ROBLE ANTIGUO", Vector3(FOREST_CENTER.x, 30.0, FOREST_CENTER.y - 12.0), 0.72, Color("#eff4d9"))
+
+	var forest_collision_shape := ConcavePolygonShape3D.new()
+	forest_collision_shape.set_faces(trunk_collision_faces)
+	var forest_collision_node := CollisionShape3D.new()
+	forest_collision_node.name = "TreeTrunksShape"
+	forest_collision_node.shape = forest_collision_shape
+	var forest_collision_body := StaticBody3D.new()
+	forest_collision_body.name = "ForestTreeCollision"
+	forest_collision_body.collision_layer = PhysicsLayers.WORLD
+	forest_collision_body.collision_mask = PhysicsLayers.PLAYER
+	forest_collision_body.add_child(forest_collision_node)
+	add_child(forest_collision_body)
+
+func _build_frustum_collision_faces(
+	center: Vector3,
+	bottom_radius: float,
+	top_radius: float,
+	height: float,
+	segments: int
+) -> PackedVector3Array:
+	var faces := PackedVector3Array()
+	if segments < 3 or height <= 0.0 or bottom_radius <= 0.0 or top_radius < 0.0:
+		return faces
+	var half_height := height * 0.5
+	var bottom_center := center + Vector3.DOWN * half_height
+	var top_center := center + Vector3.UP * half_height
+	for segment in range(segments):
+		var angle_0 := TAU * float(segment) / float(segments)
+		var angle_1 := TAU * float(segment + 1) / float(segments)
+		var lower_0 := bottom_center + Vector3(cos(angle_0) * bottom_radius, 0.0, sin(angle_0) * bottom_radius)
+		var lower_1 := bottom_center + Vector3(cos(angle_1) * bottom_radius, 0.0, sin(angle_1) * bottom_radius)
+		var upper_0 := top_center + Vector3(cos(angle_0) * top_radius, 0.0, sin(angle_0) * top_radius)
+		var upper_1 := top_center + Vector3(cos(angle_1) * top_radius, 0.0, sin(angle_1) * top_radius)
+		# Outward-facing sides plus closed top and bottom caps.
+		faces.append_array(PackedVector3Array([
+			lower_0, upper_1, lower_1,
+			lower_0, upper_0, upper_1,
+			bottom_center, lower_0, lower_1,
+			top_center, upper_1, upper_0
+		]))
+	return faces
 
 func _build_mountain_range(stone_material: Material) -> void:
 	var rng := RandomNumberGenerator.new()
