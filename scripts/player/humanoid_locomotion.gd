@@ -606,15 +606,13 @@ func _apply_leg_pose(
 	delta: float = 1.0 / 60.0,
 	foot_locked: bool = false
 ) -> void:
-	var target_y := target_from_hip.y
-	var target_z := target_from_hip.z
-	var target_x := target_from_hip.x
-	var distance := Vector2(target_z, target_y).length()
+	var target_vector := target_from_hip
+	var distance := target_vector.length()
 	distance = clampf(distance, absf(HIP_LENGTH - KNEE_LENGTH) + 0.001, HIP_LENGTH + KNEE_LENGTH - 0.001)
+	var target_direction := target_vector.normalized()
+	if target_direction.length_squared() < 0.1:
+		target_direction = Vector3.DOWN
 
-	# Two-bone leg IK in the sagittal plane; lateral correction keeps the knee
-	# tracking the planted foot when the character shifts or turns.
-	var direction_angle := atan2(-target_z, -target_y)
 	var hip_cosine := clampf(
 		(HIP_LENGTH * HIP_LENGTH + distance * distance - KNEE_LENGTH * KNEE_LENGTH)
 		/ (2.0 * HIP_LENGTH * distance),
@@ -627,13 +625,29 @@ func _apply_leg_pose(
 		-1.0,
 		1.0
 	)
-	var ground_hip_angle := direction_angle + acos(hip_cosine)
+	var hip_angle := acos(hip_cosine)
 	var ground_knee_angle := -(PI - acos(knee_cosine))
-	# Keep the two-bone IK angles geometrically exact. Extra knee bending while
-	# a foot is planted moves the ankle away from its world-space anchor and
-	# recreates foot skating. Body compression above naturally bends the knee
-	# while the IK preserves the contact point.
-	var lateral_correction := clampf(atan2(target_x, maxf(-target_y, 0.16)), -0.20, 0.20)
+
+	# Solve the two bone links in 3D, not only in the sagittal plane. The knee
+	# bend direction is projected onto the plane perpendicular to the actual
+	# hip-to-ankle vector, so lateral foot placement is solved geometrically.
+	var bend_direction := Vector3(0.0, 0.0, -1.0)
+	bend_direction -= target_direction * bend_direction.dot(target_direction)
+	if bend_direction.length_squared() < 0.001:
+		bend_direction = Vector3.RIGHT - target_direction * target_direction.x
+	bend_direction = bend_direction.normalized()
+	var upper_leg_direction := (
+		target_direction * cos(hip_angle) + bend_direction * sin(hip_angle)
+	).normalized()
+	var hip_axis_x := upper_leg_direction.cross(bend_direction).normalized()
+	var hip_axis_y := -upper_leg_direction
+	var hip_axis_z := hip_axis_x.cross(hip_axis_y).normalized()
+	var ground_hip_basis := Basis(hip_axis_x, hip_axis_y, hip_axis_z)
+	var ground_hip_angle := atan2(-upper_leg_direction.z, -upper_leg_direction.y)
+
+	# This preserves the knee hinge plane and the exact leg lengths. When a
+	# foot is planted, its world-space anchor remains the IK target rather than
+	# being approximated by a lateral roll correction.
 	var local_support_normal := _visual_root.global_transform.basis.inverse() * support_normal.normalized()
 	if local_support_normal.length_squared() < 0.1:
 		local_support_normal = Vector3.UP
@@ -644,15 +658,16 @@ func _apply_leg_pose(
 	var ground_ankle_angle := -ground_hip_angle - ground_knee_angle + foot_pitch + support_pitch
 
 	var pose_response := 1.0 if foot_locked else 1.0 - exp(-delta * 22.0)
-	var hip_target := Vector3(lerpf(ground_hip_angle, 0.12, air_amount), 0.0, side_roll - lateral_correction)
-	var knee_target := Vector3(lerpf(ground_knee_angle, -0.50, air_amount), 0.0, 0.0)
+	var air_hip_basis := Basis(Vector3(0.12, 0.0, side_roll))
+	var target_hip_basis := air_hip_basis.slerp(ground_hip_basis, 1.0 - air_amount)
+	var target_knee := Vector3(lerpf(ground_knee_angle, -0.50, air_amount), 0.0, 0.0)
 	var ankle_target := Vector3(
 		lerpf(ground_ankle_angle, -0.28, air_amount) + landing_amount * 0.10 - contact_amount * 0.08,
 		0.0,
 		side_roll * 0.65 + support_roll
 	)
-	hip.rotation = hip.rotation.lerp(hip_target, pose_response)
-	knee.rotation = knee.rotation.lerp(knee_target, pose_response)
+	hip.quaternion = hip.quaternion.slerp(target_hip_basis.get_rotation_quaternion(), pose_response)
+	knee.rotation = knee.rotation.lerp(target_knee, pose_response)
 	ankle.position.y = lerpf(ankle.position.y, lerpf(-0.42, -0.385, air_amount), pose_response)
 	ankle.rotation = ankle.rotation.lerp(ankle_target, pose_response)
 
