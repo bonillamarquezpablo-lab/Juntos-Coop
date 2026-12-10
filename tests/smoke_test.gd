@@ -579,10 +579,14 @@ func _run_tests() -> void:
 		var camera_offset_forward: Vector3 = main.call("_camera_offset_for_yaw", 0.0)
 		var camera_offset_right: Vector3 = main.call("_camera_offset_for_yaw", -PI * 0.5)
 		_expect(camera_offset_forward.z > 7.0, "La cámara debe colocarse detrás del personaje cuando avanza.")
+		_expect(camera_offset_forward.y >= 5.9, "La cámara debe mantener una elevación suficiente para que el follaje no oculte tanto al personaje.")
 		_expect(camera_offset_right.x < -7.0, "La cámara debe acompañar el giro del personaje y mantenerse detrás.")
 
 	var player: PlayerAvatar = main.get("local_player") as PlayerAvatar
 	var hud: GameHUD = main.get("hud") as GameHUD
+	_expect(player.find_child("HairCap", true, false) is MeshInstance3D, "El avatar debe incluir pelo visible y no conservar una cabeza completamente lisa.")
+	_expect(player.find_child("LeftEye", true, false) is MeshInstance3D and player.find_child("RightEye", true, false) is MeshInstance3D, "El rostro del avatar debe mostrar ambos ojos.")
+	_expect(player.find_child("Nose", true, false) is MeshInstance3D and player.find_child("Mouth", true, false) is MeshInstance3D, "El rostro del avatar debe incluir detalles de nariz y boca.")
 	_expect(player.collision_layer == PhysicsLayers.PLAYER, "El jugador debe usar una capa física propia.")
 	_expect(player.collision_mask == PhysicsLayers.WORLD, "El jugador debe colisionar con el mundo, no con el otro avatar.")
 	_expect(absf(player.safe_margin - 0.030) < 0.001 and player.max_slides >= 12, "El cuerpo debe tener margen y pasos de resolución suficientes para no atravesar obstáculos.")
