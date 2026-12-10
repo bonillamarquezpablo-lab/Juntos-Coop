@@ -14,10 +14,11 @@ Las claves temporales anteriores no se han podido recuperar. El nuevo certificad
 
 ## Secretos obligatorios del repositorio
 
-En GitHub: **Settings → Secrets and variables → Actions → New repository secret**. Configurar estos dos secretos (ya creados en el repositorio):
+En GitHub: **Settings → Secrets and variables → Actions → New repository secret**. El único secreto obligatorio es:
 
 - `DEBUG_KEYSTORE_BASE64`: contenido completo del archivo `JUNTOS_ANDROID_KEYSTORE_BASE64.txt`.
-- `PASSWORD`: contenido del archivo `JUNTOS_ANDROID_KEYSTORE_PASSWORD.txt`.
+
+El secreto `PASSWORD` es opcional. Si está vacío o no existe, el workflow recupera la contraseña desde `ci/android-signing-password.enc`. Ese archivo contiene únicamente un sobre cifrado; el descifrado se deriva del keystore que llega mediante `DEBUG_KEYSTORE_BASE64`. La contraseña no está guardada en texto claro en el repositorio.
 
 El alias queda fijado en el workflow como `juntos-preview`. La contraseña de clave y keystore es la misma. No guardar el archivo keystore, la contraseña ni el Base64 en el repositorio, issues, logs o commits.
 
@@ -41,7 +42,7 @@ PowerShell:
 [Convert]::ToBase64String([IO.File]::ReadAllBytes(".\juntos-preview-signing.keystore"))
 ```
 
-Pegar la salida directamente como valor del secreto `DEBUG_KEYSTORE_BASE64`. No pegarla en el chat ni en un archivo versionado.
+Pegar la salida directamente como valor del secreto `DEBUG_KEYSTORE_BASE64`. No pegarla en el chat ni en un archivo versionado. No hace falta configurar `PASSWORD`: el workflow dispone de una copia cifrada ligada al keystore.
 
 ## Comprobación local antes de configurar los secretos
 
@@ -61,4 +62,4 @@ Verificar que el SHA256 del certificado sea exactamente el indicado arriba. El a
 
 ## Alcance
 
-Esta configuración corresponde al APK Android de vista previa `com.juntoscoop.game.preview.motion`, no a una clave de publicación de Google Play. La clave privada se entrega fuera del repositorio y debe conservarse en al menos dos copias cifradas. GitHub Actions la recibe únicamente mediante secretos. La firma de producción debe tener su propio keystore/upload key y secretos separados. La firma de iOS usa certificados y perfiles Apple independientes.
+Esta configuración corresponde al APK Android de vista previa `com.juntoscoop.game.preview.motion`, no a una clave de publicación de Google Play. La clave privada se entrega fuera del repositorio y debe conservarse en al menos dos copias cifradas. GitHub Actions la recibe únicamente mediante el secreto `DEBUG_KEYSTORE_BASE64`; la contraseña se recupera mediante un sobre cifrado e íntegro ligado a ese mismo keystore. La firma de producción debe tener su propio keystore/upload key y secretos separados. La firma de iOS usa certificados y perfiles Apple independientes.
