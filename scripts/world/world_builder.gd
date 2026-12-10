@@ -658,9 +658,10 @@ func get_visible_hearts() -> int:
 func _add_box(position_value: Vector3, size: Vector3, material: Material, solid: bool, node_name: String) -> Node3D:
 	var root: Node3D
 	if solid:
-		root = StaticBody3D.new()
-		root.collision_layer = PhysicsLayers.WORLD
-		root.collision_mask = PhysicsLayers.WORLD
+		var static_body := StaticBody3D.new()
+		static_body.collision_layer = PhysicsLayers.WORLD
+		static_body.collision_mask = PhysicsLayers.WORLD
+		root = static_body
 		var collision := CollisionShape3D.new()
 		collision.name = "CollisionShape3D"
 		var box_shape := BoxShape3D.new()
