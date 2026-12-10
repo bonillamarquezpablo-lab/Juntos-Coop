@@ -395,10 +395,11 @@ func _run_tests() -> void:
 	_expect(is_instance_valid(camera_obstruction_cast), "La cámara debe barrer un volumen para evitar atravesar paredes y troncos.")
 	if is_instance_valid(camera_obstruction_cast):
 		var camera_clearance := camera_obstruction_cast.shape as SphereShape3D
-		_expect(is_instance_valid(camera_clearance) and absf(camera_clearance.radius - 0.18) < 0.001, "La cámara debe usar una esfera de despeje pequeña y estable.")
+		_expect(is_instance_valid(camera_clearance) and absf(camera_clearance.radius - 0.22) < 0.001, "La cámara debe usar una esfera de despeje con volumen suficiente para evitar penetraciones.")
+		_expect(absf(camera_obstruction_cast.margin - 0.03) < 0.001, "El margen del ShapeCast de cámara debe permanecer estable.")
 		_expect(camera_obstruction_cast.collision_mask == PhysicsLayers.WORLD, "El volumen de cámara solo debe consultar la geometría del mundo.")
 		_expect(camera_obstruction_cast.max_results == 1, "La consulta de cámara debe limitar resultados para contener su coste.")
-		_expect(absf(camera_obstruction_cast.margin - 0.04) < 0.001, "El margen del barrido de cámara debe permanecer controlado.")
+		_expect(float(main.get("_camera_obstruction_timer")) >= 0.0, "El temporizador del barrido de cámara debe mantenerse válido.")
 	if is_instance_valid(main.get("main_camera")):
 		_expect(absf(float(main.get("main_camera").fov) - 58.0) < 0.1, "La cámara debe usar una lente más natural para la vista de juego.")
 		_expect(float(main.get("main_camera").far) >= 500.0, "La cámara debe poder mostrar la extensión del nuevo mundo abierto.")
@@ -438,8 +439,9 @@ func _run_tests() -> void:
 	_expect(hud.find_child("CameraResponse", true, false) is HSlider, "La pausa debe exponer el ajuste real de respuesta de cámara.")
 	_expect(player.get_node_or_null("HumanoidLocomotion") != null, "El avatar debe cargar el controlador de locomoción procedural.")
 	_expect(player.floor_constant_speed and player.floor_stop_on_slope, "La locomoción debe conservar velocidad y apoyo estable en pendientes.")
-	_expect(absf(player.safe_margin - 0.01) < 0.001 and absf(player.floor_snap_length - 0.24) < 0.001, "La cápsula debe usar márgenes de contacto y snap controlados para evitar enganches en escalones.")
-	_expect(absf(player.floor_max_angle - deg_to_rad(42.0)) < 0.01, "El límite de pendiente debe evitar que paredes pronunciadas cuenten como suelo.")
+	_expect(absf(player.safe_margin - 0.015) < 0.001 and absf(player.floor_snap_length - 0.30) < 0.001, "La cápsula debe usar margen de contacto y snap ampliados para resolver mejor escalones y terreno irregular.")
+	_expect(player.max_slides >= 8, "El cuerpo debe disponer de iteraciones suficientes para resolver contactos encadenados.")
+	_expect(absf(player.floor_max_angle - deg_to_rad(45.0)) < 0.01, "El límite de pendiente debe permitir laderas naturales sin tratar paredes como suelo.")
 	# A replicated remote player must still animate locally from synchronized movement.
 	var remote_previous_position := player.global_position
 	player.animation_state = &"Run"
@@ -669,8 +671,8 @@ func _run_tests() -> void:
 	_expect(player.get_node_or_null("HumanoidLocomotion") != null, "El avatar debe cargar el controlador de locomoción procedural.")
 	_expect(player.get_node_or_null("VisualRoot/Pelvis/LeftHip/LeftKnee/LeftAnkle") != null, "La pierna debe contener cadera, rodilla y tobillo articulados.")
 	_expect(player.get_node_or_null("VisualRoot/Pelvis/RightHip/RightKnee/RightAnkle") != null, "La segunda pierna debe contener la cadena articulada completa.")
-	_expect(player.get_node_or_null("VisualRoot/Pelvis/TorsoPivot/SpineMidPivot/SpineUpperPivot/LeftShoulder/LeftElbow") != null, "El brazo debe contener hombro y codo articulados.")
-	_expect(player.get_node_or_null("VisualRoot/Pelvis/TorsoPivot/SpineMidPivot/SpineUpperPivot/RightShoulder/RightElbow") != null, "El segundo brazo debe contener hombro y codo articulados.")
+	_expect(player.get_node_or_null("VisualRoot/Pelvis/SpineLowerPivot/TorsoPivot/SpineMidPivot/SpineUpperPivot/LeftClavicle/LeftShoulder/LeftElbow") != null, "El brazo debe contener hombro y codo articulados.")
+	_expect(player.get_node_or_null("VisualRoot/Pelvis/SpineLowerPivot/TorsoPivot/SpineMidPivot/SpineUpperPivot/RightShoulder/RightElbow") != null, "El segundo brazo debe contener hombro y codo articulados.")
 	var locomotion: Node = player.get_node("HumanoidLocomotion")
 	var footstep_events: Array[Dictionary] = []
 	locomotion.footstep.connect(func(world_position: Vector3, intensity: float, side: int) -> void:
@@ -681,21 +683,35 @@ func _run_tests() -> void:
 	var skeleton_report: Dictionary = locomotion.call("get_skeleton_report")
 	_expect(int(skeleton_report.get("bone_count", 0)) >= 53, "El rig Android debe disponer de al menos 53 huesos articulados.")
 	_expect(bool(skeleton_report.get("pose_synced", false)), "El esqueleto debe permanecer sincronizado con el rig procedural.")
+	_expect(bool(skeleton_report.get("anatomy_hierarchy_valid", false)), "La columna, el cuello, los brazos y las piernas deben respetar una jerarquía anatómica continua.")
 	if is_instance_valid(skeleton):
 		_expect(skeleton.find_bone("SpineMid") >= 0 and skeleton.find_bone("SpineUpper") >= 0 and skeleton.find_bone("Neck") >= 0, "El esqueleto debe incluir tres segmentos de columna, cuello y cabeza.")
 		_expect(skeleton.find_bone("LeftIndexMiddle") >= 0 and skeleton.find_bone("RightLittleMiddle") >= 0, "Los cuatro dedos largos de ambas manos deben tener una falange intermedia.")
 		_expect(skeleton.find_bone("LeftThumbDistal") >= 0 and skeleton.find_bone("RightLittleDistal") >= 0, "Las dos manos deben conservar sus falanges distales.")
 		_expect(skeleton.find_bone("LeftToeTip") >= 0 and skeleton.find_bone("RightToeTip") >= 0, "Ambos pies deben tener articulación distal adicional.")
+		var hips_bone := skeleton.find_bone("Hips")
+		var spine_lower_bone := skeleton.find_bone("SpineLower")
+		var spine_bone := skeleton.find_bone("Spine")
+		var neck_bone := skeleton.find_bone("Neck")
+		var head_bone := skeleton.find_bone("Head")
+		var left_clavicle_bone := skeleton.find_bone("LeftClavicle")
+		var left_upper_arm_bone := skeleton.find_bone("LeftUpperArm")
+		_expect(skeleton.get_bone_parent(spine_lower_bone) == hips_bone and skeleton.get_bone_parent(spine_bone) == spine_lower_bone, "La columna debe formar una cadena continua desde la pelvis.")
+		_expect(skeleton.get_bone_parent(head_bone) == neck_bone, "La cabeza debe articularse desde el cuello y no colgar directamente del tórax.")
+		_expect(skeleton.get_bone_parent(left_upper_arm_bone) == left_clavicle_bone, "El brazo superior debe articularse desde su clavícula.")
 	var left_hip: Node3D = player.get_node("VisualRoot/Pelvis/LeftHip")
 	var left_ankle: Node3D = player.get_node("VisualRoot/Pelvis/LeftHip/LeftKnee/LeftAnkle")
 	var right_ankle: Node3D = player.get_node("VisualRoot/Pelvis/RightHip/RightKnee/RightAnkle")
-	var torso: Node3D = player.get_node("VisualRoot/Pelvis/TorsoPivot")
-	var left_wrist: Node3D = player.get_node("VisualRoot/Pelvis/TorsoPivot/SpineMidPivot/SpineUpperPivot/LeftShoulder/LeftElbow/LeftHandWrist")
+	var torso: Node3D = player.get_node("VisualRoot/Pelvis/SpineLowerPivot/TorsoPivot")
+	var neck: Node3D = player.get_node("VisualRoot/Pelvis/SpineLowerPivot/TorsoPivot/SpineMidPivot/SpineUpperPivot/NeckPivot")
+	var head: Node3D = neck.get_node("HeadPivot") as Node3D
+	var left_clavicle: Node3D = player.get_node("VisualRoot/Pelvis/SpineLowerPivot/TorsoPivot/SpineMidPivot/SpineUpperPivot/LeftClavicle") as Node3D
+	var left_wrist: Node3D = player.get_node("VisualRoot/Pelvis/SpineLowerPivot/TorsoPivot/SpineMidPivot/SpineUpperPivot/LeftClavicle/LeftShoulder/LeftElbow/LeftHandWrist")
 	var left_index: Node3D = left_wrist.get_node("IndexProximal") as Node3D
 	var left_index_middle: Node3D = left_index.get_node("IndexMiddle") as Node3D
 	var left_toe: Node3D = left_ankle.get_node("LeftToe") as Node3D
 	var left_toe_tip: Node3D = left_toe.get_node("LeftToeTip") as Node3D
-	var spine_mid: Node3D = player.get_node("VisualRoot/Pelvis/TorsoPivot/SpineMidPivot") as Node3D
+	var spine_mid: Node3D = player.get_node("VisualRoot/Pelvis/SpineLowerPivot/TorsoPivot/SpineMidPivot") as Node3D
 	var left_max_height: float = -INF
 	var right_max_height: float = -INF
 	var left_min_height: float = INF
@@ -727,6 +743,9 @@ func _run_tests() -> void:
 	_expect(absf(left_index.rotation.x) > 0.01, "Los dedos deben flexionarse de forma procedural al correr.")
 	_expect(absf(left_index_middle.rotation.x) > 0.01, "La falange intermedia debe articularse durante la locomoción.")
 	_expect(absf(spine_mid.rotation.x) + absf(spine_mid.rotation.y) + absf(spine_mid.rotation.z) > 0.001, "El segmento medio de columna debe recibir una pose aditiva.")
+	_expect(absf(neck.rotation.x) + absf(neck.rotation.y) + absf(neck.rotation.z) > 0.001, "El cuello debe compensar la rotación del tórax durante la carrera.")
+	_expect(absf(head.rotation.x) + absf(head.rotation.y) + absf(head.rotation.z) > 0.001, "La cabeza debe estabilizarse mediante su propia articulación.")
+	_expect(is_instance_valid(left_clavicle), "La clavícula debe existir como articulación independiente del brazo.")
 	_expect(int(skeleton_report.get("finger_bone_count", 0)) >= 28, "El informe debe contabilizar las falanges adicionales de ambas manos.")
 	_expect(int(skeleton_report.get("animated_joint_count", 0)) >= 53, "Todas las articulaciones deben estar enlazadas al esqueleto runtime.")
 	var toe_articulation_peak := 0.0
