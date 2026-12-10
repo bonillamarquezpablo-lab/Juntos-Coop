@@ -358,19 +358,20 @@ func _capture_remote_snapshot() -> void:
 	_remote_last_snapshot_position = current_position
 	_remote_last_snapshot_yaw = current_yaw
 
-func _sample_remote_snapshot_at(render_time_usec: int) -> Dictionary:
-	if _remote_snapshot_buffer.is_empty():
+func _sample_remote_snapshot_at(render_time_usec: int, snapshots: Array[Dictionary] = []) -> Dictionary:
+	var sample_buffer: Array[Dictionary] = _remote_snapshot_buffer if snapshots.is_empty() else snapshots
+	if sample_buffer.is_empty():
 		return {}
-	if _remote_snapshot_buffer.size() == 1:
-		return _remote_snapshot_buffer[0]
+	if sample_buffer.size() == 1:
+		return sample_buffer[0]
 
-	var first: Dictionary = _remote_snapshot_buffer[0]
+	var first: Dictionary = sample_buffer[0]
 	if render_time_usec <= int(first["timestamp_usec"]):
 		return first
 
-	for sample_index in range(_remote_snapshot_buffer.size() - 1):
-		var older: Dictionary = _remote_snapshot_buffer[sample_index]
-		var newer: Dictionary = _remote_snapshot_buffer[sample_index + 1]
+	for sample_index in range(sample_buffer.size() - 1):
+		var older: Dictionary = sample_buffer[sample_index]
+		var newer: Dictionary = sample_buffer[sample_index + 1]
 		var older_time := int(older["timestamp_usec"])
 		var newer_time := int(newer["timestamp_usec"])
 		if render_time_usec <= newer_time:
@@ -383,8 +384,8 @@ func _sample_remote_snapshot_at(render_time_usec: int) -> Dictionary:
 				"yaw": lerp_angle(float(older["yaw"]), float(newer["yaw"]), blend)
 			}
 
-	var latest: Dictionary = _remote_snapshot_buffer[_remote_snapshot_buffer.size() - 1]
-	var previous: Dictionary = _remote_snapshot_buffer[_remote_snapshot_buffer.size() - 2]
+	var latest: Dictionary = sample_buffer[sample_buffer.size() - 1]
+	var previous: Dictionary = sample_buffer[sample_buffer.size() - 2]
 	var age_seconds := maxf(float(render_time_usec - int(latest["timestamp_usec"])) / 1000000.0, 0.0)
 	var latest_position: Vector3 = latest["position"]
 	if age_seconds <= REMOTE_MAX_EXTRAPOLATION_SECONDS:
