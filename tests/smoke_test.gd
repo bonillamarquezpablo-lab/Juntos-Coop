@@ -442,15 +442,43 @@ func _run_tests() -> void:
 	_expect(absf(player.safe_margin - 0.015) < 0.001 and absf(player.floor_snap_length - 0.30) < 0.001, "La cápsula debe usar margen de contacto y snap ampliados para resolver mejor escalones y terreno irregular.")
 	_expect(player.max_slides >= 8, "El cuerpo debe disponer de iteraciones suficientes para resolver contactos encadenados.")
 	_expect(absf(player.floor_max_angle - deg_to_rad(45.0)) < 0.01, "El límite de pendiente debe permitir laderas naturales sin tratar paredes como suelo.")
-	# A replicated remote player must still animate locally from synchronized movement.
+	# Continuous motion uses unreliable snapshots; discrete values use reliable on-change replication.
+	var synchronizer := player.get_node("Synchronizer") as MultiplayerSynchronizer
+	var replication_config := synchronizer.replication_config
+	_expect(
+		replication_config.property_get_replication_mode(NodePath(".:position")) == SceneReplicationConfig.REPLICATION_MODE_ALWAYS,
+		"La posición debe usar actualizaciones continuas no fiables para evitar colas de retransmisión."
+	)
+	_expect(
+		replication_config.property_get_replication_mode(NodePath(".:animation_state")) == SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE,
+		"El estado de animación debe enviarse de forma fiable solo cuando cambia."
+	)
+	_expect(
+		replication_config.property_get_replication_mode(NodePath(".:health")) == SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE,
+		"La salud debe enviarse de forma fiable solo cuando cambia."
+	)
+
+	# Snapshot interpolation must produce positions between samples and interpolate heading without jumps.
 	var remote_previous_position := player.global_position
+	player.set("_remote_snapshot_buffer", [
+		{"timestamp_usec": 1000000, "position": Vector3.ZERO, "yaw": 0.0},
+		{"timestamp_usec": 2000000, "position": Vector3(10.0, 0.0, 0.0), "yaw": PI * 0.5}
+	])
+	var interpolated_snapshot: Dictionary = player.call("_sample_remote_snapshot_at", 1500000)
+	var interpolated_position: Vector3 = interpolated_snapshot["position"]
+	_expect(
+		interpolated_position.distance_to(Vector3(5.0, 0.0, 0.0)) < 0.001,
+		"El render remoto debe interpolar entre dos posiciones recibidas, no saltar al último paquete."
+	)
+	_expect(absf(float(interpolated_snapshot["yaw"]) - PI * 0.25) < 0.001, "La orientación remota debe interpolarse entre muestras.")
+	player.set("_remote_snapshot_buffer", [])
 	player.animation_state = &"Run"
 	player.locomotion_speed = 5.4
 	player.global_position += Vector3(0.0, 0.0, -0.12)
-	player.call("_update_remote_visuals", 1.0 / 30.0)
+	player.call("_update_remote_visuals", 1.0 / 30.0, 0.12)
 	var remote_locomotion: Node = player.get_node("HumanoidLocomotion")
 	_expect(float(remote_locomotion.get("_gait_blend")) > 0.0, "Un avatar remoto debe reproducir locomoción al recibir movimiento sincronizado.")
-	_expect(float(remote_locomotion.get("_phase")) > 0.0, "La zancada remota debe avanzar con la distancia replicada.")
+	_expect(float(remote_locomotion.get("_phase")) > 0.0, "La zancada remota debe avanzar con la distancia interpolada.")
 	player.global_position = remote_previous_position
 	player.animation_state = &"Idle"
 	player.locomotion_speed = 0.0
