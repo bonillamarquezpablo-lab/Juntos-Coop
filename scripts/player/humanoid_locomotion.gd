@@ -4,8 +4,8 @@ class_name HumanoidLocomotion
 # Lightweight procedural body animation. Foot contacts are held in world space
 # during stance, while the swing phase is driven by distance travelled.
 const TAU_VALUE: float = TAU
-const WALK_SWING_FRACTION: float = 0.62
-const RUN_SWING_FRACTION: float = 0.72
+const WALK_SWING_FRACTION: float = 0.42
+const RUN_SWING_FRACTION: float = 0.64
 const HIP_LENGTH: float = 0.46
 const KNEE_LENGTH: float = 0.42
 const FOOT_SOLE_OFFSET: float = 0.13
@@ -109,7 +109,7 @@ func update_motion(
 	var is_airborne: bool = is_jumping or is_falling or not grounded
 	var air_amount: float = 1.0 if is_airborne else 0.0
 	var target_gait: float = 1.0 if is_walking and grounded and horizontal_speed > 0.12 else 0.0
-	_gait_blend = lerpf(_gait_blend, target_gait, 1.0 - exp(-delta * 10.0))
+	_gait_blend = lerpf(_gait_blend, target_gait, 1.0 - exp(-delta * 8.5))
 
 	# Springs are integrated in physics time so landings and takeoffs react
 	# consistently at different frame rates.
@@ -118,7 +118,7 @@ func update_motion(
 	_takeoff_spring_velocity += (-34.0 * _takeoff_amount - 11.0 * _takeoff_spring_velocity) * delta
 	_takeoff_amount = clampf(_takeoff_amount + _takeoff_spring_velocity * delta, 0.0, 1.0)
 
-	_smoothed_speed = lerpf(_smoothed_speed, horizontal_speed, 1.0 - exp(-delta * 12.0))
+	_smoothed_speed = lerpf(_smoothed_speed, horizontal_speed, 1.0 - exp(-delta * 9.0))
 	var speed_ratio := clampf(_smoothed_speed / 6.7, 0.0, 1.0)
 	var run_weight := _smooth_step_01(clampf((_smoothed_speed - 2.4) / 3.6, 0.0, 1.0))
 
@@ -146,12 +146,12 @@ func update_motion(
 	var yaw_delta := wrapf(facing_yaw - _previous_facing_yaw + PI, 0.0, TAU_VALUE) - PI
 	var turn_rate := clampf(yaw_delta / delta, -6.0, 6.0)
 	var target_turn_blend := clampf(turn_rate / 6.0, -1.0, 1.0)
-	_turn_blend = lerpf(_turn_blend, target_turn_blend, 1.0 - exp(-delta * 10.0))
+	_turn_blend = lerpf(_turn_blend, target_turn_blend, 1.0 - exp(-delta * 8.0))
 
 	# Advance the gait by actual distance travelled. The old fixed cadence
 	# made the feet cycle at almost the same rate at every joystick pressure,
 	# which caused visible skating during slow walks and acceleration.
-	var cycle_distance := lerpf(1.35, 2.55, run_weight)
+	var cycle_distance := lerpf(2.25, 3.35, run_weight)
 	var swing_fraction := lerpf(WALK_SWING_FRACTION, RUN_SWING_FRACTION, run_weight)
 	# Advance the feet using measured displacement from move_and_slide(), not
 	# an estimated speed. This is the key anti-skate correction: the gait phase
@@ -194,14 +194,16 @@ func update_motion(
 
 	var gait := _gait_blend
 	var double_support := 1.0 - absf(sin(_phase))
-	var idle_breath := sin(_idle_clock * 1.45) * 0.010 * (1.0 - gait)
-	var idle_weight_shift := sin(_idle_clock * 0.68) * 0.008 * (1.0 - gait)
-	var run_bob := absf(sin(_phase * 2.0)) * lerpf(0.010, 0.035, run_weight) * gait
-	var pelvis_drop := 0.035 * double_support * gait
-	var side_sway := sin(_phase) * lerpf(0.010, 0.022, run_weight) * gait
+	var idle_breath := sin(_idle_clock * 1.45) * 0.016 * (1.0 - gait)
+	var idle_weight_shift := sin(_idle_clock * 0.68) * 0.014 * (1.0 - gait)
+	var run_bob := (0.5 - 0.5 * cos(_phase * 2.0)) * lerpf(0.018, 0.048, run_weight) * gait
+	var pelvis_drop := 0.045 * double_support * gait
+	var side_sway := sin(_phase) * lerpf(0.016, 0.030, run_weight) * gait
 	var air_pitch := -0.19 if is_jumping else 0.15 if is_falling else 0.0
 	var braking_counterbalance := braking_amount * 0.065
 	var turn_weight := _turn_blend
+	var idle_head_look := sin(_idle_clock * 0.43) * 0.035 * (1.0 - gait)
+	var idle_head_nod := sin(_idle_clock * 1.45 + 0.6) * 0.010 * (1.0 - gait)
 	var turn_load := clampf(turn_weight * speed_ratio, -1.0, 1.0)
 	var jump_anticipation := _takeoff_amount
 	var contact_squat := maxf(_left_contact_amount, _right_contact_amount) * 0.025
@@ -213,24 +215,25 @@ func update_motion(
 	_pelvis.position.x = idle_weight_shift + side_sway * 0.18 + turn_load * 0.035
 	_pelvis.rotation = Vector3(
 		-acceleration_lean * 0.30 + 0.025 * jump_anticipation,
-		sin(_phase) * 0.045 * gait + turn_weight * 0.085,
-		side_sway * 0.82 + lateral_lean * 0.24 - turn_load * 0.075
+		sin(_phase) * 0.060 * gait + turn_weight * 0.11,
+		side_sway * 0.95 + lateral_lean * 0.30 - turn_load * 0.085
 	)
 	_torso.position.y = 0.20 + idle_breath * 0.45
 	_torso.rotation = Vector3(
 		-0.025 * speed_ratio - acceleration_lean + braking_counterbalance - 0.042 * gait + air_pitch + 0.17 * _landing_amount - 0.055 * jump_anticipation,
-		-sin(_phase) * 0.042 * gait - turn_weight * 0.105,
-		-side_sway * 0.82 - turn_weight * 0.135 - lateral_lean * 0.78
+		-sin(_phase) * 0.060 * gait - turn_weight * 0.13,
+		-side_sway * 0.92 - turn_weight * 0.17 - lateral_lean * 0.92
 	)
+	var breathing_scale := sin(_idle_clock * 1.45) * 0.014 * (1.0 - gait)
 	_torso.scale = Vector3(
 		1.0 + 0.018 * _landing_amount,
-		1.0 - 0.065 * _landing_amount - 0.025 * jump_anticipation,
+		1.0 + breathing_scale - 0.065 * _landing_amount - 0.025 * jump_anticipation,
 		1.0 + 0.025 * _landing_amount
 	)
 	_head.rotation = Vector3(
-		-_torso.rotation.x * 0.52 + sin(_idle_clock * 1.45) * 0.006,
-		-turn_weight * 0.22,
-		-_torso.rotation.z * 0.48 - side_sway * 0.12
+		-_torso.rotation.x * 0.62 + idle_head_nod,
+		-turn_weight * 0.22 + idle_head_look - sin(_phase) * 0.018 * gait,
+		-_torso.rotation.z * 0.56 - side_sway * 0.22
 	)
 	_visual_root.position.x = side_sway * 0.26 + lateral_lean * 0.012
 
@@ -243,7 +246,7 @@ func update_motion(
 	_visual_root.rotation.x = lerpf(_visual_root.rotation.x, slope_pitch, 1.0 - exp(-delta * 8.0))
 	_visual_root.rotation.z = lerpf(_visual_root.rotation.z, slope_roll, 1.0 - exp(-delta * 8.0))
 
-	var stride := lerpf(0.30, 0.36, run_weight)
+	var stride := lerpf(0.38, 0.52, run_weight)
 	var left_pose := _foot_pose_for_phase(left_cycle, stride, run_weight, swing_fraction)
 	var right_pose := _foot_pose_for_phase(right_cycle, stride, run_weight, swing_fraction)
 	# Blend the whole foot trajectory back to a neutral support pose as gait
@@ -265,19 +268,27 @@ func update_motion(
 
 	# Arms oppose the legs and tuck closer to the body while sprinting. Landing
 	# opens the elbows to counterbalance the torso's downward compression.
-	var arm_swing := lerpf(0.28, 0.66, run_weight)
+	var arm_swing := lerpf(0.38, 0.82, run_weight)
 	_left_shoulder.rotation = Vector3(
-		-right_step * arm_swing * gait - 0.24 * air_amount - 0.10 * jump_anticipation,
-		0.0,
-		-0.055 - turn_weight * 0.055 - 0.24 * air_amount + lateral_lean * 0.22
+		-right_step * arm_swing * gait - 0.22 * air_amount - 0.10 * jump_anticipation + braking_amount * 0.08,
+		sin(_phase + 0.8) * 0.025 * gait + turn_weight * 0.025,
+		-0.07 - turn_weight * 0.065 - 0.20 * air_amount + lateral_lean * 0.28 + sin(_phase + 0.3) * 0.035 * gait
 	)
 	_right_shoulder.rotation = Vector3(
-		-left_step * arm_swing * gait - 0.24 * air_amount - 0.10 * jump_anticipation,
-		0.0,
-		0.055 - turn_weight * 0.055 + 0.24 * air_amount + lateral_lean * 0.22
+		-left_step * arm_swing * gait - 0.22 * air_amount - 0.10 * jump_anticipation + braking_amount * 0.08,
+		-sin(_phase + 0.8) * 0.025 * gait - turn_weight * 0.025,
+		0.07 - turn_weight * 0.065 + 0.20 * air_amount + lateral_lean * 0.28 - sin(_phase + 0.3) * 0.035 * gait
 	)
-	_left_elbow.rotation = Vector3(-0.18 - 0.30 * right_lift * gait - 0.26 * air_amount - 0.22 * _landing_amount, 0.0, 0.0)
-	_right_elbow.rotation = Vector3(-0.18 - 0.30 * left_lift * gait - 0.26 * air_amount - 0.22 * _landing_amount, 0.0, 0.0)
+	_left_elbow.rotation = Vector3(
+		-0.24 - 0.38 * right_lift * gait - 0.30 * air_amount - 0.24 * _landing_amount,
+		0.06 * right_step * gait,
+		-0.025 - turn_weight * 0.035
+	)
+	_right_elbow.rotation = Vector3(
+		-0.24 - 0.38 * left_lift * gait - 0.30 * air_amount - 0.24 * _landing_amount,
+		0.06 * left_step * gait,
+		0.025 - turn_weight * 0.035
+	)
 
 	_previous_speed = _smoothed_speed
 	_previous_facing_yaw = facing_yaw
@@ -361,7 +372,7 @@ func _foot_pose_for_phase(cycle: float, stride: float, run_weight: float, swing_
 	if cycle < swing_fraction:
 		var swing_progress := _smooth_step_01(cycle / swing_fraction)
 		var foot_z := lerpf(stride, -stride, swing_progress)
-		var foot_lift := sin(PI * swing_progress) * lerpf(0.12, 0.19, run_weight)
+		var foot_lift := pow(maxf(sin(PI * swing_progress), 0.0), 0.86) * lerpf(0.15, 0.25, run_weight)
 		var foot_pitch := lerpf(-0.20, 0.16, swing_progress)
 		return Vector3(foot_z, foot_lift, foot_pitch)
 

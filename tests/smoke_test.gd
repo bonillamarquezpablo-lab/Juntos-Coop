@@ -156,7 +156,8 @@ func _run_tests() -> void:
 	_expect(world.get_node_or_null("ForestBankLeft") != null and world.get_node_or_null("ForestBankRight") != null, "El camino debe integrarse visualmente con suelo de bosque a ambos lados.")
 	var natural_environment := world.get_node_or_null("WorldEnvironment") as WorldEnvironment
 	_expect(is_instance_valid(natural_environment) and natural_environment.environment.fog_enabled, "El entorno debe añadir profundidad atmosférica ligera.")
-	_expect(natural_environment.environment.ambient_light_sky_contribution < 0.75, "La luz ambiental debe conservar contraste y no aplanar las sombras.")
+	_expect(natural_environment.environment.ambient_light_sky_contribution < 0.65, "La luz ambiental debe conservar contraste y no aplanar las sombras.")
+	_expect(natural_environment.environment.ambient_light_energy <= 0.65, "La luz ambiente debe conservar detalle en luces y sombras.")
 	_expect(natural_environment.environment.tonemap_mode == Environment.TONE_MAPPER_FILMIC, "La escena debe usar tonemapping filmic para comprimir altas luces.")
 	var quality_sun := world.get_node_or_null("Sun") as DirectionalLight3D
 	_expect(is_instance_valid(quality_sun) and quality_sun.shadow_enabled, "La luz solar direccional debe proyectar sombras.")
@@ -420,25 +421,37 @@ func _run_tests() -> void:
 		await get_tree().physics_frame
 	_expect(player.locomotion_speed > 1.0 and player.locomotion_speed < 4.15, "Una inclinación parcial del joystick debe producir una marcha controlada.")
 	_expect(player.animation_state == &"Walk", "La velocidad intermedia debe utilizar la animación de caminar.")
-	# The mobile sprint control is a separate hold action and must work without
-	# stealing the movement finger or changing the analog stick direction.
+	# Sprint must work as a quick tap on touchscreens: the state remains active
+	# after finger release, and a second tap disables it. It must not steal the
+	# movement finger even when the controls overlap on a narrow viewport.
 	hud.move_vector = Vector2(0.0, -0.55)
 	var sprint_touch := InputEventScreenTouch.new()
 	sprint_touch.index = 31
 	sprint_touch.pressed = true
 	sprint_touch.position = _viewport_position_for(sprint_button, sprint_button.size * 0.5)
 	hud.call("_input", sprint_touch)
-	_expect(hud.sprint_active, "Mantener CORRER debe activar el sprint del HUD.")
+	_expect(hud.sprint_active, "Tocar CORRER debe activar el sprint del HUD.")
 	for _sprint_frame in range(28):
 		await get_tree().physics_frame
 	_expect(player.locomotion_speed > 3.0, "El sprint debe aumentar la velocidad incluso con una inclinación parcial del joystick.")
-	_expect(player.animation_state == &"Run", "Mantener CORRER debe activar la carrera incluso antes de llevar el stick al máximo.")
+	_expect(player.animation_state == &"Run", "Tocar CORRER debe activar la carrera sin llevar el stick al máximo.")
 	var sprint_release := InputEventScreenTouch.new()
 	sprint_release.index = 31
 	sprint_release.pressed = false
 	sprint_release.position = _viewport_position_for(sprint_button, sprint_button.size * 0.5)
 	hud.call("_input", sprint_release)
-	_expect(not hud.sprint_active, "Soltar CORRER debe desactivar el sprint.")
+	_expect(hud.sprint_active, "Soltar el dedo no debe cancelar el sprint activado por toque.")
+	var sprint_toggle_off := InputEventScreenTouch.new()
+	sprint_toggle_off.index = 32
+	sprint_toggle_off.pressed = true
+	sprint_toggle_off.position = _viewport_position_for(sprint_button, sprint_button.size * 0.5)
+	hud.call("_input", sprint_toggle_off)
+	_expect(not hud.sprint_active, "Un segundo toque en CORRER debe desactivar el sprint.")
+	var sprint_toggle_off_release := InputEventScreenTouch.new()
+	sprint_toggle_off_release.index = 32
+	sprint_toggle_off_release.pressed = false
+	sprint_toggle_off_release.position = sprint_toggle_off.position
+	hud.call("_input", sprint_toggle_off_release)
 	hud.move_vector = Vector2(0.0, -1.0)
 	for _run_frame in range(36):
 		await get_tree().physics_frame
@@ -552,7 +565,7 @@ func _run_tests() -> void:
 	var smoothed_speed_after_step := float(locomotion.get("_smoothed_speed"))
 	var run_progress_after_step := clampf((smoothed_speed_after_step - 2.4) / 3.6, 0.0, 1.0)
 	var run_weight_after_step := run_progress_after_step * run_progress_after_step * (3.0 - 2.0 * run_progress_after_step)
-	var cycle_distance_after_step := lerpf(1.35, 2.55, run_weight_after_step)
+	var cycle_distance_after_step := lerpf(2.25, 3.35, run_weight_after_step)
 	_expect(absf(wrapf(phase_after_step - phase_before_step, 0.0, TAU) - (0.12 * TAU / cycle_distance_after_step)) < 0.08, "La zancada debe avanzar en proporción a la distancia real recorrida.")
 	var phase_before_stop := float(locomotion.get("_phase"))
 	locomotion.call("update_motion", 0.016, 6.0, &"Run", 0.0, Vector3.UP, true, 0.0)

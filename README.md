@@ -22,9 +22,9 @@ Juntos es una aventura cooperativa 3D para dos personas. Android es la plataform
 
 
 
-## Estado técnico — 0.8.3 (build 22)
+## Estado técnico — 0.8.4 (build 23)
 
-La versión 0.8.3 usa versionCode 22 e incorpora la identidad de firma Android permanente. Mantiene el mundo continuo, progreso e inventario, controles y locomoción, animación procedural remota, salto de altura variable, cámara, ciclo día/noche, sombras dinámicas y telemetría. No se han eliminado funciones ni reducido la calidad gráfica. Es una actualización técnica de firma y empaquetado; no añade mecánicas frente a 0.8.2. La CI comprueba la firma y los metadatos del APK. La prueba física en móviles sigue siendo necesaria.
+La versión 0.8.4 usa versionCode/build 23 y conserva la identidad de firma Android permanente de 0.8.3, por lo que puede actualizarla directamente. El sprint táctil funciona como interruptor de toque, la detección de controles prioriza las acciones, la locomoción tiene una cadencia más natural y más movimiento secundario, y el ciclo de iluminación actualiza el cielo procedural a 2 Hz en vez de 10 Hz. Se mantienen el mundo, las mecánicas y las dos cascadas de sombras; no se elimina contenido ni se baja la densidad visual. La CI comprueba la firma y las regresiones automáticas. El rendimiento real y la calidad en pantalla todavía requieren pruebas físicas.
 
 ## Mundo abierto — 0.7.0
 

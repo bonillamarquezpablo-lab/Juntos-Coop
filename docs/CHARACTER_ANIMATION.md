@@ -12,17 +12,20 @@ El avatar de prueba contiene pelvis, torso y cabeza, además de cadenas articula
 
 `scripts/player/humanoid_locomotion.gd` calcula las poses usando velocidad horizontal, estado de movimiento y orientación del personaje.
 
-- Cadencia variable ligada a la velocidad para distinguir caminar y correr sin dos ciclos rígidos.
+- Cadencia ligada al desplazamiento real del cuerpo, con ciclos más largos para caminar y zancadas más amplias al correr.
+- Fase de balanceo/apoyo diferenciada: mayor tiempo de contacto al caminar y fase de vuelo más marcada en carrera.
+- Elevación del pie y transición de talón a punta con curvas suaves, sin acelerar los pies cuando la cápsula no avanza.
 - Zancada alterna, flexión de rodillas y elevación de cada pie durante su fase de balanceo.
 - Transición de talón a punta en el apoyo aproximado del pie.
 - Balanceo contrario de brazos y flexión de codos.
-- Movimiento secundario de pelvis, inclinación de torso y estabilización de cabeza.
+- Movimiento secundario de pelvis y caja torácica, contrapeso de torso al frenar/girar, respiración en reposo y pequeños movimientos de cabeza.
+- Flexión y rotación secundaria de codos y hombros con retraso respecto a las piernas.
 - Inclinación de aceleración/frenada y contrapeso al girar.
 - Respiración y cambio de peso muy ligeros en reposo.
 - Poses de salto y caída y compresión amortiguada al aterrizar.
 - Mezcla suave entre reposo, marcha, carrera y giro.
 
-La fase de apoyo es una aproximación procedural visual; todavía no es un sistema completo de IK con bloqueo del pie sobre geometría irregular. Esa validación se realizará con los personajes GLB y el suelo definitivo.
+La fase de apoyo usa un punto de contacto espacial capturado al entrar en apoyo y un IK de dos segmentos; sigue siendo un rig geométrico provisional, no un sistema de retargeting/captura de movimiento. La silueta y los gestos continúan limitados por las cápsulas y esferas del avatar temporal. Para un salto real de calidad visual hacen falta el personaje GLB, su esqueleto, skinning y clips profesionales.
 
 ## Sincronización en red
 

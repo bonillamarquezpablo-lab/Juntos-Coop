@@ -57,12 +57,13 @@ func _process(delta: float) -> void:
 			if is_instance_valid(visual):
 				visual.rotate_y(delta * 1.35)
 
-	# Refresh sun, moon and sky at 10 Hz; the renderer still updates the
-	# directional shadow maps every frame, without adding per-frame script work.
+	# Refresh the 30-minute day cycle at 2 Hz. A half-second step is visually
+	# imperceptible at this cycle speed, while avoiding repeated procedural-sky
+	# and ambient-radiance refreshes ten times per second.
 	_day_cycle_elapsed = fposmod(_day_cycle_elapsed + delta, DAY_CYCLE_SECONDS)
 	_environment_update_remaining -= delta
 	if _environment_update_remaining <= 0.0:
-		_environment_update_remaining = 0.10
+		_environment_update_remaining = 0.50
 		_update_day_night()
 
 func _physics_process(delta: float) -> void:
@@ -219,10 +220,10 @@ func _build_environment() -> void:
 	light.name = "Sun"
 	light.rotation_degrees = Vector3(-42.0, -28.0, 0.0)
 	light.light_color = Color("#fff1d9")
-	light.light_energy = 1.18
+	light.light_energy = 1.28
 	light.shadow_enabled = true
-	light.shadow_blur = 1.45
-	light.shadow_bias = 0.040
+	light.shadow_blur = 1.0
+	light.shadow_bias = 0.035
 	_sun_light = light
 	# Keep the mobile-friendly two-cascade shadow setup, concentrating the
 	# useful range around the playable route and softening its far transition.
@@ -259,9 +260,9 @@ func _build_environment() -> void:
 	environment.sky = sky
 	# Sky illumination lifts shadows without flattening the direction of the sun.
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_energy = 0.72
+	environment.ambient_light_energy = 0.62
 	environment.ambient_light_color = Color("#c2cbd4")
-	environment.ambient_light_sky_contribution = 0.66
+	environment.ambient_light_sky_contribution = 0.58
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	environment.tonemap_exposure = 1.0
 	environment.tonemap_white = 1.12
@@ -312,9 +313,9 @@ func _update_day_night() -> void:
 	var night := 1.0 - daylight
 	var dusk := 1.0 - _smooth_transition(0.04, 0.48, absf(sun_height))
 	_sun_light.light_color = Color("#fff1d9").lerp(Color("#ffad78"), dusk)
-	_sun_light.light_energy = 1.18 * daylight
+	_sun_light.light_energy = 1.28 * daylight
 	_sun_light.visible = daylight > 0.005
-	_moon_light.light_energy = 0.17 * night
+	_moon_light.light_energy = 0.14 * night
 	_moon_light.visible = night > 0.08
 
 	var sky_top := Color("#101d33").lerp(Color("#527d91"), daylight)
@@ -327,7 +328,7 @@ func _update_day_night() -> void:
 	_sky_material.ground_bottom_color = ground_bottom
 	_sky_material.ground_horizon_color = ground_horizon.lerp(Color("#765447"), dusk_mix)
 	_environment.ambient_light_color = Color("#52627a").lerp(Color("#c2cbd4"), daylight).lerp(Color("#e1ad87"), dusk_mix)
-	_environment.ambient_light_energy = lerpf(0.28, 0.72, daylight)
+	_environment.ambient_light_energy = lerpf(0.24, 0.62, daylight)
 	_environment.fog_light_color = _sky_material.sky_horizon_color
 
 func _smooth_transition(edge_start: float, edge_end: float, value: float) -> float:

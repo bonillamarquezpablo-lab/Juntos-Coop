@@ -144,8 +144,30 @@ jobs:
           BUILD_VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP_PATH/Info.plist")
           printf 'bundle_id=%s\nversion=%s\nbuild=%s\n' "$BUNDLE_ID" "$SHORT_VERSION" "$BUILD_VERSION" | tee build/ios-metadata.txt
           test "$BUNDLE_ID" = "$IOS_BUNDLE_ID"
-          test "$SHORT_VERSION" = "0.5.0"
-          test "$BUILD_VERSION" = "16"
+          PRESET_VALUES="$(python3 - <<'PY'
+          from pathlib import Path
+
+          content = Path("export_presets.cfg").read_text(encoding="utf-8")
+          parts = content.split("[preset.1.options]", 1)
+          if len(parts) != 2:
+              raise SystemExit("No se encuentra [preset.1.options] en export_presets.cfg")
+          section = parts[1].split("\n[preset.", 1)[0]
+
+          def setting(name):
+              prefix = name + "="
+              for line in section.splitlines():
+                  if line.startswith(prefix):
+                      return line.split("=", 1)[1].strip().strip('"')
+              raise SystemExit(f"Falta {name} en export_presets.cfg")
+
+          print(setting("application/short_version"))
+          print(setting("application/version"))
+          PY
+          )"
+          EXPECTED_SHORT_VERSION="$(sed -n '1p' <<< "$PRESET_VALUES")"
+          EXPECTED_BUILD_VERSION="$(sed -n '2p' <<< "$PRESET_VALUES")"
+          test "$SHORT_VERSION" = "$EXPECTED_SHORT_VERSION"
+          test "$BUILD_VERSION" = "$EXPECTED_BUILD_VERSION"
 
       - name: Upload signed iOS IPA
         uses: actions/upload-artifact@v4

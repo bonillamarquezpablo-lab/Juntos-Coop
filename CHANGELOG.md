@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.8.4 — Controles, animación y luz móvil (build 23)
+- Convierte CORRER en un interruptor táctil: un toque activa el sprint y otro lo desactiva; soltar el dedo ya no cancela la carrera.
+- Prioriza los botones de acción sobre el joystick al resolver toques, evitando que el stick capture el botón de sprint en pantallas estrechas.
+- Recalibra la cadencia de marcha/carrera según la distancia real, alarga el apoyo de cada pie y añade más recorrido de zancada, rebote suave, respiración, contrapeso de torso y movimiento secundario de brazos y cabeza.
+- Reduce de 10 Hz a 2 Hz la recomputación del ciclo solar y del cielo procedural; el movimiento del sol sigue siendo imperceptible por la escala de 30 minutos.
+- Ajusta contraste de luz ambiente, intensidad solar y suavidad de sombras manteniendo dos cascadas dinámicas y la densidad visual.
+- Añade regresiones para sprint por toque rápido y nueva cadencia de locomoción.
+- No elimina mecánicas ni recursos. El personaje continúa siendo un rig procedural provisional; para realismo de producción siguen pendientes el modelo GLB y los clips de animación definitivos.
+
 ## 0.8.3 — Firma Android persistente (build 22)
 - Establece una clave de firma fija para todas las compilaciones Android de vista previa y valida su SHA-256 antes de exportar y sobre el APK terminado.
 - GitHub Actions deja de generar claves sustitutas: si faltan los secretos o el certificado no coincide, la compilación se detiene antes de publicar un APK incompatible.
