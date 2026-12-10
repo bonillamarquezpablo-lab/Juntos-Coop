@@ -398,7 +398,7 @@ func _run_tests() -> void:
 	var pathside_collision := world.get_node_or_null("PathsideObstacleCollision") as StaticBody3D
 	var pathside_collision_shape_node := pathside_collision.get_node_or_null("BatchedCollisionShape") as CollisionShape3D if is_instance_valid(pathside_collision) else null
 	var pathside_collision_shape := pathside_collision_shape_node.shape as ConcavePolygonShape3D if is_instance_valid(pathside_collision_shape_node) else null
-	_expect(is_instance_valid(pathside_collision_shape) and pathside_collision_shape.get_faces().size() >= 3120, "Los árboles y rocas junto al sendero deben compartir una única colisión agrupada.")
+	_expect(is_instance_valid(pathside_collision_shape) and pathside_collision_shape.get_faces().size() >= 6816, "Los troncos, copas frondosas, niveles de coníferas y rocas deben compartir una única colisión agrupada.")
 	if is_instance_valid(pathside_collision):
 		_expect(pathside_collision.collision_layer == PhysicsLayers.WORLD and pathside_collision.collision_mask == PhysicsLayers.PLAYER, "Los obstáculos del sendero deben usar las capas físicas WORLD/PLAYER.")
 		_expect(pathside_collision.get_child_count() == 1, "Los obstáculos del sendero no deben crear un cuerpo físico independiente por elemento.")
