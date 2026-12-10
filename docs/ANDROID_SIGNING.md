@@ -8,6 +8,10 @@ Los APK de vista previa de JUNTOS usan el mismo identificador de aplicación y d
 
 El workflow no crea claves automáticamente, no usa una caché como fuente de verdad y falla antes de exportar si falta la clave o el certificado no coincide. Así se evita publicar accidentalmente un APK firmado con otra identidad.
 
+## Migración única desde 0.8.1 y 0.8.2
+
+Las claves temporales anteriores no se han podido recuperar. El nuevo certificado `e6f51f56524150f7d8228d8fc80144da5b2982c67b2eadbe61f56bdf1b858e35` no puede actualizar las instalaciones firmadas con `f8cacb...` o `ead0af...`. Para instalar 0.8.3 por primera vez, hay que desinstalar la versión anterior y después instalar el nuevo APK. Esto puede borrar el perfil/progreso local de esa instalación. A partir de 0.8.3, las siguientes builds conservarán la misma identidad mientras no se pierda el secreto.
+
 ## Secretos obligatorios del repositorio
 
 En GitHub: **Settings → Secrets and variables → Actions → New repository secret**. Configurar solamente estos dos secretos:
@@ -57,4 +61,4 @@ Verificar que el SHA256 del certificado sea exactamente el indicado arriba. El a
 
 ## Alcance
 
-Esta configuración corresponde al APK Android de vista previa `com.juntoscoop.game.preview.motion`, no a una clave de publicación de Google Play. La firma de producción debe tener su propio keystore/upload key y secretos separados. La firma de iOS usa certificados y perfiles Apple independientes.
+Esta configuración corresponde al APK Android de vista previa `com.juntoscoop.game.preview.motion`, no a una clave de publicación de Google Play. La clave privada se entrega fuera del repositorio y debe conservarse en al menos dos copias cifradas. GitHub Actions la recibe únicamente mediante secretos. La firma de producción debe tener su propio keystore/upload key y secretos separados. La firma de iOS usa certificados y perfiles Apple independientes.
