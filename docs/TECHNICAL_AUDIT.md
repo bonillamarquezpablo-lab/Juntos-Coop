@@ -3,7 +3,8 @@
 ## 0.8.14 — Caché persistente del mundo
 
 - Las texturas procedurales `ground` y `path` pasan por `WorldAssetCache`.
-- Los PNG versionados se guardan bajo `user://cache/world` dentro del almacenamiento privado de la app.
+- CI genera PNG versionados dentro de `res://assets/generated`, que se empaquetan en la instalación.
+- En el primer uso se copian bajo `user://cache/world` dentro del almacenamiento privado de la app.
 - La carga valida dimensiones (256 × 256) y formato RGBA8; las entradas inválidas se regeneran.
 - Los mipmaps se reconstruyen al crear la textura de GPU y las referencias se conservan en caché durante la sesión.
 - El smoke test comprueba escritura en disco, recuperación tras vaciar la caché de memoria y registro de un hit de disco.
