@@ -1464,10 +1464,6 @@ func _build_forest_grove() -> void:
 
 	var forest_collision_shape := ConcavePolygonShape3D.new()
 	forest_collision_shape.set_faces(trunk_collision_faces)
-	# Concave static meshes are one-sided by default. Tree trunks must block
-	# contact from every approach direction, including when a player jumps
-	# against the far side of the trunk.
-	forest_collision_shape.backface_collision_enabled = true
 	var forest_collision_node := CollisionShape3D.new()
 	forest_collision_node.name = "TreeTrunksShape"
 	forest_collision_node.shape = forest_collision_shape
@@ -1572,7 +1568,6 @@ func _append_octahedron_collision_faces(
 func _create_batched_static_collision(node_name: String, faces: PackedVector3Array) -> StaticBody3D:
 	var collision_shape := ConcavePolygonShape3D.new()
 	collision_shape.set_faces(faces)
-	collision_shape.backface_collision_enabled = true
 	var collision_node := CollisionShape3D.new()
 	collision_node.name = "BatchedCollisionShape"
 	collision_node.shape = collision_shape
