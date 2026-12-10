@@ -321,6 +321,7 @@ func _run_tests() -> void:
 	_expect(is_instance_valid(physical_ground) and physical_ground.collision_layer == PhysicsLayers.WORLD, "El suelo debe pertenecer a la capa física del mundo.")
 	var moving_obstacle := world.get("moving_bar") as AnimatableBody3D
 	_expect(is_instance_valid(moving_obstacle) and moving_obstacle.collision_layer == PhysicsLayers.WORLD, "El obstáculo móvil debe permanecer en la capa del mundo.")
+	_expect(moving_obstacle.collision_mask == PhysicsLayers.PLAYER, "El obstáculo móvil debe resolver el contacto con los jugadores.")
 	var damage_sensor := moving_obstacle.get_node_or_null("DamageArea") as Area3D
 	_expect(is_instance_valid(damage_sensor) and damage_sensor.collision_mask == PhysicsLayers.PLAYER, "El daño debe detectar la capa del jugador.")
 	var finish_sensor := world.get_node_or_null("FinishTrigger") as Area3D
