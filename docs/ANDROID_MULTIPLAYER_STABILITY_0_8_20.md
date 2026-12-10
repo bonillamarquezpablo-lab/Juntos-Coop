@@ -1,0 +1,26 @@
+# Multijugador Android — 0.8.20
+
+## Diagnóstico
+El avatar remoto recibía propiedades de posición y orientación cada 1/30 s por MultiplayerSynchronizer, pero el rig visible utilizaba directamente la última posición recibida. Cuando los paquetes llegaban en ráfagas o con variación de latencia, el desplazamiento se veía como saltos.
+
+El gestor de sesión también trataba la pérdida del servidor como salida de partida: on_server_disconnected llamaba a _restore_menu(), que destruía todos los avatares, borraba el estado vivo y cerraba la conexión.
+
+## Replicación y renderizado
+- Posición, orientación de avance, velocidad y peso de reacción usan replicación ALWAYS (transporte no fiable): son datos continuos que se reemplazan por la muestra más reciente.
+- Estados discretos, salud y lado del impacto usan ON_CHANGE (transporte fiable).
+- La frecuencia de snapshots se mantiene en 30 Hz. No se aumenta indiscriminadamente el tráfico; los clientes interpolan el avatar remoto con un búfer de 85 ms.
+- La interpolación usa posición lineal y orientación angular. Solo extrapola hasta 40 ms cuando aún no ha llegado una muestra futura. Un salto mayor de 2,5 m se trata como teletransporte/reaparición.
+- La cápsula raíz conserva la última posición recibida para la lógica de red; VisualRoot se desplaza a la posición interpolada y evalúa las animaciones con la distancia visual recorrida.
+- En servidor dedicado no se calcula la interpolación visual, ya que el servidor no renderiza los personajes.
+
+## Resiliencia
+- Si un compañero abandona una sesión LAN, el anfitrión conserva la escena y la convierte a continuidad individual: la puerta cooperativa se desbloquea para que la única persona restante pueda terminar.
+- Si un cliente LAN pierde al anfitrión, intenta abrir un nuevo servidor local. Su avatar se vuelve a crear a través del MultiplayerSpawner conservando posición, velocidad, salud, orientación y reacción al impacto. El estado del mundo y el progreso permanecen en el mismo GameManager.
+- El HUD presenta la nueva dirección IP para que el antiguo anfitrión pueda volver a unirse.
+- Si se pierde un servidor online dedicado, el cliente pasa a continuidad local y mantiene su mundo/progreso; la sesión compartida no puede continuar sin un servidor accesible.
+- Cuando un compañero vuelve a entrar, se reactiva el requisito cooperativo para el resto del recorrido. Si la puerta ya se abrió durante el modo de recuperación, permanece abierta.
+
+## Límites
+- El búfer agrega aproximadamente 85 ms de latencia visual intencionada a los avatares remotos para suavizar variaciones de llegada. No retrasa el control del personaje local.
+- La continuidad local no sustituye un servidor dedicado persistente tras una caída total de Internet. La migración automática está implementada para sesiones LAN; el otro dispositivo debe volver a unirse usando la nueva IP.
+- La CI valida la interpolación matemática y el intercambio de dos clientes; la fluidez real debe comprobarse con dos teléfonos y redes Wi-Fi/móvil.
