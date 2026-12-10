@@ -24,6 +24,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
+      - name: Guard Android signing policy against regressions
+        shell: bash
+        run: bash tests/check_android_signing_policy.sh
+
       - name: Set up Java 17
         uses: actions/setup-java@v5
         with:
@@ -140,13 +144,9 @@ jobs:
           grep -q "JUNTOS_ONLINE_TEST: PASS" "$CLIENT_ONE_LOG"
           grep -q "JUNTOS_ONLINE_TEST: PASS" "$CLIENT_TWO_LOG"
 
-      - name: Guard Android signing policy against regressions
-        shell: bash
-        run: bash tests/check_android_signing_policy.sh
-
       - name: Configure the permanent Android signing key
         id: android_signing
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/'))
         shell: bash
         env:
           ANDROID_SIGNING_KEYSTORE_BASE64: ${{ secrets.ANDROID_SIGNING_KEYSTORE_BASE64 }}
