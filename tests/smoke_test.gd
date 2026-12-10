@@ -259,7 +259,7 @@ func _run_tests() -> void:
 		_expect(sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "Las sombras deben usar dos cascadas para reducir trabajo en móviles.")
 		_expect(absf(sun.directional_shadow_max_distance - 38.0) < 0.1, "Las sombras deben conservar un alcance móvil moderado para proteger el detalle.")
 		_expect(absf(sun.directional_shadow_split_1 - 0.34) < 0.01, "La primera cascada debe priorizar el detalle de sombra cerca del jugador.")
-		_expect(sun.shadow_blur >= 0.65 and sun.shadow_blur <= 0.80, "Las sombras deben conservar bordes definidos con suavizado moderado.")
+		_expect(sun.shadow_blur >= 0.80 and sun.shadow_blur <= 0.90, "Las sombras deben conservar bordes definidos con suavizado moderado.")
 		_expect(absf(sun.shadow_normal_bias - 1.35) < 0.02, "La luz solar debe usar el sesgo normal ajustado para reducir artefactos.")
 		_expect(sun.light_energy > 0.85 and sun.light_color.r > sun.light_color.b, "La luz principal debe conservar un tono cálido de exterior.")
 		_expect(sun.shadow_blur > 0.0, "Las sombras deben tener un borde suavizado.")
@@ -323,7 +323,7 @@ func _run_tests() -> void:
 	_expect(absf(natural_environment.environment.glow_intensity - 0.22) < 0.01, "El bloom debe ser sutil para evitar una imagen artificialmente brillante.")
 	_expect(natural_environment.environment.get_glow_level(2) <= 0.05, "El bloom debe mantener un halo muy contenido.")
 	_expect(natural_environment.environment.tonemap_exposure <= 0.80 and natural_environment.environment.tonemap_white > 1.3, "La exposición debe recuperar detalle en altas luces.")
-	_expect(natural_environment.environment.ambient_light_energy <= 0.29, "La luz ambiental debe conservar sombras con profundidad.")
+	_expect(natural_environment.environment.ambient_light_energy <= 0.37, "La luz ambiental debe conservar sombras con profundidad.")
 	_expect(natural_environment.environment.reflected_light_source == Environment.REFLECTION_SOURCE_SKY, "Los materiales deben reflejar el cielo dinámico del ciclo día/noche.")
 	_expect(int(ProjectSettings.get_setting("rendering/reflections/reflection_atlas/reflection_size.mobile", 0)) == 128, "El atlas de reflejos móvil debe limitarse a 128 píxeles para ahorrar memoria y coste de captura.")
 	var coast_probe := world.get_node_or_null("CoastReflectionProbe") as ReflectionProbe
@@ -376,11 +376,22 @@ func _run_tests() -> void:
 	for world_child in world.get_children():
 		if String(world_child.name).begins_with("SideRail"):
 			side_rail_count += 1
-			_expect(not (world_child is StaticBody3D), "Las vallas laterales no deben cerrar la salida hacia las regiones abiertas.")
+			var fence_body := world_child as StaticBody3D
+			_expect(is_instance_valid(fence_body), "Las vallas abiertas deben tener un cuerpo físico para impedir que el jugador las atraviese.")
+			if is_instance_valid(fence_body):
+				_expect(fence_body.collision_layer == PhysicsLayers.WORLD and fence_body.collision_mask == PhysicsLayers.PLAYER, "Las vallas deben bloquear únicamente los cuerpos de jugador.")
 			var fence_posts := world_child.get_node_or_null("FencePosts") as MultiMeshInstance3D
 			var fence_rails := world_child.get_node_or_null("FenceRails") as MultiMeshInstance3D
 			_expect(is_instance_valid(fence_posts) and fence_posts.multimesh.instance_count == 15, "Cada valla debe tener postes de madera espaciados.")
 			_expect(is_instance_valid(fence_rails) and fence_rails.multimesh.instance_count == 2, "Cada valla debe conservar dos travesaños abiertos.")
+			var post_collision_count := 0
+			var rail_collision_count := 0
+			for fence_child in world_child.get_children():
+				if String(fence_child.name).begins_with("FencePostCollision_"):
+					post_collision_count += 1
+				elif String(fence_child.name).begins_with("FenceRailCollision_"):
+					rail_collision_count += 1
+			_expect(post_collision_count == 15 and rail_collision_count == 2, "Cada valla debe tener colisión para sus quince postes y sus dos travesaños.")
 	_expect(side_rail_count == 2, "El recorrido central puede conservar sus referencias visuales sin cerrar el mundo.")
 	_expect(world.get_node_or_null("Campfire/CampfireLight") is OmniLight3D, "El campamento debe tener un fuego central iluminado.")
 	_expect(world.get_node_or_null("CampTentNorth") is Node3D and world.get_node_or_null("CampTentEast") is Node3D, "El campamento debe incluir refugios visibles.")
@@ -589,6 +600,15 @@ func _run_tests() -> void:
 	_expect(player.find_child("Nose", true, false) is MeshInstance3D and player.find_child("Mouth", true, false) is MeshInstance3D, "El rostro del avatar debe incluir detalles de nariz y boca.")
 	_expect(player.collision_layer == PhysicsLayers.PLAYER, "El jugador debe usar una capa física propia.")
 	_expect(player.collision_mask == PhysicsLayers.WORLD, "El jugador debe colisionar con el mundo, no con el otro avatar.")
+	var gait_driver := player.get_node_or_null("HumanoidLocomotion") as HumanoidLocomotion
+	_expect(is_instance_valid(gait_driver), "La locomoción procedural debe estar enlazada al personaje.")
+	if is_instance_valid(gait_driver):
+		var walk_swing_pose: Vector3 = gait_driver.call("_foot_pose_for_phase", 0.21, 0.38, 0.0, 0.42)
+		var run_swing_pose: Vector3 = gait_driver.call("_foot_pose_for_phase", 0.32, 0.52, 1.0, 0.64)
+		var stance_heel_pose: Vector3 = gait_driver.call("_foot_pose_for_phase", 0.50, 0.38, 0.0, 0.42)
+		var stance_toe_pose: Vector3 = gait_driver.call("_foot_pose_for_phase", 0.90, 0.38, 0.0, 0.42)
+		_expect(walk_swing_pose.y > 0.14 and run_swing_pose.y > walk_swing_pose.y, "La zancada debe elevar más el pie al correr que al caminar.")
+		_expect(stance_toe_pose.z > stance_heel_pose.z, "La pisada debe rodar desde el talón hasta el despegue de los dedos.")
 	_expect(absf(player.safe_margin - 0.030) < 0.001 and player.max_slides >= 12, "El cuerpo debe tener margen y pasos de resolución suficientes para no atravesar obstáculos.")
 	var physical_ground := world.get_node_or_null("WorldGround") as StaticBody3D
 	_expect(is_instance_valid(physical_ground) and physical_ground.collision_layer == PhysicsLayers.WORLD, "El suelo debe pertenecer a la capa física del mundo.")
@@ -597,6 +617,21 @@ func _run_tests() -> void:
 	var oak_trunk_shape := oak_trunk_shape_node.shape as CylinderShape3D if is_instance_valid(oak_trunk_shape_node) else null
 	_expect(is_instance_valid(oak_trunk_shape) and absf(oak_trunk_shape.radius - 1.8) < 0.01, "El roble antiguo debe usar una colisión convexa sencilla y fiable para su tronco.")
 	var saved_collision_transform := player.global_transform
+	var right_fence := world.get_node_or_null("SideRailRight") as StaticBody3D
+	_expect(is_instance_valid(right_fence), "La valla derecha debe tener colisión física real.")
+	if is_instance_valid(right_fence):
+		var fence_ray := PhysicsRayQueryParameters3D.create(
+			Vector3(7.0, 0.72, -22.0),
+			Vector3(9.0, 0.72, -22.0)
+		)
+		fence_ray.collision_mask = PhysicsLayers.WORLD
+		fence_ray.exclude = [player.get_rid()]
+		var fence_ray_hit: Dictionary = player.get_world_3d().direct_space_state.intersect_ray(fence_ray)
+		_expect(fence_ray_hit.get("collider") == right_fence, "La valla debe estar registrada como obstáculo físico en el espacio del mundo.")
+		player.global_transform = Transform3D(Basis.IDENTITY, Vector3(7.2, 0.0, -22.0))
+		await get_tree().physics_frame
+		var fence_blocks_player := player.test_move(player.global_transform, Vector3(2.0, 0.0, 0.0))
+		_expect(fence_blocks_player, "El jugador no debe atravesar los travesaños de la valla.")
 	var sample_trunk_node := forest_tree_collision.get_node_or_null("TreeTrunk_000") as CollisionShape3D if is_instance_valid(forest_tree_collision) else null
 	if is_instance_valid(sample_trunk_node):
 		var sample_trunk_origin := sample_trunk_node.global_position

@@ -340,8 +340,12 @@ func update_motion(
 	# are essential to convincing body weight shifts.
 	var body := get_parent() as CharacterBody3D
 	var world_velocity := Vector3.ZERO
+	var vertical_velocity := 0.0
 	if is_instance_valid(body):
 		world_velocity = Vector3(body.velocity.x, 0.0, body.velocity.z)
+		vertical_velocity = body.velocity.y
+	var rising_balance := clampf(vertical_velocity / 8.0, 0.0, 1.0)
+	var falling_balance := clampf(-vertical_velocity / 10.0, 0.0, 1.0)
 	var local_velocity := Basis(Vector3.UP, -facing_yaw) * world_velocity
 	var local_acceleration := Vector3.ZERO
 	if _has_velocity_sample:
@@ -427,10 +431,13 @@ func update_motion(
 	var chest_expansion := breath_inhale * 0.020 * (1.0 - 0.20 * air_amount)
 	var shoulder_breath := breath_inhale * 0.026 * (1.0 - 0.15 * air_amount)
 	var idle_weight_shift := sin(_idle_clock * 0.68) * 0.014 * (1.0 - gait)
-	var run_bob := (0.5 - 0.5 * cos(_phase * 2.0)) * lerpf(0.018, 0.056, run_weight) * gait
+	var run_bob := (0.5 - 0.5 * cos(_phase * 2.0)) * lerpf(0.020, 0.066, run_weight) * gait
 	var pelvis_drop := 0.045 * double_support * gait
 	var side_sway := sin(_phase) * lerpf(0.016, 0.030, run_weight) * gait
 	var air_pitch := -0.19 if is_jumping else 0.15 if is_falling else 0.0
+	# The arms react to real vertical momentum: the jump opens the chest,
+	# while a falling body reaches wider to prepare for the landing response.
+	var air_reach := (0.035 + rising_balance * 0.04 + falling_balance * 0.16) * air_amount
 	var braking_counterbalance := braking_amount * 0.065 + _stop_amount * 0.11
 	var turn_weight := _turn_blend
 	var idle_head_look := (
@@ -534,31 +541,31 @@ func update_motion(
 
 	# Arms oppose the legs and tuck closer to the body while sprinting. Landing
 	# opens the elbows to counterbalance the torso's downward compression.
-	var arm_swing := lerpf(0.38, 0.94, run_weight)
+	var arm_swing := lerpf(0.40, 1.06, run_weight)
 	var shoulder_follow := 1.0 - exp(-delta * 10.5)
-	var shoulder_roll_wave := sin(_phase + 0.3) * 0.075 * gait
+	var shoulder_roll_wave := sin(_phase + 0.3) * 0.090 * gait
 	var shoulder_twist_wave := sin(_phase * 0.52 + 0.8) * 0.065 * gait
 	var left_shoulder_target := Vector3(
-		-right_step * arm_swing * gait - 0.22 * air_amount - 0.10 * jump_anticipation + braking_amount * 0.08,
+		-right_step * arm_swing * gait - 0.22 * air_amount - air_reach * 0.65 - 0.10 * jump_anticipation + braking_amount * 0.08 + _stop_amount * 0.09,
 		shoulder_twist_wave + turn_weight * 0.055,
-		-0.085 - turn_weight * 0.095 - 0.20 * air_amount + lateral_lean * 0.36 + shoulder_roll_wave - shoulder_breath * 0.30
+		-0.085 - turn_weight * 0.095 - 0.22 * air_amount - air_reach * 0.75 + lateral_lean * 0.36 + shoulder_roll_wave - shoulder_breath * 0.30 - _landing_amount * 0.045
 	)
 	var right_shoulder_target := Vector3(
-		-left_step * arm_swing * gait - 0.22 * air_amount - 0.10 * jump_anticipation + braking_amount * 0.08,
+		-left_step * arm_swing * gait - 0.22 * air_amount - air_reach * 0.65 - 0.10 * jump_anticipation + braking_amount * 0.08 + _stop_amount * 0.09,
 		-shoulder_twist_wave - turn_weight * 0.055,
-		0.085 - turn_weight * 0.095 + 0.20 * air_amount + lateral_lean * 0.36 - shoulder_roll_wave + shoulder_breath * 0.30
+		0.085 - turn_weight * 0.095 + 0.22 * air_amount + air_reach * 0.75 + lateral_lean * 0.36 - shoulder_roll_wave + shoulder_breath * 0.30 + _landing_amount * 0.045
 	)
 	# Slower shoulder follow lets the clavicles and upper arms trail the chest
 	# slightly, instead of snapping into a mirrored mechanical swing.
 	_left_shoulder.rotation = _left_shoulder.rotation.lerp(left_shoulder_target, 1.0 - exp(-delta * 8.5))
 	_right_shoulder.rotation = _right_shoulder.rotation.lerp(right_shoulder_target, 1.0 - exp(-delta * 8.5))
 	var left_elbow_target := Vector3(
-		-0.40 - 0.72 * right_lift * gait - 0.06 * run_weight * gait - 0.30 * air_amount - 0.24 * _landing_amount,
+		-0.40 - 0.78 * right_lift * gait - 0.07 * run_weight * gait - 0.34 * air_amount - falling_balance * 0.09 - 0.28 * _landing_amount,
 		0.12 * right_step * gait + sin(_phase * 0.52 + 0.2) * 0.035 * gait,
 		-0.045 - turn_weight * 0.055
 	)
 	var right_elbow_target := Vector3(
-		-0.40 - 0.72 * left_lift * gait - 0.06 * run_weight * gait - 0.30 * air_amount - 0.24 * _landing_amount,
+		-0.40 - 0.78 * left_lift * gait - 0.07 * run_weight * gait - 0.34 * air_amount - falling_balance * 0.09 - 0.28 * _landing_amount,
 		0.12 * left_step * gait - sin(_phase * 0.52 + 0.2) * 0.035 * gait,
 		0.045 - turn_weight * 0.055
 	)
@@ -567,14 +574,14 @@ func update_motion(
 
 	# Wrist articulation, digit flexion and toe-off add secondary motion without
 	# changing the collision capsule or the established limb lengths.
-	var wrist_secondary := sin(_phase * 2.0 + 0.65) * 0.018 * gait
+	var wrist_secondary := sin(_phase * 2.0 + 0.65) * 0.026 * gait
 	var left_wrist_target := Vector3(
-		0.10 + right_step * 0.19 * gait - hit_roll * 0.25 + run_weight * 0.055 + wrist_secondary,
+		0.10 + right_step * 0.22 * gait - hit_roll * 0.25 + run_weight * 0.055 - falling_balance * 0.055 + wrist_secondary,
 		sin(_phase * 0.52 + 0.4) * 0.045 * gait,
 		-0.085 - turn_weight * 0.045 + shoulder_roll_wave * 0.35
 	)
 	var right_wrist_target := Vector3(
-		0.10 + left_step * 0.19 * gait + hit_roll * 0.25 + run_weight * 0.055 - wrist_secondary,
+		0.10 + left_step * 0.22 * gait + hit_roll * 0.25 + run_weight * 0.055 - falling_balance * 0.055 - wrist_secondary,
 		-sin(_phase * 0.52 + 0.4) * 0.045 * gait,
 		0.085 - turn_weight * 0.045 - shoulder_roll_wave * 0.35
 	)
@@ -755,12 +762,28 @@ func _foot_pose_for_phase(cycle: float, stride: float, run_weight: float, swing_
 	if cycle < swing_fraction:
 		var swing_progress := _smooth_step_01(cycle / swing_fraction)
 		var foot_z := lerpf(stride, -stride, swing_progress)
-		var foot_lift := pow(maxf(sin(PI * swing_progress), 0.0), 0.86) * lerpf(0.15, 0.25, run_weight)
-		var foot_pitch := lerpf(-0.20, 0.16, swing_progress)
+		# Lift the toe immediately after push-off, keep clearance through the
+		# middle of the swing and extend the heel before the next contact.
+		var foot_lift := pow(maxf(sin(PI * swing_progress), 0.0), 0.78) * lerpf(0.17, 0.28, run_weight)
+		var foot_pitch: float
+		if swing_progress < 0.22:
+			foot_pitch = lerpf(-0.22, 0.24, _smooth_step_01(swing_progress / 0.22))
+		elif swing_progress < 0.76:
+			foot_pitch = lerpf(0.24, 0.08, _smooth_step_01((swing_progress - 0.22) / 0.54))
+		else:
+			foot_pitch = lerpf(0.08, -0.18, _smooth_step_01((swing_progress - 0.76) / 0.24))
 		return Vector3(foot_z, foot_lift, foot_pitch)
 
+	# Stance starts with a soft heel load, rolls through the mid-foot and
+	# finishes with a clearer toe-off instead of rotating the whole foot evenly.
 	var stance_progress := _smooth_step_01((cycle - swing_fraction) / (1.0 - swing_fraction))
-	var stance_pitch := lerpf(0.15, -0.18, stance_progress)
+	var stance_pitch: float
+	if stance_progress < 0.18:
+		stance_pitch = lerpf(-0.18, 0.045, _smooth_step_01(stance_progress / 0.18))
+	elif stance_progress < 0.78:
+		stance_pitch = lerpf(0.045, -0.015, _smooth_step_01((stance_progress - 0.18) / 0.60))
+	else:
+		stance_pitch = lerpf(-0.015, 0.22, _smooth_step_01((stance_progress - 0.78) / 0.22))
 	return Vector3(lerpf(-stride, stride, stance_progress), 0.0, stance_pitch)
 
 func _swing_lift(cycle: float, swing_fraction: float) -> float:

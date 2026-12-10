@@ -315,11 +315,11 @@ func _build_environment() -> void:
 	light.name = "Sun"
 	light.rotation_degrees = Vector3(-42.0, -28.0, 0.0)
 	light.light_color = Color("#fff1d9")
-	light.light_energy = 0.92
+	light.light_energy = 0.88
 	light.shadow_enabled = true
 	# Keep the two-cascade mobile path, but preserve more detail around the
 	# player and reduce shadow acne on the low-poly ground and character.
-	light.shadow_blur = 0.72
+	light.shadow_blur = 0.84
 	light.shadow_bias = 0.026
 	light.shadow_normal_bias = 1.35
 	_sun_light = light
@@ -362,9 +362,9 @@ func _build_environment() -> void:
 	environment.sky = sky
 	# Sky illumination lifts shadows without flattening the direction of the sun.
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_energy = 0.28
-	environment.ambient_light_color = Color("#b0b4a8")
-	environment.ambient_light_sky_contribution = 0.34
+	environment.ambient_light_energy = 0.36
+	environment.ambient_light_color = Color("#b8bbb2")
+	environment.ambient_light_sky_contribution = 0.42
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	environment.tonemap_exposure = 0.78
 	environment.tonemap_white = 1.34
@@ -473,7 +473,7 @@ func _update_day_night() -> void:
 	var night := 1.0 - daylight
 	var dusk := 1.0 - _smooth_transition(0.04, 0.48, absf(sun_height))
 	_sun_light.light_color = Color("#fff1d9").lerp(Color("#ffad78"), dusk)
-	_sun_light.light_energy = 0.92 * daylight
+	_sun_light.light_energy = 0.88 * daylight
 	_sun_light.visible = daylight > 0.005
 	_moon_light.light_energy = 0.08 * night
 	_moon_light.visible = night > 0.08
@@ -487,8 +487,8 @@ func _update_day_night() -> void:
 	_sky_material.sky_horizon_color = sky_horizon.lerp(Color("#df875b"), dusk_mix)
 	_sky_material.ground_bottom_color = ground_bottom
 	_sky_material.ground_horizon_color = ground_horizon.lerp(Color("#765447"), dusk_mix)
-	_environment.ambient_light_color = Color("#52627a").lerp(Color("#aab8c0"), daylight).lerp(Color("#d59a76"), dusk_mix)
-	_environment.ambient_light_energy = lerpf(0.12, 0.28, daylight)
+	_environment.ambient_light_color = Color("#52627a").lerp(Color("#b8bbb2"), daylight).lerp(Color("#d59a76"), dusk_mix)
+	_environment.ambient_light_energy = lerpf(0.18, 0.36, daylight)
 	_environment.fog_light_color = _sky_material.sky_horizon_color
 
 func _smooth_transition(edge_start: float, edge_end: float, value: float) -> float:
@@ -1255,18 +1255,22 @@ func _add_world_route(start: Vector3, finish: Vector3, width: float, material: M
 	)
 	route.rotation.y = atan2(direction.x, direction.z)
 
-func _build_side_fence(side: float, node_name: String) -> Node3D:
-	# Replace the two tall opaque slabs with low open timber rails. The posts and
-	# beams remain instanced, so sight lines improve without a large draw-call cost.
-	var fence_root := Node3D.new()
+func _build_side_fence(side: float, node_name: String) -> StaticBody3D:
+	# The open timber fence sits just outside the fifteen-metre playable lane.
+	# Its rendered beams and simple convex colliders share one static body, so
+	# players cannot occupy the rails and the camera can resolve against them.
+	var fence_root := StaticBody3D.new()
 	fence_root.name = node_name
 	fence_root.position = Vector3(0.0, 0.0, -22.0)
+	fence_root.collision_layer = PhysicsLayers.WORLD
+	fence_root.collision_mask = PhysicsLayers.PLAYER
 	var timber_material := _material(Color("#8d7452"), 0.88)
+
 	var post_mesh := CylinderMesh.new()
 	post_mesh.top_radius = 0.065
 	post_mesh.bottom_radius = 0.085
 	post_mesh.height = 0.90
-	post_mesh.radial_segments = 9
+	post_mesh.radial_segments = 12
 	post_mesh.material = timber_material
 	var posts := MultiMesh.new()
 	posts.transform_format = MultiMesh.TRANSFORM_3D
@@ -1274,10 +1278,16 @@ func _build_side_fence(side: float, node_name: String) -> Node3D:
 	posts.instance_count = 15
 	for post_index: int in range(posts.instance_count):
 		var local_z := -28.0 + float(post_index) * 4.0
-		posts.set_instance_transform(
-			post_index,
-			Transform3D(Basis.IDENTITY, Vector3(side * 7.3, 0.46, local_z))
-		)
+		var post_position := Vector3(side * 8.0, 0.46, local_z)
+		posts.set_instance_transform(post_index, Transform3D(Basis.IDENTITY, post_position))
+		var post_shape := CylinderShape3D.new()
+		post_shape.radius = 0.09
+		post_shape.height = 0.92
+		var post_collision := CollisionShape3D.new()
+		post_collision.name = "FencePostCollision_%02d" % post_index
+		post_collision.shape = post_shape
+		post_collision.position = post_position
+		fence_root.add_child(post_collision)
 	var post_instance := MultiMeshInstance3D.new()
 	post_instance.name = "FencePosts"
 	post_instance.multimesh = posts
@@ -1290,8 +1300,18 @@ func _build_side_fence(side: float, node_name: String) -> Node3D:
 	rails.transform_format = MultiMesh.TRANSFORM_3D
 	rails.mesh = rail_mesh
 	rails.instance_count = 2
-	rails.set_instance_transform(0, Transform3D(Basis.IDENTITY, Vector3(side * 7.3, 0.28, 0.0)))
-	rails.set_instance_transform(1, Transform3D(Basis.IDENTITY, Vector3(side * 7.3, 0.72, 0.0)))
+	var rail_collision_size := Vector3(0.20, 0.18, 56.2)
+	for rail_index: int in range(2):
+		var rail_height := 0.28 if rail_index == 0 else 0.72
+		var rail_position := Vector3(side * 8.0, rail_height, 0.0)
+		rails.set_instance_transform(rail_index, Transform3D(Basis.IDENTITY, rail_position))
+		var rail_shape := BoxShape3D.new()
+		rail_shape.size = rail_collision_size
+		var rail_collision := CollisionShape3D.new()
+		rail_collision.name = "FenceRailCollision_%d" % rail_index
+		rail_collision.shape = rail_shape
+		rail_collision.position = rail_position
+		fence_root.add_child(rail_collision)
 	var rail_instance := MultiMeshInstance3D.new()
 	rail_instance.name = "FenceRails"
 	rail_instance.multimesh = rails
