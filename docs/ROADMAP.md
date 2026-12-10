@@ -1,6 +1,6 @@
 # Hoja de ruta actual de Juntos
 
-## Base actual — 0.8.12
+## Base actual — 0.8.13
 
 La base jugable conserva práctica individual, LAN, un servidor WebSocket de una sala, perfil local, checkpoints, inventario inicial, objetivos, recorrido cooperativo y mundo continuo de 1.200 × 1.200 m. La locomoción y la iluminación son funcionales, pero el avatar y gran parte del entorno siguen siendo procedurales/low-poly.
 
@@ -46,6 +46,13 @@ La base jugable conserva práctica individual, LAN, un servidor WebSocket de una
 - Se limita a un resultado y se actualiza cada 75 ms para contener el coste adicional del barrido.
 - La retirada ante una obstrucción es más rápida; la recuperación a la distancia normal sigue suavizada.
 - El modelo de personaje y la sensibilidad de control no se modifican.
+
+## 0.8.14 — Cierre WebSocket limpio (build 33)
+
+- La sesión cliente se separa de MultiplayerAPI antes del cierre WebSocket.
+- El método independiente shutdown_gracefully() sondea el peer hasta STATE_CLOSED, con timeout explícito; shutdown() mantiene su comportamiento síncrono para los cambios de sesión.
+- Los dos clientes de la prueba CI esperan el cierre y reportan CLEAN/PASS por separado.
+- La prueba de dos clientes cubre autenticación, replicación, locomoción y cierre; el despliegue público y la prueba desde redes externas siguen pendientes.
 
 ## Siguiente hito — Mundo y colisiones
 

@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.8.14 — Cierre WebSocket limpio (build 33)
+- Al cerrar una sesión online, se desacopla primero el WebSocket de MultiplayerAPI para evitar que el bombeo normal de paquetes intente enviar datos durante STATE_CLOSING.
+- El cierre ordenado continúa sondeando WebSocketPeer.poll() hasta STATE_CLOSED, con un límite de 2 segundos y salida forzada explícita si el par remoto no completa el handshake.
+- shutdown() conserva el cierre inmediato síncrono para cambiar de sesión; el cierre ordenado se ofrece por separado en shutdown_gracefully(), que la prueba de dos clientes espera en los nueve caminos de salida.
+- El CI exige por separado que ambos clientes informen cierre CLEAN y finalicen su prueba con PASS; ya no basta con que el movimiento cooperativo haya pasado.
+- La validación no altera la simulación del juego, el protocolo de movimiento ni el contenido. Versionado Android/iOS 0.8.14, build 33.
+
 ## 0.8.13 — Despeje volumétrico de cámara (build 32)
 - La cámara sustituye el rayo puntual por un ShapeCast3D con esfera de radio 0,18 m, máscara WORLD y un solo resultado.
 - La consulta conserva el muestreo espaciado (75 ms), excluye el cuerpo del jugador y mantiene el margen controlado para limitar el coste.
