@@ -59,6 +59,8 @@ var _remote_last_snapshot_yaw: float = 0.0
 var _remote_snapshot_capture_initialized: bool = false
 var _remote_render_position: Vector3 = Vector3.ZERO
 var _remote_render_initialized: bool = false
+var _wall_blocked_seconds: float = 0.0
+var _wall_escape_cooldown: float = 0.0
 
 func _init() -> void:
 	_create_synchronizer_before_tree_entry()
@@ -75,9 +77,9 @@ func _ready() -> void:
 	collision_mask = PhysicsLayers.WORLD
 	# A smaller snap and explicit contact margin reduce stair-edge sticking
 	# while keeping a stable capsule on walkable slopes.
-	safe_margin = 0.015
-	max_slides = 8
-	floor_snap_length = 0.30
+	safe_margin = 0.030
+	max_slides = 12
+	floor_snap_length = 0.36
 	floor_max_angle = deg_to_rad(45.0)
 	floor_constant_speed = true
 	floor_stop_on_slope = true
@@ -218,6 +220,7 @@ func _physics_process(delta: float) -> void:
 
 	var impact_velocity := velocity.y
 	var previous_position := global_position
+	_wall_escape_cooldown = maxf(_wall_escape_cooldown - delta, 0.0)
 	move_and_slide()
 	# The local visual rig is independent from the network body, but it must
 	# follow the resolved physics transform before foot planting/IK is updated.
@@ -229,6 +232,30 @@ func _physics_process(delta: float) -> void:
 		global_position.z - previous_position.z
 	).length()
 	var grounded := is_on_floor()
+	var is_blocked_by_wall := (
+		move_direction.length_squared() > 0.12
+		and input_strength > 0.25
+		and is_on_wall()
+		and travelled_distance < 0.015
+	)
+	if is_blocked_by_wall:
+		_wall_blocked_seconds += delta
+	else:
+		_wall_blocked_seconds = maxf(_wall_blocked_seconds - delta * 2.0, 0.0)
+	if _wall_blocked_seconds >= 0.85 and _wall_escape_cooldown <= 0.0:
+		# A sustained wall contact while the player is steering means the
+		# capsule may be wedged against an awkward edge or tree hull. Apply a
+		# brief normal impulse and a small hop so the player can regain control.
+		var escape_normal := get_wall_normal()
+		escape_normal.y = 0.0
+		if escape_normal.length_squared() > 0.01:
+			escape_normal = escape_normal.normalized()
+			velocity.x = escape_normal.x * 3.2
+			velocity.z = escape_normal.z * 3.2
+			velocity.y = maxf(velocity.y, 2.2)
+			global_position += escape_normal * 0.08
+			_wall_escape_cooldown = 1.25
+		_wall_blocked_seconds = 0.0
 	if not grounded:
 		_set_animation(&"Jump" if velocity.y > 0.0 else &"Fall")
 	else:
@@ -308,6 +335,8 @@ func respawn(at_position: Vector3) -> void:
 	_jump_held = false
 	_jump_was_held = false
 	_coyote_remaining = 0.0
+	_wall_blocked_seconds = 0.0
+	_wall_escape_cooldown = 0.0
 	_visual_sample_position = global_position
 	_visual_sample_initialized = true
 	_leftover_reset()

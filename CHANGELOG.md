@@ -1,5 +1,16 @@
 # Cambios
 
+## 0.8.24 Android — Colisiones, puntuación, rendimiento e iluminación natural (build 43)
+- Añade 19 fichas de puntuación repartidas por el recorrido central, bosque, montaña, costa y profundidades. Cada ficha suma 10 puntos al equipo, se recoge una sola vez y el marcador se conserva al continuar la partida.
+- Muestra la puntuación durante la partida y en la pantalla de victoria; los puntos y las fichas recogidas se sincronizan con el servidor cooperativo.
+- Añade colisión agrupada para las copas del bosque y el roble antiguo, además de la colisión ya existente de los troncos, para impedir que el personaje salte y se introduzca dentro de los árboles.
+- Refuerza el margen del cuerpo físico y la resolución de contactos; incorpora una recuperación suave si el jugador queda empujando contra una pared o árbol sin poder avanzar durante un tiempo.
+- Suaviza el aspecto de la iluminación: menos exposición, menos luz ambiental, bloom reducido y menor intensidad de luces locales para conservar detalle en las zonas iluminadas.
+- Reduce la resolución del reflejo local del mar y el coste de capturas; el regulador dinámico puede bajar la resolución 3D de forma gradual cuando detecta caídas sostenidas y recuperarla al estabilizarse.
+- Refina la animación con pequeños movimientos adicionales de cuello, cabeza y muñecas, además de una respiración algo más visible.
+- Añade regresiones para puntuación persistente y cooperativa, fichas, colisión de muros y copas, margen de cápsula, HDR, iluminación y resolución adaptativa.
+- Mantiene la vegetación, las regiones del mapa, el contenido cooperativo, los controles y los recursos visuales existentes.
+
 ## 0.8.23 Android — HDR interno, reflejos, sombras y animación mejorada (build 42)
 - Activa buffers internos de precisión completa RGBA16F en el renderizador móvil y un bloom moderado para luces intensas y materiales emisivos. En Android la salida de pantalla sigue siendo SDR: Godot 4.7 aún no ofrece HDR display output en esa plataforma.
 - Añade un ReflectionProbe local de una sola captura para el océano; el agua usa una capa de render separada para evitar autorreflejos y el probe se actualiza periódicamente con el ciclo día/noche, sin capturarse en cada fotograma.

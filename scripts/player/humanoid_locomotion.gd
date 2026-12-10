@@ -424,8 +424,8 @@ func update_motion(
 	var breath_wave := sin(_idle_clock * breathing_rate - 0.42)
 	var breath_inhale := maxf(breath_wave, 0.0)
 	var idle_breath := breath_wave * 0.012 * (1.0 - 0.18 * air_amount)
-	var chest_expansion := breath_inhale * 0.018 * (1.0 - 0.20 * air_amount)
-	var shoulder_breath := breath_inhale * 0.022 * (1.0 - 0.15 * air_amount)
+	var chest_expansion := breath_inhale * 0.020 * (1.0 - 0.20 * air_amount)
+	var shoulder_breath := breath_inhale * 0.026 * (1.0 - 0.15 * air_amount)
 	var idle_weight_shift := sin(_idle_clock * 0.68) * 0.014 * (1.0 - gait)
 	var run_bob := (0.5 - 0.5 * cos(_phase * 2.0)) * lerpf(0.018, 0.056, run_weight) * gait
 	var pelvis_drop := 0.045 * double_support * gait
@@ -433,8 +433,8 @@ func update_motion(
 	var air_pitch := -0.19 if is_jumping else 0.15 if is_falling else 0.0
 	var braking_counterbalance := braking_amount * 0.065 + _stop_amount * 0.11
 	var turn_weight := _turn_blend
-	var idle_head_look := sin(_idle_clock * 0.43) * 0.035 * (1.0 - gait)
-	var idle_head_nod := sin(_idle_clock * 1.45 + 0.6) * 0.010 * (1.0 - gait)
+	var idle_head_look := sin(_idle_clock * 0.43) * 0.040 * (1.0 - gait)
+	var idle_head_nod := sin(_idle_clock * 1.45 + 0.6) * 0.012 * (1.0 - gait)
 	var turn_load := clampf(turn_weight * speed_ratio, -1.0, 1.0)
 	var jump_anticipation := _takeoff_amount
 	var contact_squat := maxf(_left_contact_amount, _right_contact_amount) * 0.025
@@ -467,9 +467,10 @@ func update_motion(
 		1.0 + idle_breath * 0.75 - 0.065 * _landing_amount - 0.025 * jump_anticipation,
 		1.0 + chest_expansion * 0.70 + 0.025 * _landing_amount
 	)
+	var gait_head_stabilizer := sin(_phase * 2.0 + 0.35) * 0.012 * gait
 	var neck_rotation_target := Vector3(
-		-_torso.rotation.x * 0.22 + idle_head_nod * 0.40,
-		idle_head_look * 0.42 - turn_weight * 0.08,
+		-_torso.rotation.x * 0.22 + idle_head_nod * 0.40 + gait_head_stabilizer,
+		idle_head_look * 0.42 - turn_weight * 0.08 - sin(_phase + 0.2) * 0.012 * gait,
 		-_torso.rotation.z * 0.24 - hit_roll * 0.20
 	)
 	_neck.rotation = _neck.rotation.lerp(neck_rotation_target, 1.0 - exp(-delta * 9.0))
@@ -557,13 +558,14 @@ func update_motion(
 
 	# Wrist articulation, digit flexion and toe-off add secondary motion without
 	# changing the collision capsule or the established limb lengths.
+	var wrist_secondary := sin(_phase * 2.0 + 0.65) * 0.018 * gait
 	var left_wrist_target := Vector3(
-		0.10 + right_step * 0.19 * gait - hit_roll * 0.25 + run_weight * 0.055,
+		0.10 + right_step * 0.19 * gait - hit_roll * 0.25 + run_weight * 0.055 + wrist_secondary,
 		sin(_phase * 0.52 + 0.4) * 0.045 * gait,
 		-0.085 - turn_weight * 0.045 + shoulder_roll_wave * 0.35
 	)
 	var right_wrist_target := Vector3(
-		0.10 + left_step * 0.19 * gait + hit_roll * 0.25 + run_weight * 0.055,
+		0.10 + left_step * 0.19 * gait + hit_roll * 0.25 + run_weight * 0.055 - wrist_secondary,
 		-sin(_phase * 0.52 + 0.4) * 0.045 * gait,
 		0.085 - turn_weight * 0.045 - shoulder_roll_wave * 0.35
 	)
