@@ -4,19 +4,18 @@
 
 Los APK de vista previa de JUNTOS usan el mismo identificador de aplicación y deben conservar la misma clave privada entre compilaciones. Android solo permite actualizar una instalación cuando coinciden el identificador de paquete y el certificado firmante (salvo mecanismos especiales de rotación que aquí no se han configurado).
 
-**Certificado fijado para la línea 0.8.2:** SHA-256 `ead0af2b65030c0724054e1000eb0b1df3caa4ad460d715e15b702fe95d6dca7`.
+**Nuevo certificado permanente de JUNTOS Preview:** SHA-256 `e6f51f56524150f7d8228d8fc80144da5b2982c67b2eadbe61f56bdf1b858e35`. Alias: `juntos-preview`. La clave privada es nueva porque la clave efímera generada en la PR #7 no se puede recuperar desde el APK ni desde los registros.
 
 El workflow no crea claves automáticamente, no usa una caché como fuente de verdad y falla antes de exportar si falta la clave o el certificado no coincide. Así se evita publicar accidentalmente un APK firmado con otra identidad.
 
 ## Secretos obligatorios del repositorio
 
-En GitHub: **Settings → Secrets and variables → Actions → New repository secret**. Configurar:
+En GitHub: **Settings → Secrets and variables → Actions → New repository secret**. Configurar solamente estos dos secretos:
 
-- `JUNTOS_ANDROID_KEYSTORE_BASE64`: contenido Base64 del archivo keystore que contiene la clave privada del certificado fijado.
-- `JUNTOS_ANDROID_KEYSTORE_PASSWORD`: contraseña del keystore.
-- `JUNTOS_ANDROID_KEY_ALIAS`: alias exacto de la clave.
+- `JUNTOS_ANDROID_KEYSTORE_BASE64`: contenido completo del archivo `JUNTOS_ANDROID_KEYSTORE_BASE64.txt`.
+- `JUNTOS_ANDROID_KEYSTORE_PASSWORD`: contenido del archivo `JUNTOS_ANDROID_KEYSTORE_PASSWORD.txt`.
 
-La contraseña de la clave debe ser la misma que la del keystore para este preset de Godot. No guardar el archivo keystore, la contraseña ni el Base64 en el repositorio, issues, logs o commits.
+El alias queda fijado en el workflow como `juntos-preview`. La contraseña de clave y keystore es la misma. No guardar el archivo keystore, la contraseña ni el Base64 en el repositorio, issues, logs o commits.
 
 ### Obtener el Base64
 
@@ -43,7 +42,7 @@ Pegar la salida directamente como valor del secreto `JUNTOS_ANDROID_KEYSTORE_BAS
 ## Comprobación local antes de configurar los secretos
 
 ```bash
-keytool -list -v -keystore juntos-preview-signing.keystore -alias androiddebugkey
+keytool -list -v -keystore Juntos-Android-Preview.p12 -alias juntos-preview
 ```
 
 Verificar que el SHA256 del certificado sea exactamente el indicado arriba. El alias de ejemplo solo es válido si coincide con el alias real de la clave.
