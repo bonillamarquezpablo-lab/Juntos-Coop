@@ -7,8 +7,8 @@ La base jugable conserva práctica individual, LAN, un servidor WebSocket de una
 ## 0.8.9 — Higiene del proyecto y física cooperativa
 
 - Una sola escena de entrada: `scenes/main.tscn`.
-- Retirar el prototipo monolítico y las notas del ZIP que ya no representan el proyecto.
-- Separar las capas WORLD y PLAYER para que los avatares no se bloqueen entre sí.
+- Retirados el prototipo monolítico y las notas del ZIP que ya no representan el proyecto.
+- Separadas las capas WORLD y PLAYER para que los avatares no se bloqueen entre sí.
 - Mantener la detección de checkpoints, daño, objetos, puerta y meta con máscaras explícitas.
 - Cubrir esas reglas con regresiones y mantener la firma/identidad de actualización Android.
 
