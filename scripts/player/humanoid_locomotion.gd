@@ -246,6 +246,9 @@ func _sync_skeleton_pose() -> void:
 	_skeleton.force_update_all_bone_transforms()
 
 func _animate_fingers(fingers: Array[Dictionary], curl: float, spread: float, delta: float, hand_side: float) -> void:
+	# Each digit follows its own delayed flex cycle. The three phalanges do not
+	# rotate as one rigid piece: proximal, middle and distal joints progressively
+	# close, while the fingers fan and relax independently during each stride.
 	for finger: Dictionary in fingers:
 		var proximal := finger.get("proximal") as Node3D
 		var middle := finger.get("middle") as Node3D
@@ -254,18 +257,35 @@ func _animate_fingers(fingers: Array[Dictionary], curl: float, spread: float, de
 			continue
 		var thumb: bool = bool(finger.get("thumb", false))
 		var digit_index := int(finger.get("index", 2))
-		var digit_profile := 1.0 + float(digit_index - 2) * 0.035
-		var proximal_target := curl * (0.68 if thumb else 1.0) * digit_profile
-		var middle_target := curl * 0.72 * digit_profile
-		var distal_target := curl * (0.42 if thumb else 0.50) * digit_profile
-		var spread_target := 0.0 if thumb else float(digit_index - 2) * spread * 0.10 * hand_side
-		proximal.rotation.x = lerpf(proximal.rotation.x, proximal_target, 1.0 - exp(-delta * 15.0))
-		proximal.rotation.z = lerpf(proximal.rotation.z, spread_target, 1.0 - exp(-delta * 12.0))
+		var digit_profile := 1.0 + float(digit_index - 2) * 0.055
+		var phase_offset := float(digit_index) * 0.83 + (0.31 if hand_side > 0.0 else -0.31)
+		var flex_wave := sin(_phase * 0.82 + phase_offset) * (0.025 + _gait_blend * 0.060)
+		var spread_wave := cos(_phase * 0.56 + phase_offset) * (0.012 + _gait_blend * 0.026)
+		var digit_curl := clampf(curl * digit_profile + flex_wave, 0.015, 1.05)
+		var proximal_target := digit_curl * (0.76 if thumb else 1.0)
+		var middle_target := digit_curl * (0.76 + 0.045 * sin(phase_offset + _phase * 0.65))
+		var distal_target := digit_curl * (0.54 + 0.055 * cos(phase_offset + _phase * 0.72))
+		var spread_target := 0.0 if thumb else (
+			float(digit_index - 2) * spread * 0.27 * hand_side + spread_wave * hand_side
+		)
+		var proximal_response := 1.0 - exp(-delta * 12.5)
+		var middle_response := 1.0 - exp(-delta * 15.0)
+		var distal_response := 1.0 - exp(-delta * 17.0)
+		proximal.rotation.x = lerpf(proximal.rotation.x, proximal_target, proximal_response)
+		proximal.rotation.z = lerpf(proximal.rotation.z, spread_target, proximal_response)
 		if thumb:
-			proximal.rotation.y = lerpf(proximal.rotation.y, -0.72 + curl * 0.12, 1.0 - exp(-delta * 11.0))
+			proximal.rotation.y = lerpf(
+				proximal.rotation.y,
+				-0.72 * hand_side + digit_curl * 0.16 * hand_side,
+				1.0 - exp(-delta * 10.5)
+			)
+		elif is_instance_valid(middle):
+			proximal.rotation.y = lerpf(proximal.rotation.y, spread_wave * hand_side * 0.35, proximal_response)
 		if is_instance_valid(middle):
-			middle.rotation.x = lerpf(middle.rotation.x, middle_target, 1.0 - exp(-delta * 16.0))
-		distal.rotation.x = lerpf(distal.rotation.x, distal_target, 1.0 - exp(-delta * 14.0))
+			middle.rotation.x = lerpf(middle.rotation.x, middle_target, middle_response)
+			middle.rotation.z = lerpf(middle.rotation.z, spread_target * 0.34, middle_response)
+		distal.rotation.x = lerpf(distal.rotation.x, distal_target, distal_response)
+		distal.rotation.z = lerpf(distal.rotation.z, spread_target * 0.16, distal_response)
 
 func update_motion(
 	delta: float,
@@ -499,40 +519,62 @@ func update_motion(
 	# opens the elbows to counterbalance the torso's downward compression.
 	var arm_swing := lerpf(0.38, 0.82, run_weight)
 	var shoulder_follow := 1.0 - exp(-delta * 10.5)
+	var shoulder_roll_wave := sin(_phase + 0.3) * 0.060 * gait
+	var shoulder_twist_wave := sin(_phase * 0.52 + 0.8) * 0.050 * gait
 	var left_shoulder_target := Vector3(
 		-right_step * arm_swing * gait - 0.22 * air_amount - 0.10 * jump_anticipation + braking_amount * 0.08,
-		sin(_phase + 0.8) * 0.035 * gait + turn_weight * 0.035,
-		-0.07 - turn_weight * 0.075 - 0.20 * air_amount + lateral_lean * 0.32 + sin(_phase + 0.3) * 0.045 * gait
+		shoulder_twist_wave + turn_weight * 0.055,
+		-0.085 - turn_weight * 0.095 - 0.20 * air_amount + lateral_lean * 0.36 + shoulder_roll_wave
 	)
 	var right_shoulder_target := Vector3(
 		-left_step * arm_swing * gait - 0.22 * air_amount - 0.10 * jump_anticipation + braking_amount * 0.08,
-		-sin(_phase + 0.8) * 0.035 * gait - turn_weight * 0.035,
-		0.07 - turn_weight * 0.075 + 0.20 * air_amount + lateral_lean * 0.32 - sin(_phase + 0.3) * 0.045 * gait
+		-shoulder_twist_wave - turn_weight * 0.055,
+		0.085 - turn_weight * 0.095 + 0.20 * air_amount + lateral_lean * 0.36 - shoulder_roll_wave
 	)
-	_left_shoulder.rotation = _left_shoulder.rotation.lerp(left_shoulder_target, shoulder_follow)
-	_right_shoulder.rotation = _right_shoulder.rotation.lerp(right_shoulder_target, shoulder_follow)
+	# Slower shoulder follow lets the clavicles and upper arms trail the chest
+	# slightly, instead of snapping into a mirrored mechanical swing.
+	_left_shoulder.rotation = _left_shoulder.rotation.lerp(left_shoulder_target, 1.0 - exp(-delta * 8.5))
+	_right_shoulder.rotation = _right_shoulder.rotation.lerp(right_shoulder_target, 1.0 - exp(-delta * 8.5))
 	var left_elbow_target := Vector3(
-		-0.28 - 0.44 * right_lift * gait - 0.30 * air_amount - 0.24 * _landing_amount,
-		0.08 * right_step * gait,
-		-0.035 - turn_weight * 0.045
+		-0.34 - 0.56 * right_lift * gait - 0.30 * air_amount - 0.24 * _landing_amount,
+		0.12 * right_step * gait + sin(_phase * 0.52 + 0.2) * 0.035 * gait,
+		-0.045 - turn_weight * 0.055
 	)
 	var right_elbow_target := Vector3(
-		-0.28 - 0.44 * left_lift * gait - 0.30 * air_amount - 0.24 * _landing_amount,
-		0.08 * left_step * gait,
-		0.035 - turn_weight * 0.045
+		-0.34 - 0.56 * left_lift * gait - 0.30 * air_amount - 0.24 * _landing_amount,
+		0.12 * left_step * gait - sin(_phase * 0.52 + 0.2) * 0.035 * gait,
+		0.045 - turn_weight * 0.055
 	)
-	_left_elbow.rotation = _left_elbow.rotation.lerp(left_elbow_target, 1.0 - exp(-delta * 13.0))
-	_right_elbow.rotation = _right_elbow.rotation.lerp(right_elbow_target, 1.0 - exp(-delta * 13.0))
+	_left_elbow.rotation = _left_elbow.rotation.lerp(left_elbow_target, 1.0 - exp(-delta * 10.5))
+	_right_elbow.rotation = _right_elbow.rotation.lerp(right_elbow_target, 1.0 - exp(-delta * 10.5))
 
 	# Wrist articulation, digit flexion and toe-off add secondary motion without
 	# changing the collision capsule or the established limb lengths.
-	var left_wrist_target := Vector3(0.08 + right_step * 0.10 * gait - hit_roll * 0.25, 0.0, -0.06 - turn_weight * 0.035)
-	var right_wrist_target := Vector3(0.08 + left_step * 0.10 * gait + hit_roll * 0.25, 0.0, 0.06 - turn_weight * 0.035)
-	_left_wrist.rotation = _left_wrist.rotation.lerp(left_wrist_target, 1.0 - exp(-delta * 12.0))
-	_right_wrist.rotation = _right_wrist.rotation.lerp(right_wrist_target, 1.0 - exp(-delta * 12.0))
-	var idle_hand_motion := sin(_idle_clock * 1.7) * 0.025 * (1.0 - gait)
-	var finger_curl := clampf(0.06 + run_weight * 0.28 + _hit_amount * 0.22 - air_amount * 0.06 + idle_hand_motion, 0.02, 0.68)
-	var finger_spread := clampf(0.12 + air_amount * 0.10 + _hit_amount * 0.20 - run_weight * 0.08, 0.02, 0.42)
+	var left_wrist_target := Vector3(
+		0.10 + right_step * 0.15 * gait - hit_roll * 0.25 + run_weight * 0.035,
+		sin(_phase * 0.52 + 0.4) * 0.035 * gait,
+		-0.085 - turn_weight * 0.045 + shoulder_roll_wave * 0.35
+	)
+	var right_wrist_target := Vector3(
+		0.10 + left_step * 0.15 * gait + hit_roll * 0.25 + run_weight * 0.035,
+		-sin(_phase * 0.52 + 0.4) * 0.035 * gait,
+		0.085 - turn_weight * 0.045 - shoulder_roll_wave * 0.35
+	)
+	_left_wrist.rotation = _left_wrist.rotation.lerp(left_wrist_target, 1.0 - exp(-delta * 9.5))
+	_right_wrist.rotation = _right_wrist.rotation.lerp(right_wrist_target, 1.0 - exp(-delta * 9.5))
+	var idle_hand_motion := sin(_idle_clock * 1.7) * 0.030 * (1.0 - gait)
+	var finger_curl := clampf(
+		0.10 + run_weight * 0.34 + gait * 0.12 + _hit_amount * 0.20
+			- air_amount * 0.035 + idle_hand_motion,
+		0.04,
+		0.82
+	)
+	var finger_spread := clampf(
+		0.22 + air_amount * 0.18 + _hit_amount * 0.14
+			+ (1.0 - run_weight) * 0.06 - run_weight * 0.04,
+		0.08,
+		0.56
+	)
 	_animate_fingers(_left_fingers, finger_curl + right_lift * 0.06 * gait, finger_spread, delta, -1.0)
 	_animate_fingers(_right_fingers, finger_curl + left_lift * 0.06 * gait, finger_spread, delta, 1.0)
 	var left_toe_target := -0.12 * left_stance_load + 0.28 * left_lift + 0.12 * _left_contact_amount
@@ -546,19 +588,37 @@ func update_motion(
 
 	# The segmented spine and clavicles provide extra deformation pivots for
 	# the live skeleton and for future skinned character meshes.
-	var spine_lower_target := Vector3(_pelvis.rotation.x * 0.18, _pelvis.rotation.y * 0.12, _pelvis.rotation.z * 0.12)
-	var spine_mid_target := Vector3(
-		_torso.rotation.x * 0.20 + _pelvis.rotation.x * 0.08,
-		_torso.rotation.y * 0.16 + turn_weight * 0.025,
-		_torso.rotation.z * 0.18 + lateral_lean * 0.12
+	var spine_wave := sin(_phase * 0.50 + 0.55) * 0.035 * gait
+	var spine_lower_target := Vector3(
+		_pelvis.rotation.x * 0.24,
+		_pelvis.rotation.y * 0.17 + turn_weight * 0.018,
+		_pelvis.rotation.z * 0.20 + lateral_lean * 0.12
 	)
-	var spine_upper_target := Vector3(_torso.rotation.x * 0.24, _torso.rotation.y * 0.20, _torso.rotation.z * 0.18)
-	_spine_lower.rotation = _spine_lower.rotation.lerp(spine_lower_target, 1.0 - exp(-delta * 8.0))
-	_spine_mid.rotation = _spine_mid.rotation.lerp(spine_mid_target, 1.0 - exp(-delta * 9.0))
-	_spine_upper.rotation = _spine_upper.rotation.lerp(spine_upper_target, 1.0 - exp(-delta * 10.0))
+	var spine_mid_target := Vector3(
+		_torso.rotation.x * 0.30 + _pelvis.rotation.x * 0.10 + spine_wave * 0.55,
+		_torso.rotation.y * 0.24 + turn_weight * 0.035,
+		_torso.rotation.z * 0.26 + lateral_lean * 0.18 + spine_wave * 0.30
+	)
+	var spine_upper_target := Vector3(
+		_torso.rotation.x * 0.29 - spine_wave * 0.35,
+		_torso.rotation.y * 0.29 + turn_weight * 0.045,
+		_torso.rotation.z * 0.25 + lateral_lean * 0.14 - spine_wave * 0.22
+	)
+	# Three staggered response rates create a visible travelling motion through
+	# the spine: the hips lead, the mid-back follows, and the shoulders settle last.
+	_spine_lower.rotation = _spine_lower.rotation.lerp(spine_lower_target, 1.0 - exp(-delta * 7.5))
+	_spine_mid.rotation = _spine_mid.rotation.lerp(spine_mid_target, 1.0 - exp(-delta * 8.5))
+	_spine_upper.rotation = _spine_upper.rotation.lerp(spine_upper_target, 1.0 - exp(-delta * 9.5))
 	var clavicle_lift := air_amount * 0.13 + _hit_amount * 0.18 + _landing_amount * 0.06
-	_left_clavicle.rotation = _left_clavicle.rotation.lerp(Vector3(0.0, turn_weight * 0.035, -clavicle_lift), 1.0 - exp(-delta * 11.0))
-	_right_clavicle.rotation = _right_clavicle.rotation.lerp(Vector3(0.0, -turn_weight * 0.035, clavicle_lift), 1.0 - exp(-delta * 11.0))
+	var clavicle_swing := sin(_phase * 0.5 + 0.8) * 0.045 * gait
+	_left_clavicle.rotation = _left_clavicle.rotation.lerp(
+		Vector3(-acceleration_lean * 0.12 + clavicle_swing, turn_weight * 0.055, -clavicle_lift - shoulder_roll_wave * 0.30),
+		1.0 - exp(-delta * 9.0)
+	)
+	_right_clavicle.rotation = _right_clavicle.rotation.lerp(
+		Vector3(-acceleration_lean * 0.12 - clavicle_swing, -turn_weight * 0.055, clavicle_lift + shoulder_roll_wave * 0.30),
+		1.0 - exp(-delta * 9.0)
+	)
 
 	_sync_skeleton_pose()
 	_previous_speed = _smoothed_speed

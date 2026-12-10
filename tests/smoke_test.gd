@@ -771,10 +771,44 @@ func _run_tests() -> void:
 	hud.call("_input", sprint_move_release)
 	_expect(int(hud.get("_move_touch_index")) == -1, "Soltar el primer dedo debe liberar el joystick después del sprint.")
 	hud.move_vector = Vector2(0.0, -1.0)
-	for _run_frame in range(36):
+	for _full_walk_frame in range(36):
 		await get_tree().physics_frame
-	_expect(player.locomotion_speed > 4.15, "El joystick a fondo debe llevar al personaje a correr.")
-	_expect(player.animation_state == &"Run", "La velocidad máxima debe utilizar la animación de carrera.")
+	_expect(
+		player.locomotion_speed > 3.1 and player.locomotion_speed < 4.15,
+		"El joystick a fondo sin CORRER debe conservar la velocidad de marcha."
+	)
+	_expect(player.animation_state == &"Walk", "La inclinación máxima del joystick no debe activar el sprint por sí sola.")
+	var full_sprint_touch := InputEventScreenTouch.new()
+	full_sprint_touch.index = 34
+	full_sprint_touch.pressed = true
+	full_sprint_touch.position = _viewport_position_for(sprint_button, sprint_button.size * 0.5)
+	hud.call("_input", full_sprint_touch)
+	for _full_sprint_frame in range(36):
+		await get_tree().physics_frame
+	_expect(
+		player.locomotion_speed > 5.4 and player.animation_state == &"Run",
+		"Con el joystick a fondo, CORRER debe producir un aumento claro de velocidad y activar la carrera."
+	)
+	var full_sprint_release := InputEventScreenTouch.new()
+	full_sprint_release.index = 34
+	full_sprint_release.pressed = false
+	hud.call("_input", full_sprint_release)
+	var full_sprint_off := InputEventScreenTouch.new()
+	full_sprint_off.index = 35
+	full_sprint_off.pressed = true
+	full_sprint_off.position = _viewport_position_for(sprint_button, sprint_button.size * 0.5)
+	hud.call("_input", full_sprint_off)
+	for _return_to_walk_frame in range(30):
+		await get_tree().physics_frame
+	_expect(
+		player.locomotion_speed > 3.1 and player.locomotion_speed < 4.15
+			and player.animation_state == &"Walk",
+		"Desactivar CORRER debe devolver al instante el límite de velocidad de marcha."
+	)
+	var full_sprint_off_release := InputEventScreenTouch.new()
+	full_sprint_off_release.index = 35
+	full_sprint_off_release.pressed = false
+	hud.call("_input", full_sprint_off_release)
 	# While a foot is in stance, its ankle pivot must remain on the captured
 	# world-space support target rather than skating with the moving pelvis.
 	var grounded_locomotion: Node = player.get_node("HumanoidLocomotion")
@@ -872,8 +906,15 @@ func _run_tests() -> void:
 	var head: Node3D = neck.get_node("HeadPivot") as Node3D
 	var left_clavicle: Node3D = player.get_node("VisualRoot/Pelvis/SpineLowerPivot/TorsoPivot/SpineMidPivot/SpineUpperPivot/LeftClavicle") as Node3D
 	var left_wrist: Node3D = player.get_node("VisualRoot/Pelvis/SpineLowerPivot/TorsoPivot/SpineMidPivot/SpineUpperPivot/LeftClavicle/LeftShoulder/LeftElbow/LeftHandWrist")
+	var right_wrist: Node3D = player.get_node("VisualRoot/Pelvis/SpineLowerPivot/TorsoPivot/SpineMidPivot/SpineUpperPivot/RightClavicle/RightShoulder/RightElbow/RightHandWrist")
 	var left_index: Node3D = left_wrist.get_node("IndexProximal") as Node3D
 	var left_index_middle: Node3D = left_index.get_node("IndexMiddle") as Node3D
+	var left_index_distal: Node3D = left_index_middle.get_node("IndexDistal") as Node3D
+	var right_index: Node3D = right_wrist.get_node("IndexProximal") as Node3D
+	var right_index_middle: Node3D = right_index.get_node("IndexMiddle") as Node3D
+	var right_index_distal: Node3D = right_index_middle.get_node("IndexDistal") as Node3D
+	var left_thumb: Node3D = left_wrist.get_node("ThumbProximal") as Node3D
+	var right_thumb: Node3D = right_wrist.get_node("ThumbProximal") as Node3D
 	var left_toe: Node3D = left_ankle.get_node("LeftToe") as Node3D
 	var left_toe_tip: Node3D = left_toe.get_node("LeftToeTip") as Node3D
 	var spine_mid: Node3D = player.get_node("VisualRoot/Pelvis/SpineLowerPivot/TorsoPivot/SpineMidPivot") as Node3D
@@ -905,8 +946,12 @@ func _run_tests() -> void:
 	# changes heading, before advancing the turn-recovery frames below.
 	_expect(absf(torso.rotation.z) > 0.04, "El torso debe compensar visualmente un giro rápido.")
 	_expect(absf(left_wrist.rotation.x) > 0.01, "Las muñecas deben articularse durante la carrera.")
-	_expect(absf(left_index.rotation.x) > 0.01, "Los dedos deben flexionarse de forma procedural al correr.")
-	_expect(absf(left_index_middle.rotation.x) > 0.01, "La falange intermedia debe articularse durante la locomoción.")
+	_expect(absf(left_index.rotation.x) > 0.10, "La falange proximal debe flexionarse de forma visible al correr.")
+	_expect(absf(left_index_middle.rotation.x) > 0.07, "La falange intermedia debe seguir a la proximal con una flexión propia.")
+	_expect(absf(left_index_distal.rotation.x) > 0.04, "La falange distal también debe articularse durante la locomoción.")
+	_expect(absf(right_index.rotation.x) > 0.10 and absf(right_index_middle.rotation.x) > 0.05, "La mano derecha debe animar sus propias falanges.")
+	_expect(left_thumb.position.x > 0.0 and right_thumb.position.x < 0.0, "Los pulgares deben estar reflejados anatómicamente y orientados hacia el centro del cuerpo.")
+	_expect(absf(left_index.rotation.z) > 0.04 and absf(right_index.rotation.z) > 0.04, "Los dedos deben abrirse y separarse, no limitarse a girar como una pieza rígida.")
 	_expect(absf(spine_mid.rotation.x) + absf(spine_mid.rotation.y) + absf(spine_mid.rotation.z) > 0.001, "El segmento medio de columna debe recibir una pose aditiva.")
 	_expect(absf(neck.rotation.x) + absf(neck.rotation.y) + absf(neck.rotation.z) > 0.001, "El cuello debe compensar la rotación del tórax durante la carrera.")
 	_expect(absf(head.rotation.x) + absf(head.rotation.y) + absf(head.rotation.z) > 0.001, "La cabeza debe estabilizarse mediante su propia articulación.")

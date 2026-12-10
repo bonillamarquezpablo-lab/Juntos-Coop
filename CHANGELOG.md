@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.8.21 Android — Sprint explícito y animación corporal más natural (build 40)
+- Corrige la velocidad de carrera: el joystick a fondo ya no activa el sprint automáticamente; el botón CORRER aumenta de forma clara la velocidad y cambia la locomoción a carrera.
+- Refuerza las pruebas táctiles con dos dedos y añade una regresión para comprobar marcha a joystick completo, activación del sprint y vuelta a la marcha.
+- Mejora la coordinación corporal con seguimiento escalonado entre columna, clavículas, hombros, codos y muñecas, evitando que el tren superior se mueva como una sola pieza.
+- Anima por separado las falanges proximal, media y distal, con flexión y apertura diferenciadas para cada dedo y un retardo sutil a lo largo de la mano.
+- Corrige la simetría anatómica de ambas manos: los pulgares quedan orientados hacia el centro del cuerpo.
+- Conserva las cadenas de huesos, la IK de piernas, los contactos del pie, las funciones de juego y la calidad gráfica; no se reduce contenido ni nivel de detalle.
+
 ## 0.8.20 Android — Multijugador estable y recuperación ante desconexiones (build 39)
 - Corrige el desplazamiento lateral de animación: el balanceo procedural se aplica a la pelvis y ya no sobrescribe la posición mundial interpolada del avatar remoto.
 - Cierra las sesiones de prueba WebSocket separando antes el peer de MultiplayerAPI, sondeando el handshake hasta STATE_CLOSED y exigiendo CLEAN/PASS para los dos clientes en CI.

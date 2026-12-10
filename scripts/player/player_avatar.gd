@@ -163,11 +163,10 @@ func _physics_process(delta: float) -> void:
 		# that made a sustained right/left input curve around the character.
 		move_direction = camera_relative_direction(input_direction, _move_camera_yaw)
 
-	# The stick controls walking speed; the sprint action raises the top speed.
-	# Full-stick movement remains a run for compatibility with the earlier build.
-	var target_speed := WALK_SPEED * input_strength
-	if _sprint_input or input_strength >= 0.82:
-		target_speed = RUN_SPEED * input_strength
+	# The joystick controls direction and analog intensity only. Running is an
+	# explicit mode: a fully tilted stick must not already reach RUN_SPEED, or
+	# the CORRER button appears to do nothing at the exact moment it is pressed.
+	var target_speed := (RUN_SPEED if _sprint_input else WALK_SPEED) * input_strength
 	var grounded_before_move := is_on_floor()
 	var support_normal := get_floor_normal() if grounded_before_move else Vector3.UP
 	if grounded_before_move and move_direction.length_squared() > 0.001:
@@ -598,8 +597,9 @@ func _build_character() -> void:
 	var right_shoulder := _add_limb_segment(right_clavicle, "RightShoulder", "RightUpperArm", Vector3(0.18, 0.0, -0.015), 0.105, 0.44, accent_material)
 	var left_elbow := _add_limb_segment(left_shoulder, "LeftElbow", "LeftForearm", Vector3(0.0, -0.42, 0.0), 0.085, 0.38, skin_material)
 	var right_elbow := _add_limb_segment(right_shoulder, "RightElbow", "RightForearm", Vector3(0.0, -0.42, 0.0), 0.085, 0.38, skin_material)
-	var left_hand_rig := _add_hand(left_elbow, "LeftHand", skin_material)
-	var right_hand_rig := _add_hand(right_elbow, "RightHand", skin_material)
+	# Mirror the hand anatomy so both thumbs angle toward the body's centre.
+	var left_hand_rig := _add_hand(left_elbow, "LeftHand", skin_material, -1.0)
+	var right_hand_rig := _add_hand(right_elbow, "RightHand", skin_material, 1.0)
 	var left_wrist: Node3D = left_hand_rig["wrist"]
 	var right_wrist: Node3D = right_hand_rig["wrist"]
 	var left_fingers: Array[Dictionary] = []
@@ -737,7 +737,7 @@ func _add_limb_segment(parent: Node3D, pivot_name: String, mesh_name: String, pi
 	pivot.add_child(instance)
 	return pivot
 
-func _add_hand(parent: Node3D, node_name: String, material: Material) -> Dictionary:
+func _add_hand(parent: Node3D, node_name: String, material: Material, hand_side: float) -> Dictionary:
 	var wrist := Node3D.new()
 	wrist.name = "%sWrist" % node_name
 	wrist.position.y = -0.36
@@ -765,9 +765,11 @@ func _add_hand(parent: Node3D, node_name: String, material: Material) -> Diction
 		var is_thumb: bool = bool(digit["thumb"])
 		var proximal := Node3D.new()
 		proximal.name = "%sProximal" % digit_name
-		proximal.position = Vector3(float(digit["x"]), -0.02, float(digit["z"]))
+		# The thumb points inward on both hands; mirror the digit row for the
+		# opposite side instead of giving both palms the same anatomy.
+		proximal.position = Vector3(float(digit["x"]) * hand_side, -0.02, float(digit["z"]))
 		if is_thumb:
-			proximal.rotation.y = -0.72
+			proximal.rotation.y = -0.72 * hand_side
 			proximal.rotation.x = -0.18
 		wrist.add_child(proximal)
 
