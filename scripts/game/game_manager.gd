@@ -465,6 +465,9 @@ func _on_peer_connected(peer_id: int) -> void:
 	if _dedicated_server and not _run_timer_started:
 		_run_elapsed_seconds = 0.0
 		_run_timer_started = true
+		_score_points = 0
+		_collected_score_pickups.clear()
+		world.reset_score_pickups()
 		InventoryService.clear()
 		ObjectiveTracker.begin_level(true, world.HEART_POSITIONS.size())
 	player_spawner.spawn(peer_id)
@@ -706,6 +709,7 @@ func _start_game_ui(status: String) -> void:
 		menu = null
 	hud = GameHUD.new()
 	add_child(hud)
+	hud.update_score(_score_points)
 	hud.return_to_menu_requested.connect(_return_to_menu)
 	hud.pause_toggled.connect(_on_pause_toggled)
 	hud.camera_look_changed.connect(_on_camera_look_changed)
