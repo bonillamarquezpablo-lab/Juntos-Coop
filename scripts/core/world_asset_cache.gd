@@ -1,5 +1,4 @@
 extends Node
-class_name WorldAssetCache
 
 # Persistent cache for deterministic procedural textures. The cache lives in
 # the app's private user:// directory and survives normal app restarts/updates.
