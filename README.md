@@ -100,6 +100,10 @@ El APK sigue siendo de desarrollo, no una publicación para Google Play. La CI n
 
 El renderizador Mobile, materiales compartidos y MultiMesh para vegetación se conservan. Se priorizan optimizaciones basadas en mediciones, sin bajar densidad, resolución o calidad visual por defecto. El objetivo sigue siendo 60 FPS en dispositivos compatibles; no se declara conseguido en todos los móviles sin mediciones reales.
 
+## Firma Android
+
+La firma del APK de vista previa está fijada al certificado SHA-256 de JUNTOS 0.8.2. GitHub Actions exige el keystore guardado como secreto, verifica el certificado antes y después de exportar y falla sin generar claves sustitutas. Consulta [docs/ANDROID_SIGNING.md](docs/ANDROID_SIGNING.md) para configurar los secretos, custodiar copias y gestionar una futura rotación.
+
 ## Seguridad
 
 No subas contraseñas, códigos de sala, keystores, tokens ni archivos `.env` al repositorio. El código privado de producción solo debe estar en el entorno del servidor.
