@@ -22,9 +22,9 @@ Juntos es una aventura cooperativa 3D para dos personas. Android es la plataform
 
 
 
-## Estado técnico — 0.8.2 (build 21)
+## Estado técnico — 0.8.3 (build 22)
 
-Esta build empaqueta la integración consolidada de 0.8.1 como versionCode 21 para facilitar la actualización desde la build 20. Incluye mundo continuo, sistemas de progreso e inventario, controles y locomoción revisados, animación procedural remota, salto de altura variable, cámara optimizada, ciclo día/noche de 30 minutos, sombras dinámicas de dos cascadas y telemetría hasta P99. No se han eliminado funciones ni reducido la calidad gráfica. La 0.8.2 es una build de integración y empaquetado, no una nueva tanda de mecánicas frente a 0.8.1. La CI no sustituye las pruebas físicas de rendimiento, temperatura y calidad visual en móviles.
+La versión 0.8.3 usa versionCode 22 e incorpora la identidad de firma Android permanente. Mantiene el mundo continuo, progreso e inventario, controles y locomoción, animación procedural remota, salto de altura variable, cámara, ciclo día/noche, sombras dinámicas y telemetría. No se han eliminado funciones ni reducido la calidad gráfica. Es una actualización técnica de firma y empaquetado; no añade mecánicas frente a 0.8.2. La CI comprueba la firma y los metadatos del APK. La prueba física en móviles sigue siendo necesaria.
 
 ## Mundo abierto — 0.7.0
 
@@ -99,6 +99,10 @@ El APK sigue siendo de desarrollo, no una publicación para Google Play. La CI n
 ## Rendimiento
 
 El renderizador Mobile, materiales compartidos y MultiMesh para vegetación se conservan. Se priorizan optimizaciones basadas en mediciones, sin bajar densidad, resolución o calidad visual por defecto. El objetivo sigue siendo 60 FPS en dispositivos compatibles; no se declara conseguido en todos los móviles sin mediciones reales.
+
+## Firma Android
+
+La firma de las vistas previas Android está fijada a una clave estable, almacenada mediante el secreto `DEBUG_KEYSTORE_BASE64` y verificada por SHA-256 antes y después de exportar. La contraseña se recupera de un sobre cifrado ligado al keystore si el secreto opcional `PASSWORD` no está configurado. La CI no genera certificados alternativos. La instalación de transición desde builds 0.8.1/0.8.2 requiere desinstalar la versión anterior una sola vez; la firma nueva queda fija para futuras actualizaciones. Consulta [docs/ANDROID_SIGNING.md](docs/ANDROID_SIGNING.md).
 
 ## Seguridad
 

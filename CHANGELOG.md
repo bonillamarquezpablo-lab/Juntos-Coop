@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.8.3 — Firma Android persistente (build 22)
+- Establece una clave de firma fija para todas las compilaciones Android de vista previa y valida su SHA-256 antes de exportar y sobre el APK terminado.
+- GitHub Actions deja de generar claves sustitutas: si faltan los secretos o el certificado no coincide, la compilación se detiene antes de publicar un APK incompatible.
+- Añade limpieza de la clave temporal en el runner y documentación de custodia y recuperación.
+- No cambia mecánicas ni contenido del juego; es una actualización técnica de firma y empaquetado.
+- Requiere una migración única de instalación porque no se pudo recuperar el keystore temporal de 0.8.2; consulta docs/ANDROID_SIGNING.md.
+
 ## 0.8.2 — Paquete integrado (build 21)
 - Publica la integración consolidada de Juntos 0.8.1 como una nueva versión de paquete Android/iOS, con versionCode/build 21 para permitir actualizar sobre la build 20.
 - Conserva las funciones de juego, sombras dinámicas de dos cascadas, ciclo día/noche, física, locomoción, cooperativo y mundo de la 0.8.1 sin recortar contenido ni calidad.
