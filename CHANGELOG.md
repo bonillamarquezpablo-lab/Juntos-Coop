@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.8.7 — Cámara invertida y calidad adaptativa (build 26)
+- Invierte los ejes horizontal y vertical de cámara tanto en el deslizamiento táctil como en el stick derecho, manteniendo el mismo comportamiento en ambos métodos de control.
+- Añade regulación adaptativa de resolución 3D con umbrales estables: baja en pasos pequeños cuando el tiempo de fotograma supera el presupuesto y recupera resolución cuando vuelve el margen. La interfaz 2D conserva su resolución.
+- Mejora la lectura del terreno y los caminos mediante filtrado anisotrópico 4x y mipmaps, sin añadir mallas, instancias ni draw calls.
+- Conserva el renderizador Mobile, la geometría, la vegetación, las sombras de dos cascadas y el límite de 60 FPS. No se afirma una mejora medida en móvil hasta probar el APK en dispositivos reales.
+
 ## 0.8.6 — Recuperación de instalación Android (build 25)
 - Publica el APK con una identidad Android nueva y permanente: `com.juntoscoop.game.preview`. Evita el conflicto de firma al intentar actualizar directamente la instalación antigua 0.8.2/0.8.5.
 - Instala como una segunda aplicación junto a la anterior; no exige desinstalar Juntos antiguo ni borra sus datos locales. El progreso privado de la instalación anterior permanece dentro de esa aplicación y no se copia automáticamente a la nueva.
