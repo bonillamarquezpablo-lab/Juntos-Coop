@@ -9,6 +9,21 @@ func _ready() -> void:
 	call_deferred("_run_tests")
 
 func _run_tests() -> void:
+	# Procedural surface textures must be generated once, persisted to private
+	# app storage, and reusable after the in-memory cache is cleared.
+	var cache_key := "ci_surface_cache"
+	var cache_path: String = WorldAssetCache.get_cache_file_path(cache_key)
+	var cached_texture: Texture2D = WorldAssetCache.get_surface_texture(cache_key, Color("#e0dbc9"), 20261209, 0.22)
+	_expect(is_instance_valid(cached_texture), "La caché debe crear la textura procedural del terreno.")
+	if is_instance_valid(cached_texture):
+		_expect(cached_texture.get_width() == 256 and cached_texture.get_height() == 256, "La textura cacheada debe conservar su resolución completa de 256 × 256.")
+	_expect(FileAccess.file_exists(cache_path), "La textura generada debe persistir en el almacenamiento privado de la aplicación.")
+	WorldAssetCache.clear_memory_cache()
+	var disk_cached_texture: Texture2D = WorldAssetCache.get_surface_texture(cache_key, Color("#e0dbc9"), 20261209, 0.22)
+	_expect(is_instance_valid(disk_cached_texture), "La textura debe poder recuperarse desde la caché del dispositivo tras limpiar la memoria.")
+	_expect(int(WorldAssetCache.get_cache_report().get("disk_cache_hits", 0)) >= 1, "La segunda carga debe reutilizar la textura persistida en disco.")
+	WorldAssetCache.clear_memory_cache()
+
 	# Inventory and objective services must support real session updates.
 	InventoryService.clear()
 	_expect(InventoryService.add_item(&"memory_fragment", 2) == 2, "El inventario debe añadir unidades de un objeto válido.")
@@ -88,11 +103,19 @@ func _run_tests() -> void:
 	_expect(main.get_node_or_null("World") != null, "La escena principal debe crear el mundo.")
 	_expect(main.get_node_or_null("PlayerSpawner") != null, "La escena principal debe crear el spawner.")
 	_expect(is_instance_valid(main.get("menu")), "El menú principal debe estar disponible.")
+	var world: WorldBuilder = main.get_node("World") as WorldBuilder
+	var loading_menu: MainMenu = main.get("menu") as MainMenu
+	if is_instance_valid(loading_menu):
+		_expect(not loading_menu.visible, "El menú de inicio debe permanecer oculto mientras el mundo se está preparando.")
+	if not world.is_world_ready():
+		await world.world_build_completed
+	_expect(world.is_world_ready(), "El mundo solo debe anunciarse como listo tras construir todas las regiones y la vegetación.")
+	if is_instance_valid(loading_menu):
+		_expect(loading_menu.visible, "El menú debe aparecer después de completar la preparación del mundo.")
 	_expect(AudioManager != null, "El gestor de sonido debe estar disponible como servicio global.")
 	AudioManager.play_ui()
 	_expect(AudioManager.get_node_or_null("GameSFX").stream is AudioStreamWAV, "La interfaz debe generar un sonido de confirmación ligero sin depender de recursos externos.")
 
-	var world: Node = main.get_node("World")
 	main.call("apply_game_snapshot", true, PackedInt32Array([0, 2]), false, 1, Vector3(0.0, 0.0, -32.0), 47.5)
 	_expect(absf(float(main.get("_run_elapsed_seconds")) - 47.5) < 0.01, "El snapshot de sesión debe sincronizar el cronómetro autoritativo para el cliente.")
 	_expect(bool(main.get("_gate_open")), "El snapshot debe restaurar el estado de la puerta.")

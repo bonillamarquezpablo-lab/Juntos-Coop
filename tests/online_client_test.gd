@@ -10,6 +10,13 @@ func _ready() -> void:
 		push_error("JUNTOS_ONLINE_TEST: la escena de prueba debe conservar Main como raíz.")
 		get_tree().quit(1)
 		return
+	var world := _main.get_node_or_null("World") as WorldBuilder
+	if not is_instance_valid(world):
+		push_error("JUNTOS_ONLINE_TEST: no se pudo localizar el constructor del mundo.")
+		get_tree().quit(1)
+		return
+	if not world.is_world_ready():
+		await world.world_build_completed
 	_run_online_test()
 
 func _run_online_test() -> void:

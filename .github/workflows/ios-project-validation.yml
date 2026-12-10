@@ -41,6 +41,8 @@ jobs:
         run: |
           set -euo pipefail
           godot --headless --editor --path . --quit
+          godot --headless --path . --script res://tools/generate_world_textures.gd
+          godot --headless --editor --path . --quit
           godot --headless --path . --quit-after 5
           output="$(godot --headless --path . res://tests/smoke_test.tscn 2>&1)" || { echo "$output"; exit 1; }
           echo "$output"

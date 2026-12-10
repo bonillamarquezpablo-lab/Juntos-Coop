@@ -27,3 +27,6 @@
 Thumbs.db
 *.tmp
 *.bak
+
+# Build-generated, deterministic world textures are bundled by CI.
+/assets/generated/*.png

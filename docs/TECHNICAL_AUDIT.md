@@ -1,3 +1,23 @@
+## 0.8.15 — Construcción escalonada del mundo
+
+- WorldBuilder retrasa el inicio de la generación hasta que la escena raíz haya podido crear la interfaz de carga.
+- La construcción del mundo cede fotogramas entre regiones y dentro de los lotes mayores de árboles, arbustos, picos, rocas, costa y hierba.
+- La UI recibe porcentajes de etapa y no muestra el menú hasta la señal world_build_completed.
+- Los tests de integración y el cliente online esperan el estado de mundo listo.
+- Esto reduce picos de trabajo de arranque; no significa que la generación ocurra en GPU/worker threads ni garantiza más FPS. Medir dispositivos reales antes de aceptar el resultado de rendimiento.
+
+# Auditoría técnica
+
+## 0.8.14 — Caché persistente del mundo
+
+- Las texturas procedurales `ground` y `path` pasan por `WorldAssetCache`.
+- CI genera PNG versionados dentro de `res://assets/generated`, que se empaquetan en la instalación.
+- En el primer uso se copian bajo `user://cache/world` dentro del almacenamiento privado de la app.
+- La carga valida dimensiones (256 × 256) y formato RGBA8; las entradas inválidas se regeneran.
+- Los mipmaps se reconstruyen al crear la textura de GPU y las referencias se conservan en caché durante la sesión.
+- El smoke test comprueba escritura en disco, recuperación tras vaciar la caché de memoria y registro de un hit de disco.
+- Alcance deliberado: esta revisión acelera la preparación de las dos texturas procedurales repetidas; no afirma que todo el mundo esté precargado en RAM ni que los FPS aumenten. El mundo sigue construyéndose antes de habilitar el menú.
+
 # Auditoría técnica actual de Juntos
 
 Base auditada: Juntos 0.8.12 integrada en `main`; despeje volumétrico de cámara 0.8.13 en validación.

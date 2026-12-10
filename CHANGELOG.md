@@ -1,5 +1,22 @@
 # Cambios
 
+## 0.8.15 — Preparación escalonada del mundo (build 34)
+- El mundo ya no se construye entero en un único bloqueo antes del primer fotograma: se reparte en etapas y cede tiempo al motor entre las regiones.
+- El bosque grande, sotobosque, montañas, laderas, costa y hierba generan sus instancias por bloques, con pausas breves entre lotes para mantener la interfaz viva.
+- Aparece una pantalla de carga con progreso real por etapa. El menú permanece oculto hasta terminar la iluminación, los árboles, la vegetación y las colisiones.
+- La construcción finaliza con una señal explícita de mundo listo; las pruebas de juego y los clientes multijugador esperan esa señal antes de interactuar.
+- Se conserva el contenido, el número de instancias y la calidad visual. La carga escalonada reduce los picos de trabajo, pero los FPS y el tiempo total de arranque deben medirse en móviles reales.
+
+
+## 0.8.14 — Caché persistente de recursos del mundo (build 33)
+- Las texturas procedurales del suelo y los caminos se generan durante la compilación y se incluyen dentro del APK/paquete de la aplicación, listas desde la primera instalación.
+- En el primer uso se copian al almacenamiento privado (`user://cache/world`); en siguientes arranques se recuperan desde disco, evitando repetir el cálculo de ruido y píxel a píxel.
+- La caché comprueba resolución y formato, reconstruye mipmaps para el renderizador activo y regenera automáticamente archivos ausentes o inválidos.
+- Se mantiene una copia en memoria durante la sesión para evitar lecturas y conversiones repetidas.
+- No requiere conexión, no descarga recursos y no elimina contenido, densidad visual ni calidad. El tamaño ocupado adicional es pequeño y se limita a las texturas cacheadas.
+- Añade una regresión que verifica creación, persistencia y recuperación desde disco. El ahorro de tiempo real debe medirse en dispositivos físicos; no se atribuyen mejoras de FPS sin mediciones.
+
+
 ## 0.8.13 — Despeje volumétrico de cámara (build 32)
 - La cámara sustituye el rayo puntual por un ShapeCast3D con esfera de radio 0,18 m, máscara WORLD y un solo resultado.
 - La consulta conserva el muestreo espaciado (75 ms), excluye el cuerpo del jugador y mantiene el margen controlado para limitar el coste.

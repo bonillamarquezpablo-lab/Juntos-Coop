@@ -73,6 +73,13 @@ jobs:
             exit 1
           fi
 
+      - name: Generate and import bundled world textures
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --path . --script res://tools/generate_world_textures.gd
+          godot --headless --editor --path . --quit
+
       - name: Smoke test main scene
         run: timeout 20s godot --headless --path . --quit-after 5
 
@@ -80,7 +87,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          output="$(timeout 30s godot --headless --path . res://tests/smoke_test.tscn 2>&1)" || { echo "$output"; exit 1; }
+          output="$(timeout 60s godot --headless --path . res://tests/smoke_test.tscn 2>&1)" || { echo "$output"; exit 1; }
           echo "$output"
           grep -q "JUNTOS_SMOKE_TEST: PASS" <<< "$output"
 

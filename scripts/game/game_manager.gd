@@ -40,6 +40,9 @@ var _current_checkpoint_position: Vector3 = DEFAULT_CHECKPOINT_POSITION
 var _run_elapsed_seconds: float = 0.0
 var _elapsed_save_timer: float = 0.0
 var _run_timer_started: bool = false
+var _world_loading_layer: CanvasLayer
+var _world_loading_status: Label
+var _world_loading_progress: ProgressBar
 
 func _ready() -> void:
 	_dedicated_server = NetworkSession.is_dedicated_server_requested()
@@ -55,8 +58,15 @@ func _ready() -> void:
 	world.checkpoint_activated.connect(_on_checkpoint_activated)
 	world.item_collected.connect(_on_world_item_collected)
 	world.hazard_contact.connect(_on_hazard_contact)
+	world.world_build_progress.connect(_on_world_build_progress)
+	world.world_build_completed.connect(_on_world_build_completed, CONNECT_ONE_SHOT)
 
 	if _dedicated_server:
+		# Do not accept peers while the authoritative world is still being built.
+		# This keeps server snapshots, spawn positions and collision state aligned
+		# with the exact same ready barrier used by local players.
+		if not world.is_world_ready():
+			await world.world_build_completed
 		var result := NetworkSession.start_online_server(
 			NetworkSession.get_server_port_from_environment(),
 			NetworkSession.get_server_bind_address_from_environment()
@@ -70,6 +80,10 @@ func _ready() -> void:
 
 	_build_camera()
 	_build_menu()
+	menu.visible = false
+	_build_world_loading_overlay()
+	if world.is_world_ready():
+		_on_world_build_completed()
 
 func _process(delta: float) -> void:
 	if _game_started and is_instance_valid(performance_monitor):
@@ -214,6 +228,83 @@ func _build_menu() -> void:
 	menu.host_requested.connect(_start_host)
 	menu.join_requested.connect(_join_host)
 	menu.online_join_requested.connect(_join_online)
+
+
+func _build_world_loading_overlay() -> void:
+	_world_loading_layer = CanvasLayer.new()
+	_world_loading_layer.name = "WorldLoadingOverlay"
+	_world_loading_layer.layer = 100
+	add_child(_world_loading_layer)
+
+	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_world_loading_layer.add_child(root)
+
+	var background := ColorRect.new()
+	background.color = Color("#071522")
+	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	background.mouse_filter = Control.MOUSE_FILTER_STOP
+	root.add_child(background)
+
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(center)
+
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(310.0, 142.0)
+	center.add_child(panel)
+
+	var margins := MarginContainer.new()
+	margins.add_theme_constant_override("margin_left", 22)
+	margins.add_theme_constant_override("margin_right", 22)
+	margins.add_theme_constant_override("margin_top", 20)
+	margins.add_theme_constant_override("margin_bottom", 20)
+	panel.add_child(margins)
+
+	var layout := VBoxContainer.new()
+	layout.add_theme_constant_override("separation", 12)
+	margins.add_child(layout)
+
+	var title := Label.new()
+	title.text = "JUNTOS"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 28)
+	title.add_theme_color_override("font_color", Color("#f4f3e8"))
+	layout.add_child(title)
+
+	_world_loading_status = Label.new()
+	_world_loading_status.text = "Preparando el mundo…"
+	_world_loading_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_world_loading_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_world_loading_status.add_theme_font_size_override("font_size", 13)
+	_world_loading_status.add_theme_color_override("font_color", Color("#a8bec3"))
+	layout.add_child(_world_loading_status)
+
+	_world_loading_progress = ProgressBar.new()
+	_world_loading_progress.min_value = 0.0
+	_world_loading_progress.max_value = 100.0
+	_world_loading_progress.value = 0.0
+	_world_loading_progress.show_percentage = true
+	_world_loading_progress.custom_minimum_size.y = 12.0
+	layout.add_child(_world_loading_progress)
+
+func _on_world_build_progress(stage: String, progress: float) -> void:
+	if is_instance_valid(_world_loading_status):
+		_world_loading_status.text = stage
+	if is_instance_valid(_world_loading_progress):
+		_world_loading_progress.value = clampf(progress, 0.0, 1.0) * 100.0
+
+func _on_world_build_completed() -> void:
+	if is_instance_valid(_world_loading_progress):
+		_world_loading_progress.value = 100.0
+	if is_instance_valid(_world_loading_status):
+		_world_loading_status.text = "¡Todo preparado!"
+	if is_instance_valid(menu):
+		menu.visible = true
+	if is_instance_valid(_world_loading_layer):
+		_world_loading_layer.queue_free()
+		_world_loading_layer = null
+
 
 func _connect_network_signals() -> void:
 	NetworkSession.peer_connected.connect(_on_peer_connected)

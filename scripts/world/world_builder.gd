@@ -4,6 +4,8 @@ class_name WorldBuilder
 signal checkpoint_activated(checkpoint_id: int, respawn_position: Vector3)
 signal item_collected(body: Node3D, item_id: StringName, pickup_id: int)
 signal hazard_contact(body: Node3D, damage: int)
+signal world_build_progress(stage: String, progress: float)
+signal world_build_completed
 
 const PAD_POSITIONS: Array[Vector3] = [Vector3(-3.1, 0.0, -11.2), Vector3(3.1, 0.0, -11.2)]
 const HEART_POSITIONS: Array[Vector3] = [Vector3(4.0, 0.85, -4.5), Vector3(-4.0, 0.85, -28.0), Vector3(4.2, 0.85, -42.0)]
@@ -42,9 +44,30 @@ var _sun_light: DirectionalLight3D
 var _moon_light: DirectionalLight3D
 var _sky_material: ProceduralSkyMaterial
 var _environment: Environment
+var _world_ready: bool = false
+var _world_build_progress: float = 0.0
+var _world_build_stage: String = "Preparando el mundo…"
 
 func _ready() -> void:
-	_build_level()
+	# The world is assembled over multiple rendered frames. This lets the
+	# loading screen appear immediately instead of freezing before first draw.
+	set_process(false)
+	set_physics_process(false)
+	call_deferred("_build_level")
+
+func is_world_ready() -> bool:
+	return _world_ready
+
+func get_world_build_progress() -> float:
+	return _world_build_progress
+
+func get_world_build_stage() -> String:
+	return _world_build_stage
+
+func _report_build_progress(stage: String, progress: float) -> void:
+	_world_build_stage = stage
+	_world_build_progress = clampf(progress, 0.0, 1.0)
+	world_build_progress.emit(_world_build_stage, _world_build_progress)
 
 func _process(delta: float) -> void:
 	# Decorative collectibles do not participate in physics; animate them at render rate.
@@ -75,6 +98,8 @@ func _physics_process(delta: float) -> void:
 		moving_bar.rotation.y = sin(_obstacle_phase) * 0.88
 
 func _build_level() -> void:
+	_report_build_progress("Preparando los recursos del mundo…", 0.03)
+	await get_tree().process_frame
 	var ground_material := _material(Color("#b2c5a5"), 0.94)
 	ground_material.albedo_texture = _build_ground_texture()
 	ground_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
@@ -95,7 +120,7 @@ func _build_level() -> void:
 	var heart_material := _material(Color("#ef6d91"), 0.34)
 
 	# The original cooperative trial is retained inside a much larger continuous world.
-	_build_open_world(ground_material, path_material, forest_floor_material, stone_material)
+	await _build_open_world(ground_material, path_material, forest_floor_material, stone_material)
 
 	# WorldGround is the sole continuous floor collider. MainPath is only a
 	# visual material overlay; a second coplanar StaticBody caused ambiguous contacts.
@@ -203,10 +228,18 @@ func _build_level() -> void:
 		heart_nodes.append(heart)
 
 	_add_box(Vector3(0.0, 0.18, -54.0), Vector3(14.0, 0.36, 1.2), gold_material, false, "FinishLine")
+	_report_build_progress("Preparando el recorrido cooperativo…", 0.91)
+	await get_tree().process_frame
 	_build_finish_area()
 	_build_checkpoints()
 	_build_item_pickups()
-	_build_environment()
+	_report_build_progress("Afinando iluminación y vegetación…", 0.94)
+	await _build_environment()
+	_world_ready = true
+	set_process(true)
+	set_physics_process(true)
+	_report_build_progress("¡Todo preparado!", 1.0)
+	world_build_completed.emit()
 
 func _build_lantern_caps(material: Material) -> void:
 	var mesh := BoxMesh.new()
@@ -301,8 +334,11 @@ func _build_environment() -> void:
 	_sky_material = sky_material
 	_environment = environment
 	_update_day_night()
+	_report_build_progress("Preparando árboles y copas…", 0.96)
+	await get_tree().process_frame
 	_build_forest_edges()
-	_build_grass_banks()
+	_report_build_progress("Generando hierba y viento…", 0.98)
+	await _build_grass_banks()
 
 func get_day_cycle_phase() -> float:
 	return fposmod(_day_cycle_elapsed / DAY_CYCLE_SECONDS + INITIAL_DAY_PHASE, 1.0)
@@ -400,6 +436,8 @@ void fragment() {
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261210
 	for index: int in range(grass_multimesh.instance_count):
+		if index > 0 and index % 256 == 0:
+			await get_tree().process_frame
 		var side := -1.0 if index % 2 == 0 else 1.0
 		var x_position := rng.randf_range(7.65, 10.28) * side
 		var z_position := rng.randf_range(-50.0, 7.5)
@@ -887,53 +925,14 @@ func _build_forest_edges() -> void:
 func _build_ground_texture() -> Texture2D:
 	if is_instance_valid(_ground_texture):
 		return _ground_texture
-	_ground_texture = _build_surface_texture(Color("#e0dbc9"), 20261209, 0.22)
+	_ground_texture = WorldAssetCache.get_surface_texture("ground", Color("#e0dbc9"), 20261209, 0.22)
 	return _ground_texture
 
 func _build_path_texture() -> Texture2D:
 	if is_instance_valid(_path_texture):
 		return _path_texture
-	_path_texture = _build_surface_texture(Color("#ead8bd"), 20261211, 0.19)
+	_path_texture = WorldAssetCache.get_surface_texture("path", Color("#ead8bd"), 20261211, 0.19)
 	return _path_texture
-
-func _build_surface_texture(base_color: Color, seed_value: int, contrast: float) -> Texture2D:
-	# Layered seamless noise creates broad earth variation, compact soil grain
-	# and scattered darker flecks without external image assets.
-	const texture_size: int = 256
-	var broad_noise := FastNoiseLite.new()
-	broad_noise.seed = seed_value
-	broad_noise.frequency = 0.026
-	broad_noise.fractal_octaves = 4
-	broad_noise.fractal_gain = 0.48
-	var detail_noise := FastNoiseLite.new()
-	detail_noise.seed = seed_value + 19
-	detail_noise.frequency = 0.12
-	detail_noise.fractal_octaves = 2
-	var grain_noise := FastNoiseLite.new()
-	grain_noise.seed = seed_value + 41
-	grain_noise.frequency = 0.52
-	var broad_image := broad_noise.get_seamless_image(texture_size, texture_size, false, false, 0.18, true)
-	var detail_image := detail_noise.get_seamless_image(texture_size, texture_size, false, false, 0.18, true)
-	var grain_image := grain_noise.get_seamless_image(texture_size, texture_size, false, false, 0.18, true)
-	var image := Image.create(texture_size, texture_size, false, Image.FORMAT_RGBA8)
-	for y in range(texture_size):
-		for x in range(texture_size):
-			var broad := broad_image.get_pixel(x, y).r - 0.5
-			var detail := detail_image.get_pixel(x, y).r - 0.5
-			var grain := grain_image.get_pixel(x, y).r
-			var variation := broad * 0.54 + detail * 0.28 + (grain - 0.5) * 0.16
-			var shade := clampf(0.94 + variation * (1.0 + contrast), 0.63, 1.20)
-			var fleck := 1.0
-			if grain > 0.79 and detail > 0.02:
-				fleck = 0.76
-			elif grain < 0.12 and broad < 0.0:
-				fleck = 1.08
-			var rgb := base_color * (shade * fleck)
-			image.set_pixel(x, y, Color(rgb.r, rgb.g, rgb.b, 1.0))
-	# Mipmaps reduce shimmer on long oblique ground views; anisotropic filtering
-	# keeps the terrain and paths sharp without increasing mesh or draw-call counts.
-	image.generate_mipmaps()
-	return ImageTexture.create_from_image(image)
 
 
 func get_map_world_size() -> float:
@@ -986,13 +985,24 @@ func _build_open_world(ground_material: StandardMaterial3D, path_material: Stand
 	_add_label("LA COSTA", Vector3(COAST_CENTER.x, 6.0, COAST_CENTER.y), 1.15, Color("#fff0d6"))
 	_add_label("LAS PROFUNDIDADES", Vector3(DEPTHS_CENTER.x, 7.0, DEPTHS_CENTER.y - 70.0), 1.0, Color("#d6e6e2"))
 
+	_report_build_progress("Construyendo el campamento…", 0.20)
 	_build_central_camp()
-	_build_forest_grove()
-	_build_forest_understory()
-	_build_mountain_range(stone_material)
-	_build_mountain_foothills(stone_material)
-	_build_coastline()
+	await get_tree().process_frame
+	_report_build_progress("Plantando el gran bosque…", 0.30)
+	await _build_forest_grove()
+	_report_build_progress("Añadiendo vegetación del bosque…", 0.42)
+	await _build_forest_understory()
+	_report_build_progress("Levantando las montañas…", 0.53)
+	await _build_mountain_range(stone_material)
+	_report_build_progress("Preparando las laderas…", 0.64)
+	await _build_mountain_foothills(stone_material)
+	_report_build_progress("Construyendo la costa y el agua…", 0.73)
+	await _build_coastline()
+	_report_build_progress("Añadiendo espuma y orilla…", 0.84)
+	await get_tree().process_frame
 	_build_coast_foam()
+	_report_build_progress("Abriendo las profundidades…", 0.88)
+	await get_tree().process_frame
 	_build_depths_entrance(stone_material)
 	_build_depths_details(stone_material)
 
@@ -1143,7 +1153,11 @@ func _build_forest_grove() -> void:
 	var route_end := Vector2(-230.0, -170.0)
 	var route_delta := route_end - route_start
 	var index := 0
+	var attempts := 0
 	while index < tree_count:
+		attempts += 1
+		if attempts % 64 == 0:
+			await get_tree().process_frame
 		var angle := rng.randf_range(0.0, TAU)
 		var radius := rng.randf_range(76.0, 152.0)
 		var x_position := FOREST_CENTER.x + cos(angle) * radius
@@ -1382,6 +1396,8 @@ func _build_mountain_range(stone_material: Material) -> void:
 	peaks.instance_count = 38
 
 	for index in range(peaks.instance_count):
+		if index > 0 and index % 10 == 0:
+			await get_tree().process_frame
 		var angle := TAU * float(index) / float(peaks.instance_count) + rng.randf_range(-0.13, 0.13)
 		var radius := rng.randf_range(68.0, 152.0)
 		var height := rng.randf_range(40.0, 104.0)
@@ -1516,6 +1532,8 @@ void fragment() {
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261214
 	for index in range(shore_rocks.instance_count):
+		if index > 0 and index % 16 == 0:
+			await get_tree().process_frame
 		var z_position := COAST_CENTER.y - 122.0 + float(index) * 3.9
 		var x_position := 365.0 + rng.randf_range(-7.0, 7.0)
 		var scale_value := rng.randf_range(0.8, 3.0)
@@ -1674,6 +1692,8 @@ func _build_forest_understory() -> void:
 	var attempts := 0
 	while index < shrubs.instance_count and attempts < shrubs.instance_count * 40:
 		attempts += 1
+		if attempts % 128 == 0:
+			await get_tree().process_frame
 		var angle := rng.randf_range(0.0, TAU)
 		var radius := rng.randf_range(48.0, 158.0)
 		var position_2d := Vector2(
@@ -1755,6 +1775,8 @@ func _build_mountain_foothills(stone_material: Material) -> void:
 	var attempts := 0
 	while index < boulders.instance_count and attempts < boulders.instance_count * 40:
 		attempts += 1
+		if attempts % 80 == 0:
+			await get_tree().process_frame
 		var angle := rng.randf_range(0.0, TAU)
 		var radius := rng.randf_range(58.0, 184.0)
 		var xz := Vector2(
