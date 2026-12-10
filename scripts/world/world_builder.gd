@@ -1325,10 +1325,13 @@ func _build_forest_grove() -> void:
 	crown_mesh.material = crown_material
 
 	var tree_count: int = 480
-	# Tree trunks share one batched static collider. Foliage is deliberately
-	# non-solid: a canopy hull can surround a jumping player and leave no
-	# reliable escape normal. Trunks remain physical and block passage.
-	var trunk_collision_faces := PackedVector3Array()
+	# Foliage stays visual-only so a jumping player can never be enclosed
+	# by a canopy. Trunks use simple convex cylinders attached to one static
+	# body: this avoids one-sided concave-triangle contacts on mobile physics.
+	var forest_collision_body := StaticBody3D.new()
+	forest_collision_body.name = "ForestTreeCollision"
+	forest_collision_body.collision_layer = PhysicsLayers.WORLD
+	forest_collision_body.collision_mask = PhysicsLayers.PLAYER
 	var trunks := MultiMesh.new()
 	trunks.transform_format = MultiMesh.TRANSFORM_3D
 	trunks.use_colors = true
@@ -1368,15 +1371,14 @@ func _build_forest_grove() -> void:
 			continue
 		var scale_value := rng.randf_range(0.82, 1.38)
 		var tree_position := Vector3(x_position, 0.0, z_position)
-		trunk_collision_faces.append_array(
-			_build_frustum_collision_faces(
-				tree_position + Vector3(0.0, 2.0 * scale_value, 0.0),
-				0.24 * scale_value,
-				0.16 * scale_value,
-				4.0 * scale_value,
-				8
-			)
-		)
+		var trunk_collision_shape := CylinderShape3D.new()
+		trunk_collision_shape.radius = 0.24 * scale_value
+		trunk_collision_shape.height = 4.0 * scale_value
+		var trunk_collision_node := CollisionShape3D.new()
+		trunk_collision_node.name = "TreeTrunk_%03d" % index
+		trunk_collision_node.shape = trunk_collision_shape
+		trunk_collision_node.position = tree_position + Vector3(0.0, 2.0 * scale_value, 0.0)
+		forest_collision_body.add_child(trunk_collision_node)
 		# The canopy is intentionally visual-only. The trunk below is the
 		# physical obstacle; allowing the player to pass through leaves avoids
 		# the enclosed-collider trap when jumping into the crown.
@@ -1462,16 +1464,8 @@ func _build_forest_grove() -> void:
 	# The ancient oak's crown stays non-solid; only its trunk blocks movement.
 	_add_label("ROBLE ANTIGUO", Vector3(FOREST_CENTER.x, 30.0, FOREST_CENTER.y - 12.0), 0.72, Color("#eff4d9"))
 
-	var forest_collision_shape := ConcavePolygonShape3D.new()
-	forest_collision_shape.set_faces(trunk_collision_faces)
-	var forest_collision_node := CollisionShape3D.new()
-	forest_collision_node.name = "TreeTrunksShape"
-	forest_collision_node.shape = forest_collision_shape
-	var forest_collision_body := StaticBody3D.new()
-	forest_collision_body.name = "ForestTreeCollision"
-	forest_collision_body.collision_layer = PhysicsLayers.WORLD
-	forest_collision_body.collision_mask = PhysicsLayers.PLAYER
-	forest_collision_body.add_child(forest_collision_node)
+	# A single static body owns all 480 convex trunk shapes. This keeps
+	# the broadphase body count low while making every trunk reliably solid.
 	add_child(forest_collision_body)
 
 func _build_cone_collision_faces(
