@@ -497,6 +497,15 @@ func _run_tests() -> void:
 	_expect(hud.find_child("MovementSensitivity", true, false) is HSlider, "La pausa debe exponer el ajuste real de sensibilidad del joystick.")
 	_expect(hud.find_child("CameraResponse", true, false) is HSlider, "La pausa debe exponer el ajuste real de respuesta de cámara.")
 	_expect(player.get_node_or_null("HumanoidLocomotion") != null, "El avatar debe cargar el controlador de locomoción procedural.")
+	var presentation_root := player.get_node("VisualRoot") as Node3D
+	_expect(presentation_root.top_level, "El modelo visible debe estar separado de los cambios de posición recibidos por red.")
+	var presentation_position_before := presentation_root.global_position
+	player.global_position += Vector3(0.4, 0.0, 0.0)
+	_expect(
+		presentation_root.global_position.distance_to(presentation_position_before) < 0.001,
+		"Un cambio instantáneo del cuerpo de red no debe arrastrar el modelo visible."
+	)
+	player.global_position -= Vector3(0.4, 0.0, 0.0)
 	_expect(player.floor_constant_speed and player.floor_stop_on_slope, "La locomoción debe conservar velocidad y apoyo estable en pendientes.")
 	_expect(absf(player.safe_margin - 0.015) < 0.001 and absf(player.floor_snap_length - 0.30) < 0.001, "La cápsula debe usar margen de contacto y snap ampliados para resolver mejor escalones y terreno irregular.")
 	_expect(player.max_slides >= 8, "El cuerpo debe disponer de iteraciones suficientes para resolver contactos encadenados.")
