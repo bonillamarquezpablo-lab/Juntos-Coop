@@ -290,7 +290,7 @@ func _run_tests() -> void:
 	_expect(world.get_node_or_null("ForestBankLeft") != null and world.get_node_or_null("ForestBankRight") != null, "El camino debe integrarse visualmente con suelo de bosque a ambos lados.")
 	var natural_environment := world.get_node_or_null("WorldEnvironment") as WorldEnvironment
 	_expect(is_instance_valid(natural_environment) and natural_environment.environment.fog_enabled, "El entorno debe añadir profundidad atmosférica ligera.")
-	_expect(bool(ProjectSettings.get_setting("rendering/viewport/hdr_2d", false)), "El proyecto debe habilitar buffers HDR de precisión completa en el renderizador móvil.")
+	_expect(get_viewport().use_hdr_2d, "El viewport activo debe usar buffers HDR de precisión completa en el renderizador móvil.")
 	_expect(natural_environment.environment.glow_enabled, "El entorno debe habilitar un bloom discreto para luces y emisivos.")
 	_expect(absf(natural_environment.environment.glow_hdr_threshold - 0.9) < 0.01, "El umbral de bloom debe adaptarse al rango interno del renderizador móvil.")
 	_expect(absf(natural_environment.environment.glow_intensity - 1.5) < 0.01, "La intensidad de bloom debe compensar el rango HDR móvil reducido.")
