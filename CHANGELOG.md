@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.8.27 Android — Animación, colisión física y luz ambiental (build 46)
+- Convierte las vallas laterales en obstáculos físicos abiertos: quince postes y dos travesaños por lado comparten un solo cuerpo estático. Se desplazan ligeramente fuera del borde del carril para evitar que el jugador camine sobre la línea de la valla.
+- El jugador conserva la velocidad tangencial al tocar una pared, pero elimina la componente que empuja contra ella. Mejora el deslizamiento por vallas, troncos y rocas sin perder el sistema de escape y recuperación.
+- Refina la locomoción con apoyo de talón, transición por la planta y despegue de dedos; aumenta el despeje de los pies al correr y hace más visible el impulso alterno de brazos y muñecas.
+- Añade equilibrio aéreo dependiente de la velocidad vertical: brazos y codos responden de forma más clara al salto, la caída y la preparación del aterrizaje.
+- Suaviza el contraste de sombras y levanta el relleno ambiental exterior para evitar sombras excesivamente negras; conserva las dos cascadas móviles, el alcance de sombra, HDR interno y bloom contenido.
+- Añade regresiones para la colisión real de las vallas, el bloqueo de paso, el rodamiento talón-punta y el despeje de zancada.
+- No modifica la apariencia ni la geometría del personaje, y no elimina obstáculos, vegetación, regiones, controles ni funciones cooperativas.
+
 ## 0.8.26 Android — Pulido visual del mundo y del personaje (build 45)
 - Duplica a 512 × 512 la resolución de las texturas de suelo y camino, añade una capa de grano fino y renueva la caché con esquema 2 para evitar reutilizar texturas antiguas.
 - Mejora la hierba de los márgenes: cada instancia conserva tres hojas cruzadas, afiladas y ligeramente curvadas, con movimiento de viento más orgánico; se mantienen las 2.800 matas y el mismo sistema MultiMesh.
