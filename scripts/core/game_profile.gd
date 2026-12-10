@@ -70,6 +70,8 @@ func _default_level_state() -> Dictionary:
 		"collectibles": [],
 		"inventory": {},
 		"picked_items": [],
+		"score_points": 0,
+		"score_pickups": [],
 		"last_time_seconds": 0.0,
 		"elapsed_seconds": 0.0,
 		"best_time_seconds": 0.0,
@@ -104,6 +106,8 @@ func begin_new_run(level_id: String = DEFAULT_LEVEL_ID) -> void:
 	state["collectibles"] = []
 	state["inventory"] = {}
 	state["picked_items"] = []
+	state["score_points"] = 0
+	state["score_pickups"] = []
 	state["last_time_seconds"] = 0.0
 	state["elapsed_seconds"] = 0.0
 	_levels[level_id] = state
@@ -167,6 +171,40 @@ func record_item_pickup(pickup_id: int, level_id: String = DEFAULT_LEVEL_ID) -> 
 	_levels[level_id] = state
 	save_profile()
 	return true
+
+func get_score_points(level_id: String = DEFAULT_LEVEL_ID) -> int:
+	return maxi(int(_level_state(level_id).get("score_points", 0)), 0)
+
+func get_collected_score_pickup_ids(level_id: String = DEFAULT_LEVEL_ID) -> Array[int]:
+	var result: Array[int] = []
+	var values: Variant = _level_state(level_id).get("score_pickups", [])
+	if typeof(values) == TYPE_ARRAY:
+		for value: Variant in values:
+			result.append(int(value))
+	return result
+
+func record_score_pickup(pickup_id: int, points: int, level_id: String = DEFAULT_LEVEL_ID) -> int:
+	var state := _level_state(level_id)
+	var values: Array = state.get("score_pickups", [])
+	if values.has(pickup_id):
+		return maxi(int(state.get("score_points", 0)), 0)
+	values.append(pickup_id)
+	values.sort()
+	state["score_pickups"] = values
+	state["score_points"] = maxi(int(state.get("score_points", 0)), 0) + maxi(points, 0)
+	state["started"] = true
+	_levels[level_id] = state
+	save_profile()
+	return int(state["score_points"])
+
+func restore_score_state(points: int, pickup_ids: Array[int], level_id: String = DEFAULT_LEVEL_ID) -> void:
+	var state := _level_state(level_id)
+	var safe_ids: Array[int] = pickup_ids.duplicate()
+	safe_ids.sort()
+	state["score_points"] = maxi(points, 0)
+	state["score_pickups"] = safe_ids
+	_levels[level_id] = state
+	save_profile()
 
 func get_inventory_snapshot(level_id: String = DEFAULT_LEVEL_ID) -> Dictionary:
 	var snapshot: Variant = _level_state(level_id).get("inventory", {})
