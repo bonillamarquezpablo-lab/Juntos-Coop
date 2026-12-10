@@ -127,6 +127,63 @@ func _run_tests() -> void:
 	_expect(not bool(main.get("_gate_open")), "Un snapshot nuevo debe poder cerrar la puerta.")
 	_expect(int(world.call("get_visible_hearts")) == 3, "Un snapshot vacío debe restaurar los tres coleccionables.")
 	_expect(InventoryService.get_count(&"memory_fragment") == 0, "Un snapshot vacío debe limpiar el inventario de recuerdos.")
+
+	# Disconnect recovery must keep the surviving player, inventory and collected
+	# progress, and a delayed exit from the old avatar must not erase a rejoin.
+	InventoryService.add_item(&"memory_fragment", 2)
+	main.set("_collected_hearts", {0: true})
+	var recovery_local := main.call("_spawn_player", 1) as PlayerAvatar
+	main.add_child(recovery_local)
+	var old_remote := main.call("_spawn_player", 2) as PlayerAvatar
+	main.add_child(old_remote)
+	old_remote.queue_free()
+	var rejoined_remote := main.call("_spawn_player", 2) as PlayerAvatar
+	main.add_child(rejoined_remote)
+	await get_tree().process_frame
+	_expect(
+		(main.get("players") as Dictionary).get(2) == rejoined_remote,
+		"A la reconexión no debe borrarse el avatar nuevo por la salida retrasada del anterior."
+	)
+	main.set("_gate_open", false)
+	main.set("is_solo_mode", false)
+	main.call("_on_peer_disconnected", 2)
+	_expect(
+		(main.get("players") as Dictionary).size() == 1
+			and (main.get("players") as Dictionary).get(1) == recovery_local,
+		"Al desconectarse el compañero debe permanecer el jugador local."
+	)
+	_expect(bool(main.get("is_solo_mode")) and bool(main.get("_gate_open")), "La partida debe pasar a recuperación individual y abrir la puerta cooperativa.")
+	_expect(InventoryService.get_count(&"memory_fragment") == 2, "La desconexión no debe vaciar el inventario.")
+	_expect((main.get("_collected_hearts") as Dictionary).has(0), "La desconexión no debe borrar los recuerdos recogidos.")
+	recovery_local.queue_free()
+	await get_tree().process_frame
+	(main.get("players") as Dictionary).clear()
+	main.set("local_player", null)
+	main.set("is_solo_mode", false)
+	main.set("_gate_open", false)
+	world.set_gate_open(false)
+	InventoryService.clear()
+	ObjectiveTracker.begin_level(true, world.HEART_POSITIONS.size())
+	ObjectiveTracker.restore_progress(0, false, false)
+
+	# Host migration restores the in-memory state onto the newly spawned owner.
+	var migrated_probe := PlayerAvatar.new()
+	main.add_child(migrated_probe)
+	var migrated_position := Vector3(7.0, 0.0, -19.0)
+	var migrated_velocity := Vector3(1.5, 0.0, -3.0)
+	main.call("_restore_migrated_player", migrated_probe, {
+		"position": migrated_position,
+		"velocity": migrated_velocity,
+		"facing_yaw": 1.1,
+		"health": 65,
+		"hit_reaction_weight": 0.35,
+		"hit_reaction_side": -1.0
+	})
+	_expect(migrated_probe.global_position.distance_to(migrated_position) < 0.001, "La migración debe conservar la posición del jugador.")
+	_expect(migrated_probe.velocity.distance_to(migrated_velocity) < 0.001, "La migración debe conservar su velocidad.")
+	_expect(migrated_probe.health == 65 and absf(migrated_probe.facing_yaw - 1.1) < 0.001, "La migración debe conservar la salud y la orientación.")
+	migrated_probe.queue_free()
+	await get_tree().process_frame
 	var hearts: Array = world.get("heart_nodes")
 	_expect(hearts.size() == 3, "El recorrido debe crear los tres coleccionables.")
 	world.call("set_heart_collected", 0)
