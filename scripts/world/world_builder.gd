@@ -98,11 +98,13 @@ func _build_level() -> void:
 
 	# WorldGround is the sole continuous floor collider. MainPath is only a
 	# visual material overlay; a second coplanar StaticBody caused ambiguous contacts.
-	_add_box(Vector3(0.0, -0.55, -22.0), Vector3(15.0, 1.0, 58.0), ground_material, false, "MainPath")
+	# Lift the visual overlays slightly above WorldGround to avoid z-fighting;
+	# they do not carry collision and do not alter the player support plane.
+	_add_box(Vector3(0.0, -0.535, -22.0), Vector3(15.0, 1.0, 58.0), ground_material, false, "MainPath")
 	# Grass shoulders extend the forest floor beyond the playable path without
 	# adding extra collision bodies or narrowing the course.
-	_add_box(Vector3(-8.95, -0.55, -22.0), Vector3(3.0, 1.0, 58.0), forest_floor_material, false, "ForestBankLeft")
-	_add_box(Vector3(8.95, -0.55, -22.0), Vector3(3.0, 1.0, 58.0), forest_floor_material, false, "ForestBankRight")
+	_add_box(Vector3(-8.95, -0.535, -22.0), Vector3(3.0, 1.0, 58.0), forest_floor_material, false, "ForestBankLeft")
+	_add_box(Vector3(8.95, -0.535, -22.0), Vector3(3.0, 1.0, 58.0), forest_floor_material, false, "ForestBankRight")
 	# Start/finish plazas sit on the same continuous world floor and therefore
 	# remain visual-only overlays rather than stacked floor colliders.
 	_add_box(Vector3(0.0, -0.18, 3.8), Vector3(17.0, 0.28, 8.0), path_material, false, "StartPlaza")
