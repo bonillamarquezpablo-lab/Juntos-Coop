@@ -15,6 +15,7 @@ El gestor de sesión también trataba la pérdida del servidor como salida de pa
 
 ## Resiliencia
 - Si un compañero abandona una sesión LAN, el anfitrión conserva la escena y la convierte a continuidad individual: la puerta cooperativa se desbloquea para que la única persona restante pueda terminar.
+- Si un jugador abandona una sesión con servidor dedicado, el servidor mantiene la autoridad, activa la continuación individual y avisa al cliente que permanece conectado. Cuando vuelve a entrar un compañero, el servidor y los clientes reactivan los objetivos cooperativos sin borrar el progreso guardado.
 - Si un cliente LAN pierde al anfitrión, intenta abrir un nuevo servidor local. Su avatar se vuelve a crear a través del MultiplayerSpawner conservando posición, velocidad, salud, orientación y reacción al impacto. El estado del mundo y el progreso permanecen en el mismo GameManager.
 - El HUD presenta la nueva dirección IP para que el antiguo anfitrión pueda volver a unirse.
 - Si se pierde un servidor online dedicado, el cliente pasa a continuidad local y mantiene su mundo/progreso; la sesión compartida no puede continuar sin un servidor accesible.
@@ -23,7 +24,7 @@ El gestor de sesión también trataba la pérdida del servidor como salida de pa
 ## Límites
 - El búfer agrega aproximadamente 85 ms de latencia visual intencionada a los avatares remotos para suavizar variaciones de llegada. No retrasa el control del personaje local.
 - La continuidad local no sustituye un servidor dedicado persistente tras una caída total de Internet. La migración automática está implementada para sesiones LAN; el otro dispositivo debe volver a unirse usando la nueva IP.
-- La CI valida la interpolación matemática y el intercambio de dos clientes; la fluidez real debe comprobarse con dos teléfonos y redes Wi-Fi/móvil.
+- La CI valida la interpolación, las pruebas de recuperación individual/cooperativa, el intercambio de dos clientes y el cierre limpio de WebSocket. La fluidez y la migración real del anfitrión LAN aún deben comprobarse con dos teléfonos y redes Wi-Fi/móvil.
 
 ## Correcciones tras la primera ejecución de CI
 - El balanceo lateral del personaje se suma de forma aditiva a la pose existente de la pelvis; conserva las variaciones verticales, la compensación de giro y la solución IK. VisualRoot mantiene el transform mundial top-level de interpolación, por lo que la animación no altera la posición mundial del avatar remoto ni crea picos falsos de velocidad visual.
