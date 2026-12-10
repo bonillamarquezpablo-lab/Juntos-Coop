@@ -22,10 +22,9 @@ Juntos es una aventura cooperativa 3D para dos personas. Android es la plataform
 
 
 
-## Estado técnico — 0.8.7 (build 26)
+## Estado técnico — 0.8.8 (build 27)
 
-La versión 0.8.7 invierte los ejes horizontal y vertical de la cámara en controles táctiles y mando. Incorpora regulación adaptativa de la resolución 3D, con recuperación de la resolución nativa cuando el tiempo de fotograma vuelve a estar dentro del objetivo, y mejora el filtrado de las texturas del terreno y los caminos con mipmaps y anisotropía 4x. Mantiene el renderizador Mobile, la escena, densidad de vegetación, las dos cascadas de sombras y el tope de 60 FPS. La CI prueba el sentido de los ejes y la respuesta del regulador; los FPS reales y el equilibrio visual deben verificarse en dispositivos físicos.
-
+La versión 0.8.8 corrige el enrutamiento del toque de CORRER para que funcione con un segundo dedo mientras se mantiene el joystick, y verifica el cambio con pruebas de velocidad y estado de animación. Separa la intención de sprint del cálculo de cadencia de pasos; la fase sigue ligada a la distancia real. También elimina los suelos duplicados en el circuito y equilibra la iluminación diurna/nocturna y la corrección de color conservando dos cascadas solares y el renderer Mobile. Se mantiene la misma identidad y certificado Android que 0.8.7. La CI no sustituye la validación de FPS y controles en un teléfono físico.
 ## Mundo abierto — 0.7.0
 
 El mundo se construye como una única escena continua de 1.200 × 1.200 metros (1,2 km por lado). El campamento central conecta cuatro regiones alejadas entre sí mediante rutas visibles: el bosque al noroeste, las montañas al noreste, la costa al sureste y las profundidades al suroeste. El terreno se recorre sin cargar una escena nueva al cruzar de una región a otra.
