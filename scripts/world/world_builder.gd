@@ -286,7 +286,7 @@ func _build_level() -> void:
 	gate_collision.shape = gate_shape
 	gate_body.add_child(gate_collision)
 
-	var header_board := _add_box(
+	_add_box(
 		Vector3(0.0, 5.62, -16.5),
 		Vector3(5.8, 0.82, 0.34),
 		gate_material,
@@ -1087,12 +1087,13 @@ func _build_forest_edges() -> void:
 	broadleaf_material.vertex_color_use_as_albedo = true
 	broadleaf_mesh.material = broadleaf_material
 
-	var pine_mesh := CylinderMesh.new()
-	pine_mesh.top_radius = 0.0
-	pine_mesh.bottom_radius = 0.95
-	pine_mesh.height = 2.25
-	pine_mesh.radial_segments = 18
-	pine_mesh.rings = 4
+	# Soft, layered conifer crowns read more naturally than stacked sharp
+	# cones, while remaining one shared mesh and the same 42 MultiMesh tiers.
+	var pine_mesh := SphereMesh.new()
+	pine_mesh.radius = 1.0
+	pine_mesh.height = 1.9
+	pine_mesh.radial_segments = 24
+	pine_mesh.rings = 14
 	var pine_material := _material(Color.WHITE, 0.96)
 	pine_material.vertex_color_use_as_albedo = true
 	pine_mesh.material = pine_material
@@ -1178,7 +1179,7 @@ func _build_forest_edges() -> void:
 					var instance_index := species_index * 3 + tier_index
 					var tier_width := pine_widths[tier_index] * scale_value
 					var tier_height := scale_value * (1.0 if tier_index == 0 else 0.94)
-					var tier_basis := Basis().scaled(Vector3(tier_width, tier_height, tier_width))
+					var tier_basis := Basis(Vector3.UP, rng.randf_range(-0.18, 0.18)).scaled(Vector3(tier_width, tier_height, tier_width))
 					var tier_position := tree_position + Vector3(
 						rng.randf_range(-0.06, 0.06),
 						pine_heights[tier_index] * scale_value,
