@@ -647,6 +647,10 @@ func _run_tests() -> void:
 		_expect(native_joystick.action_left == &"touch_move_left" and native_joystick.action_right == &"touch_move_right", "El joystick debe escribir en acciones laterales táctiles dedicadas.")
 		_expect(native_joystick.action_up == &"touch_move_up" and native_joystick.action_down == &"touch_move_down", "El joystick debe escribir en acciones verticales táctiles dedicadas.")
 		var previous_native_visibility := native_joystick.visible
+		var previous_game_started := bool(main.get("_game_started"))
+		# Isolate this input-routing check from CharacterBody3D physics so the
+		# test measures the HUD vector without moving the test avatar.
+		main.set("_game_started", false)
 		native_joystick.visible = true
 		native_joystick.mouse_filter = Control.MOUSE_FILTER_STOP
 		Input.action_press(&"touch_move_up", 0.67)
@@ -668,6 +672,7 @@ func _run_tests() -> void:
 		_expect(hud.move_vector.is_zero_approx(), "El vector del HUD debe volver a cero al liberar el joystick nativo.")
 		native_joystick.visible = previous_native_visibility
 		native_joystick.mouse_filter = Control.MOUSE_FILTER_IGNORE if not previous_native_visibility else Control.MOUSE_FILTER_STOP
+		main.set("_game_started", previous_game_started)
 		Input.action_release(&"touch_move_left")
 		Input.action_release(&"touch_move_right")
 		Input.action_release(&"touch_move_down")
