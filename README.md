@@ -22,9 +22,9 @@ Juntos es una aventura cooperativa 3D para dos personas. Android es la plataform
 
 
 
-## Estado técnico — 0.8.5 (build 24)
+## Estado técnico — 0.8.6 (build 25)
 
-La versión 0.8.5 usa versionCode/build 24 y conserva la identidad de firma Android permanente, por lo que puede actualizar la 0.8.3/0.8.4 sin reinstalar si ya tienes esa firma. CORRER usa el botón nativo de alternancia de Godot, la animación añade seguimiento amortiguado de pelvis, torso y brazos, y el render reduce el coste de sombras en copas/sotobosque manteniendo dos cascadas solares sobre los elementos principales. El día sigue durando 30 minutos; el cielo se recalcula a 1 Hz. La CI comprueba el paquete, la firma y las regresiones automáticas. El rendimiento real y la calidad en pantalla todavía requieren pruebas físicas.
+La versión 0.8.6 conserva los cambios jugables y visuales de 0.8.5 y corrige la instalación en Android usando el identificador permanente `com.juntoscoop.game.preview` junto con la clave de firma estable. Se instala como una segunda aplicación y deja intacta la antigua `com.juntoscoop.game.preview.motion`, incluidos sus datos locales; el progreso no se transfiere automáticamente entre paquetes. CORRER sigue usando el botón nativo de alternancia de Godot, la locomoción añade seguimiento amortiguado de pelvis, torso y brazos, y se mantiene la iluminación dinámica con reducción selectiva del coste de sombras. La CI comprueba el paquete, la firma y las regresiones automáticas. El rendimiento real y la calidad en pantalla todavía requieren pruebas físicas.
 
 ## Mundo abierto — 0.7.0
 
@@ -102,7 +102,7 @@ El renderizador Mobile, materiales compartidos y MultiMesh para vegetación se c
 
 ## Firma Android
 
-La firma de las vistas previas Android está fijada a una clave estable, almacenada mediante el secreto `DEBUG_KEYSTORE_BASE64` y verificada por SHA-256 antes y después de exportar. La contraseña se recupera de un sobre cifrado ligado al keystore si el secreto opcional `PASSWORD` no está configurado. La CI no genera certificados alternativos. La instalación de transición desde builds 0.8.1/0.8.2 requiere desinstalar la versión anterior una sola vez; la firma nueva queda fija para futuras actualizaciones. Consulta [docs/ANDROID_SIGNING.md](docs/ANDROID_SIGNING.md).
+La firma de las vistas previas Android está fijada a una clave estable, almacenada mediante el secreto `DEBUG_KEYSTORE_BASE64` y verificada por SHA-256 antes y después de exportar. La contraseña se recupera de un sobre cifrado ligado al keystore si el secreto opcional `PASSWORD` no está configurado. La CI no genera certificados alternativos. La versión 0.8.6 utiliza un identificador de paquete nuevo para instalarse sin borrar la aplicación antigua 0.8.1/0.8.2 ni sus datos locales. Las versiones siguientes deben conservar ese identificador y el certificado para actualizar normalmente. El progreso antiguo no se copia automáticamente. Consulta [docs/ANDROID_SIGNING.md](docs/ANDROID_SIGNING.md).
 
 ## Seguridad
 
