@@ -4,13 +4,14 @@ class_name AdaptiveRenderQuality
 # Mobile-friendly frame pacing: keep native resolution when the frame budget
 # is healthy, and only make small 3D-buffer adjustments after sustained load.
 # The 2D HUD and all scene assets remain at their original quality.
-const WINDOW_SECONDS: float = 0.8
+const WINDOW_SECONDS: float = 0.65
 const SLOW_FRAME_MS: float = 18.0
-const DOWNSCALE_AVERAGE_MS: float = 17.2
-const RECOVER_AVERAGE_MS: float = 16.8
-const MIN_SCALE: float = 0.88
+const DOWNSCALE_AVERAGE_MS: float = 16.9
+const RECOVER_AVERAGE_MS: float = 15.6
+const MIN_SCALE: float = 0.82
 const MAX_SCALE: float = 1.0
-const SCALE_STEP: float = 0.03
+const SCALE_STEP_DOWN: float = 0.04
+const SCALE_STEP_UP: float = 0.02
 
 var _viewport: Viewport
 var _active: bool = false
@@ -57,10 +58,13 @@ func _process(delta: float) -> void:
 
 	var average_frame_ms := _window_frame_ms_total / float(_window_frame_count)
 	var slow_frame_ratio := float(_window_slow_frames) / float(_window_frame_count)
-	if average_frame_ms >= DOWNSCALE_AVERAGE_MS and slow_frame_ratio >= 0.20:
-		_set_render_scale(maxf(MIN_SCALE, _render_scale - SCALE_STEP))
-	elif average_frame_ms <= RECOVER_AVERAGE_MS and slow_frame_ratio <= 0.10:
-		_set_render_scale(minf(MAX_SCALE, _render_scale + SCALE_STEP))
+	if average_frame_ms >= DOWNSCALE_AVERAGE_MS and slow_frame_ratio >= 0.18:
+		# React sooner to sustained GPU pressure, but lower resolution in
+		# measured steps. Geometry, shadows, textures and HUD remain intact.
+		_set_render_scale(maxf(MIN_SCALE, _render_scale - SCALE_STEP_DOWN))
+	elif average_frame_ms <= RECOVER_AVERAGE_MS and slow_frame_ratio <= 0.05:
+		# Recover more slowly than we downscale to avoid visible oscillation.
+		_set_render_scale(minf(MAX_SCALE, _render_scale + SCALE_STEP_UP))
 	_reset_window()
 
 func _set_render_scale(value: float) -> void:
