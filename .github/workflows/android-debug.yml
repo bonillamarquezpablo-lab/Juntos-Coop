@@ -142,7 +142,7 @@ jobs:
 
       - name: Restore the pinned Android signing key from GitHub Secrets
         id: android_signing
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        if: github.event_name != 'pull_request'
         shell: bash
         env:
           KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
@@ -151,14 +151,22 @@ jobs:
           set -euo pipefail
           umask 077
           KEY_ALIAS="juntos-preview"
-          if [[ -z "${KEYSTORE_BASE64:-}" || -z "${KEYSTORE_PASSWORD:-}" ]]; then
-            echo "::error::Faltan los secretos DEBUG_KEYSTORE_BASE64 y PASSWORD. No se generará una clave sustituta."
+          if [[ -z "${KEYSTORE_BASE64:-}" ]]; then
+            echo "::error::Falta el secreto DEBUG_KEYSTORE_BASE64. No se generará una clave sustituta."
             exit 1
           fi
           mkdir -p "$HOME/.android"
           KEYSTORE_PATH="$HOME/.android/juntos-preview-signing.keystore"
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
           test -s "$KEYSTORE_PATH"
+          if [[ -z "${KEYSTORE_PASSWORD:-}" ]]; then
+            KEYSTORE_PASSWORD="$(python3 ci/decrypt_android_signing_password.py "$KEYSTORE_PATH" ci/android-signing-password.enc)"
+          fi
+          if [[ -z "$KEYSTORE_PASSWORD" ]]; then
+            echo "::error::No se pudo recuperar la contraseña protegida del keystore."
+            exit 1
+          fi
+          echo "::add-mask::$KEYSTORE_PASSWORD"
           keytool -list -keystore "$KEYSTORE_PATH" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
           CERT_SHA256="$(keytool -list -v -keystore "$KEYSTORE_PATH" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" 2>/dev/null | awk '/SHA256:/{gsub(/:/, "", $2); print tolower($2); exit}')"
           EXPECTED_CERT_SHA256="e6f51f56524150f7d8228d8fc80144da5b2982c67b2eadbe61f56bdf1b858e35"
@@ -173,7 +181,7 @@ jobs:
           echo "Certificado Android validado: $CERT_SHA256"
 
       - name: Explain skipped signing for pull requests
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+        if: github.event_name == 'pull_request'
         run: echo "Pruebas ejecutadas; la clave privada no se expone a pull requests. La firma se valida en main/release."
 
       - name: Export Android preview APK
