@@ -150,15 +150,15 @@ func _build_level() -> void:
 	var ground_material := _material(Color("#b2c5a5"), 0.94)
 	ground_material.albedo_texture = _build_ground_texture()
 	ground_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	ground_material.uv1_scale = Vector3(22.0, 22.0, 1.0)
+	ground_material.uv1_scale = Vector3(38.0, 38.0, 1.0)
 	var path_material := _material(Color("#b8a987"), 0.88)
 	path_material.albedo_texture = _build_path_texture()
 	path_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	path_material.uv1_scale = Vector3(13.0, 13.0, 1.0)
+	path_material.uv1_scale = Vector3(24.0, 24.0, 1.0)
 	var forest_floor_material := _material(Color("#718b5b"), 0.95)
 	forest_floor_material.albedo_texture = ground_material.albedo_texture
 	forest_floor_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	forest_floor_material.uv1_scale = Vector3(22.0, 10.0, 1.0)
+	forest_floor_material.uv1_scale = Vector3(36.0, 18.0, 1.0)
 	var stone_material := _material(Color("#64747b"), 0.84)
 	var gold_material := _material(Color("#edbd55"), 0.34, 0.58)
 	var gate_material := _material(Color("#79523b"), 0.82)
@@ -186,7 +186,7 @@ func _build_level() -> void:
 	for side_index: int in range(2):
 		var side := -1.0 if side_index == 0 else 1.0
 		var rail_name := "SideRailLeft" if side_index == 0 else "SideRailRight"
-		_add_box(Vector3(side * 7.3, 0.55, -22.0), Vector3(0.32, 1.1, 56.0), trim_material, false, rail_name)
+		_build_side_fence(side, rail_name)
 	_build_lantern_caps(gold_material)
 
 	_add_label("JUNTOS", Vector3(0.0, 2.5, 5.2), 1.25, Color("#fff0c8"))
@@ -319,9 +319,9 @@ func _build_environment() -> void:
 	light.shadow_enabled = true
 	# Keep the two-cascade mobile path, but preserve more detail around the
 	# player and reduce shadow acne on the low-poly ground and character.
-	light.shadow_blur = 0.58
-	light.shadow_bias = 0.020
-	light.shadow_normal_bias = 1.65
+	light.shadow_blur = 0.72
+	light.shadow_bias = 0.026
+	light.shadow_normal_bias = 1.35
 	_sun_light = light
 	# Keep the mobile-friendly two-cascade shadow setup, concentrating the
 	# useful range around the playable route and softening its far transition.
@@ -362,9 +362,9 @@ func _build_environment() -> void:
 	environment.sky = sky
 	# Sky illumination lifts shadows without flattening the direction of the sun.
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_energy = 0.25
-	environment.ambient_light_color = Color("#a4ada8")
-	environment.ambient_light_sky_contribution = 0.30
+	environment.ambient_light_energy = 0.28
+	environment.ambient_light_color = Color("#b0b4a8")
+	environment.ambient_light_sky_contribution = 0.34
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	environment.tonemap_exposure = 0.78
 	environment.tonemap_white = 1.34
@@ -488,7 +488,7 @@ func _update_day_night() -> void:
 	_sky_material.ground_bottom_color = ground_bottom
 	_sky_material.ground_horizon_color = ground_horizon.lerp(Color("#765447"), dusk_mix)
 	_environment.ambient_light_color = Color("#52627a").lerp(Color("#aab8c0"), daylight).lerp(Color("#d59a76"), dusk_mix)
-	_environment.ambient_light_energy = lerpf(0.10, 0.25, daylight)
+	_environment.ambient_light_energy = lerpf(0.12, 0.28, daylight)
 	_environment.fog_light_color = _sky_material.sky_horizon_color
 
 func _smooth_transition(edge_start: float, edge_end: float, value: float) -> float:
@@ -496,36 +496,75 @@ func _smooth_transition(edge_start: float, edge_end: float, value: float) -> flo
 	return t * t * (3.0 - 2.0 * t)
 
 func _build_grass_banks() -> void:
-	# Thousands of small blades share a single MultiMesh draw call. A minimal
-	# vertex wind keeps the banks alive while avoiding per-blade scene nodes.
-	var grass_mesh := CylinderMesh.new()
-	grass_mesh.top_radius = 0.006
-	grass_mesh.bottom_radius = 0.052
-	grass_mesh.height = 0.38
-	grass_mesh.radial_segments = 4
-	grass_mesh.rings = 2
+	# Each MultiMesh instance is a small clump of three crossed, tapered blades
+	# rather than a single four-sided spike. The same draw-call count now gives
+	# a fuller silhouette and more natural wind response along the path.
+	var grass_vertices := PackedVector3Array()
+	var grass_normals := PackedVector3Array()
+	var grass_uvs := PackedVector2Array()
+	var grass_indices := PackedInt32Array()
+	var blade_heights: Array[float] = [0.0, 0.15, 0.31, 0.44]
+	var blade_widths: Array[float] = [0.052, 0.043, 0.023, 0.0015]
+	for blade_index: int in range(3):
+		var blade_angle := TAU * float(blade_index) / 3.0
+		var blade_direction := Vector3(cos(blade_angle), 0.0, sin(blade_angle))
+		var blade_side := Vector3(-blade_direction.z, 0.0, blade_direction.x)
+		var blade_normal := blade_side.cross(Vector3.UP).normalized()
+		for segment: int in range(3):
+			var t0 := float(segment) / 3.0
+			var t1 := float(segment + 1) / 3.0
+			var bend0 := 0.065 * t0 * t0
+			var bend1 := 0.065 * t1 * t1
+			var center0 := blade_direction * bend0 + Vector3.UP * blade_heights[segment]
+			var center1 := blade_direction * bend1 + Vector3.UP * blade_heights[segment + 1]
+			var base_vertex := grass_vertices.size()
+			grass_vertices.append(center0 - blade_side * blade_widths[segment])
+			grass_vertices.append(center0 + blade_side * blade_widths[segment])
+			grass_vertices.append(center1 - blade_side * blade_widths[segment + 1])
+			grass_vertices.append(center1 + blade_side * blade_widths[segment + 1])
+			for _vertex_index: int in range(4):
+				grass_normals.append(blade_normal)
+			grass_uvs.append(Vector2(0.0, t0))
+			grass_uvs.append(Vector2(1.0, t0))
+			grass_uvs.append(Vector2(0.0, t1))
+			grass_uvs.append(Vector2(1.0, t1))
+			grass_indices.append_array(PackedInt32Array([
+				base_vertex, base_vertex + 1, base_vertex + 2,
+				base_vertex + 2, base_vertex + 1, base_vertex + 3
+			]))
+
+	var grass_mesh := ArrayMesh.new()
+	var grass_arrays: Array = []
+	grass_arrays.resize(Mesh.ARRAY_MAX)
+	grass_arrays[Mesh.ARRAY_VERTEX] = grass_vertices
+	grass_arrays[Mesh.ARRAY_NORMAL] = grass_normals
+	grass_arrays[Mesh.ARRAY_TEX_UV] = grass_uvs
+	grass_arrays[Mesh.ARRAY_INDEX] = grass_indices
+	grass_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, grass_arrays)
 
 	var grass_shader := Shader.new()
 	grass_shader.code = """
 shader_type spatial;
 render_mode cull_disabled;
 void vertex() {
-	float height_mask = clamp(VERTEX.y / 0.38 + 0.5, 0.0, 1.0);
-	float phase = TIME * 1.15 + float(INSTANCE_ID) * 0.31;
-	VERTEX.x += sin(phase) * 0.035 * height_mask;
-	VERTEX.z += cos(phase * 0.83) * 0.018 * height_mask;
+	float height_mask = clamp(VERTEX.y / 0.44, 0.0, 1.0);
+	float phase = TIME * 0.92 + float(INSTANCE_ID) * 0.31;
+	float wind_wave = sin(phase + VERTEX.y * 2.8 + UV.x * 0.7);
+	VERTEX.x += wind_wave * 0.043 * height_mask;
+	VERTEX.z += cos(phase * 0.81 + VERTEX.y * 2.1) * 0.026 * height_mask;
 }
 void fragment() {
-	float height_mask = clamp(VERTEX.y / 0.38 + 0.5, 0.0, 1.0);
-	vec3 lower = vec3(0.23, 0.36, 0.17);
-	vec3 upper = vec3(0.52, 0.68, 0.34);
-	ALBEDO = mix(lower, upper, height_mask) * COLOR.rgb;
-	ROUGHNESS = 0.98;
+	float height_mask = clamp(UV.y, 0.0, 1.0);
+	float edge_light = smoothstep(0.0, 0.20, min(UV.x, 1.0 - UV.x));
+	vec3 lower = vec3(0.16, 0.27, 0.13);
+	vec3 upper = vec3(0.43, 0.59, 0.29);
+	ALBEDO = mix(lower, upper, height_mask) * COLOR.rgb * (0.94 + edge_light * 0.06);
+	ROUGHNESS = 0.96;
 }
 """
 	var grass_material := ShaderMaterial.new()
 	grass_material.shader = grass_shader
-	grass_mesh.material = grass_material
+	grass_mesh.surface_set_material(0, grass_material)
 
 	var grass_multimesh := MultiMesh.new()
 	grass_multimesh.transform_format = MultiMesh.TRANSFORM_3D
@@ -543,13 +582,14 @@ void fragment() {
 		var z_position := rng.randf_range(-50.0, 7.5)
 		var scale_value := rng.randf_range(0.65, 1.40)
 		var angle := rng.randf_range(0.0, TAU)
-		var basis := Basis(Vector3.UP, angle).scaled(Vector3(scale_value, scale_value, scale_value))
+		var lean := rng.randf_range(-0.10, 0.10)
+		var basis := Basis(Vector3.UP, angle).rotated(Vector3.FORWARD, lean).scaled(Vector3(scale_value, scale_value, scale_value))
 		grass_multimesh.set_instance_transform(
 			index,
-			Transform3D(basis, Vector3(x_position, 0.19 * scale_value, z_position))
+			Transform3D(basis, Vector3(x_position, 0.02, z_position))
 		)
-		var green_variation := rng.randf_range(0.88, 1.10)
-		grass_multimesh.set_instance_color(index, Color(0.96, green_variation, 0.84, 1.0))
+		var green_variation := rng.randf_range(0.84, 1.12)
+		grass_multimesh.set_instance_color(index, Color(0.96, green_variation, 0.88, 1.0))
 
 	var grass_instance := MultiMeshInstance3D.new()
 	grass_instance.name = "GrassBanks"
@@ -947,7 +987,7 @@ func _build_forest_edges() -> void:
 	trunk_mesh.top_radius = 0.105
 	trunk_mesh.bottom_radius = 0.205
 	trunk_mesh.height = 3.15
-	trunk_mesh.radial_segments = 10
+	trunk_mesh.radial_segments = 12
 	var trunk_material := _material(Color.WHITE, 0.96)
 	trunk_material.vertex_color_use_as_albedo = true
 	trunk_mesh.material = trunk_material
@@ -955,8 +995,8 @@ func _build_forest_edges() -> void:
 	var broadleaf_mesh := SphereMesh.new()
 	broadleaf_mesh.radius = 1.0
 	broadleaf_mesh.height = 1.85
-	broadleaf_mesh.radial_segments = 16
-	broadleaf_mesh.rings = 10
+	broadleaf_mesh.radial_segments = 24
+	broadleaf_mesh.rings = 14
 	var broadleaf_material := _material(Color.WHITE, 0.94)
 	broadleaf_material.vertex_color_use_as_albedo = true
 	broadleaf_mesh.material = broadleaf_material
@@ -965,8 +1005,8 @@ func _build_forest_edges() -> void:
 	pine_mesh.top_radius = 0.0
 	pine_mesh.bottom_radius = 0.95
 	pine_mesh.height = 2.25
-	pine_mesh.radial_segments = 11
-	pine_mesh.rings = 3
+	pine_mesh.radial_segments = 18
+	pine_mesh.rings = 4
 	var pine_material := _material(Color.WHITE, 0.96)
 	pine_material.vertex_color_use_as_albedo = true
 	pine_mesh.material = pine_material
@@ -1122,13 +1162,13 @@ func _build_forest_edges() -> void:
 func _build_ground_texture() -> Texture2D:
 	if is_instance_valid(_ground_texture):
 		return _ground_texture
-	_ground_texture = WorldAssetCache.get_surface_texture("ground", Color("#e0dbc9"), 20261209, 0.22)
+	_ground_texture = WorldAssetCache.get_surface_texture("ground", Color("#e0dbc9"), 20261209, 0.30)
 	return _ground_texture
 
 func _build_path_texture() -> Texture2D:
 	if is_instance_valid(_path_texture):
 		return _path_texture
-	_path_texture = WorldAssetCache.get_surface_texture("path", Color("#ead8bd"), 20261211, 0.19)
+	_path_texture = WorldAssetCache.get_surface_texture("path", Color("#ead8bd"), 20261211, 0.25)
 	return _path_texture
 
 
@@ -1158,7 +1198,7 @@ func _build_open_world(ground_material: StandardMaterial3D, path_material: Stand
 	var camp_material := _material(Color("#bba98a"), 0.92)
 	camp_material.albedo_texture = _build_path_texture()
 	camp_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	camp_material.uv1_scale = Vector3(34.0, 34.0, 1.0)
+	camp_material.uv1_scale = Vector3(58.0, 58.0, 1.0)
 	var mountain_floor := _material(Color("#85847c"), 0.92)
 	var shore_material := _material(Color("#d7c49b"), 0.94)
 	var depths_floor := _material(Color("#4b5553"), 0.94)
@@ -1214,6 +1254,50 @@ func _add_world_route(start: Vector3, finish: Vector3, width: float, material: M
 		node_name
 	)
 	route.rotation.y = atan2(direction.x, direction.z)
+
+func _build_side_fence(side: float, node_name: String) -> Node3D:
+	# Replace the two tall opaque slabs with low open timber rails. The posts and
+	# beams remain instanced, so sight lines improve without a large draw-call cost.
+	var fence_root := Node3D.new()
+	fence_root.name = node_name
+	fence_root.position = Vector3(0.0, 0.0, -22.0)
+	var timber_material := _material(Color("#8d7452"), 0.88)
+	var post_mesh := CylinderMesh.new()
+	post_mesh.top_radius = 0.065
+	post_mesh.bottom_radius = 0.085
+	post_mesh.height = 0.90
+	post_mesh.radial_segments = 9
+	post_mesh.material = timber_material
+	var posts := MultiMesh.new()
+	posts.transform_format = MultiMesh.TRANSFORM_3D
+	posts.mesh = post_mesh
+	posts.instance_count = 15
+	for post_index: int in range(posts.instance_count):
+		var local_z := -28.0 + float(post_index) * 4.0
+		posts.set_instance_transform(
+			post_index,
+			Transform3D(Basis.IDENTITY, Vector3(side * 7.3, 0.46, local_z))
+		)
+	var post_instance := MultiMeshInstance3D.new()
+	post_instance.name = "FencePosts"
+	post_instance.multimesh = posts
+	fence_root.add_child(post_instance)
+
+	var rail_mesh := BoxMesh.new()
+	rail_mesh.size = Vector3(0.16, 0.13, 56.0)
+	rail_mesh.material = timber_material
+	var rails := MultiMesh.new()
+	rails.transform_format = MultiMesh.TRANSFORM_3D
+	rails.mesh = rail_mesh
+	rails.instance_count = 2
+	rails.set_instance_transform(0, Transform3D(Basis.IDENTITY, Vector3(side * 7.3, 0.28, 0.0)))
+	rails.set_instance_transform(1, Transform3D(Basis.IDENTITY, Vector3(side * 7.3, 0.72, 0.0)))
+	var rail_instance := MultiMeshInstance3D.new()
+	rail_instance.name = "FenceRails"
+	rail_instance.multimesh = rails
+	fence_root.add_child(rail_instance)
+	add_child(fence_root)
+	return fence_root
 
 func _build_central_camp() -> void:
 	# Three shelter silhouettes and a lit fire make the hub readable from the
@@ -1310,7 +1394,7 @@ func _build_forest_grove() -> void:
 	trunk_mesh.top_radius = 0.16
 	trunk_mesh.bottom_radius = 0.24
 	trunk_mesh.height = 4.0
-	trunk_mesh.radial_segments = 9
+	trunk_mesh.radial_segments = 12
 	var trunk_material := _material(Color.WHITE, 0.98)
 	trunk_material.vertex_color_use_as_albedo = true
 	trunk_mesh.material = trunk_material
@@ -1318,8 +1402,8 @@ func _build_forest_grove() -> void:
 	var crown_mesh := SphereMesh.new()
 	crown_mesh.radius = 1.0
 	crown_mesh.height = 1.9
-	crown_mesh.radial_segments = 12
-	crown_mesh.rings = 7
+	crown_mesh.radial_segments = 20
+	crown_mesh.rings = 12
 	var crown_material := _material(Color.WHITE, 0.96)
 	crown_material.vertex_color_use_as_albedo = true
 	crown_mesh.material = crown_material
@@ -1371,6 +1455,7 @@ func _build_forest_grove() -> void:
 			continue
 		var scale_value := rng.randf_range(0.82, 1.38)
 		var tree_position := Vector3(x_position, 0.0, z_position)
+		var tree_shape_variation := rng.randf_range(0.90, 1.12)
 		var trunk_collision_shape := CylinderShape3D.new()
 		trunk_collision_shape.radius = 0.24 * scale_value
 		trunk_collision_shape.height = 4.0 * scale_value
@@ -1872,8 +1957,8 @@ func _build_forest_understory() -> void:
 	var shrub_mesh := SphereMesh.new()
 	shrub_mesh.radius = 0.78
 	shrub_mesh.height = 1.2
-	shrub_mesh.radial_segments = 8
-	shrub_mesh.rings = 5
+	shrub_mesh.radial_segments = 16
+	shrub_mesh.rings = 10
 	var shrub_material := _material(Color.WHITE, 0.98)
 	shrub_material.vertex_color_use_as_albedo = true
 	shrub_mesh.material = shrub_material
