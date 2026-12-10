@@ -2,15 +2,15 @@
 
 ## Objetivo
 
-Los APK de vista previa de JUNTOS usan el mismo identificador de aplicación y deben conservar la misma clave privada entre compilaciones. Android solo permite actualizar una instalación cuando coinciden el identificador de paquete y el certificado firmante (salvo mecanismos especiales de rotación que aquí no se han configurado).
+Los APK de vista previa de JUNTOS deben conservar el mismo identificador de aplicación `com.juntoscoop.game.preview` y la misma clave privada entre compilaciones. Android solo permite actualizar una instalación cuando coinciden el identificador de paquete y el certificado firmante (salvo mecanismos especiales de rotación que aquí no se han configurado).
 
 **Nuevo certificado permanente de JUNTOS Preview:** SHA-256 `e6f51f56524150f7d8228d8fc80144da5b2982c67b2eadbe61f56bdf1b858e35`. Alias: `juntos-preview`. La clave privada es nueva porque la clave efímera generada en la PR #7 no se puede recuperar desde el APK ni desde los registros.
 
 El workflow no crea claves automáticamente, no usa una caché como fuente de verdad y falla antes de exportar si falta la clave o el certificado no coincide. Así se evita publicar accidentalmente un APK firmado con otra identidad.
 
-## Migración única desde 0.8.1 y 0.8.2
+## Migración sin desinstalar desde 0.8.1/0.8.2/0.8.5
 
-Las claves temporales anteriores no se han podido recuperar. El nuevo certificado `e6f51f56524150f7d8228d8fc80144da5b2982c67b2eadbe61f56bdf1b858e35` no puede actualizar las instalaciones firmadas con `f8cacb...` o `ead0af...`. Para instalar 0.8.3 por primera vez, hay que desinstalar la versión anterior y después instalar el nuevo APK. Esto puede borrar el perfil/progreso local de esa instalación. A partir de 0.8.3, las siguientes builds conservarán la misma identidad mientras no se pierda el secreto.
+Las claves temporales de las primeras builds no se han podido recuperar. El certificado permanente actual `e6f51f56524150f7d8228d8fc80144da5b2982c67b2eadbe61f56bdf1b858e35` no puede actualizar una instalación antigua que conserva el certificado temporal. Para evitar pedir al usuario que desinstale la aplicación y pierda potencialmente el perfil local, la versión 0.8.6 cambia el identificador Android de `com.juntoscoop.game.preview.motion` a `com.juntoscoop.game.preview`. Android la trata como una segunda aplicación: la anterior permanece instalada con todos sus datos y la nueva puede instalarse en paralelo. El perfil privado no se copia automáticamente entre ambas. Las versiones posteriores deben conservar `com.juntoscoop.game.preview` y el certificado permanente indicado arriba.
 
 ## Secretos obligatorios del repositorio
 
@@ -62,4 +62,4 @@ Verificar que el SHA256 del certificado sea exactamente el indicado arriba. El a
 
 ## Alcance
 
-Esta configuración corresponde al APK Android de vista previa `com.juntoscoop.game.preview.motion`, no a una clave de publicación de Google Play. La clave privada se entrega fuera del repositorio y debe conservarse en al menos dos copias cifradas. GitHub Actions la recibe únicamente mediante el secreto `DEBUG_KEYSTORE_BASE64`; la contraseña se recupera mediante un sobre cifrado e íntegro ligado a ese mismo keystore. La firma de producción debe tener su propio keystore/upload key y secretos separados. La firma de iOS usa certificados y perfiles Apple independientes.
+Esta configuración corresponde al APK Android de vista previa `com.juntoscoop.game.preview`, no a una clave de publicación de Google Play. La clave privada se entrega fuera del repositorio y debe conservarse en al menos dos copias cifradas. GitHub Actions la recibe únicamente mediante el secreto `DEBUG_KEYSTORE_BASE64`; la contraseña se recupera mediante un sobre cifrado e íntegro ligado a ese mismo keystore. La firma de producción debe tener su propio keystore/upload key y secretos separados. La firma de iOS usa certificados y perfiles Apple independientes.
