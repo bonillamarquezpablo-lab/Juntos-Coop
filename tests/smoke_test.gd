@@ -568,7 +568,7 @@ func _run_tests() -> void:
 	var hud: GameHUD = main.get("hud") as GameHUD
 	_expect(player.collision_layer == PhysicsLayers.PLAYER, "El jugador debe usar una capa física propia.")
 	_expect(player.collision_mask == PhysicsLayers.WORLD, "El jugador debe colisionar con el mundo, no con el otro avatar.")
-	_expect(player.safe_margin >= 0.03 and player.max_slides >= 12, "El cuerpo debe tener margen y pasos de resolución suficientes para no atravesar obstáculos.")
+	_expect(absf(player.safe_margin - 0.030) < 0.001 and player.max_slides >= 12, "El cuerpo debe tener margen y pasos de resolución suficientes para no atravesar obstáculos.")
 	var physical_ground := world.get_node_or_null("WorldGround") as StaticBody3D
 	_expect(is_instance_valid(physical_ground) and physical_ground.collision_layer == PhysicsLayers.WORLD, "El suelo debe pertenecer a la capa física del mundo.")
 	var saved_collision_transform := player.global_transform
