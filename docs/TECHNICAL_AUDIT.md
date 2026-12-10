@@ -1,6 +1,6 @@
 # Auditoría técnica actual de Juntos
 
-Base auditada: Juntos 0.8.11 integrada en `main`; cumbres, estructuras y cadencia ambiental 0.8.12 en validación.
+Base auditada: Juntos 0.8.12 integrada en `main`; despeje volumétrico de cámara 0.8.13 en validación.
 Fecha de actualización: 10 de diciembre de 2026.
 Esta es una revisión del código de la rama, no una certificación de publicación.
 
@@ -33,6 +33,13 @@ Esta es una revisión del código de la rama, no una certificación de publicaci
 - Las tiendas del campamento usan un casco cónico de cinco lados con una única colisión simple por tienda. La base del mirador y el fuste del faro usan cilindros físicos.
 - El ciclo de 30 minutos mantiene su duración y fase; el refresco del cielo/ambiente se fija en 0,5 s (2 Hz) mediante una constante comprobable. No se cambia la frecuencia de simulación física ni la animación del mundo.
 - No se alteran las mallas visibles, vegetación, luces, materiales ni sombras; solo se añaden formas físicas y se corrige la cadencia de actualización ambiental.
+
+## Cámara con despeje volumétrico — 0.8.13
+
+- La antigua consulta por rayo no tenía anchura y podía permitir que la cámara atravesara esquinas y troncos por clipping lateral. Se sustituye por ShapeCast3D con SphereShape3D de radio 0,18 m, colisión WORLD, un resultado máximo y margen 0,04 m.
+- La consulta sigue muestreándose a intervalos de 75 ms, excluye el cuerpo del jugador y se actualiza de forma inmediata en cada muestra. Esto acota el coste frente a ejecutarla en todos los fotogramas.
+- La cámara se contrae con una respuesta acelerada cuando aparece una obstrucción y conserva una recuperación interpolada cuando se despeja. Se mantiene la misma lente, sensibilidad, offset, eje invertido y movimiento relativo a cámara.
+- La CI valida tipo, radio, máscara, margen y presupuesto de resultados; el comportamiento visual en esquinas estrechas debe comprobarse en un dispositivo real.
 
 ## Mejoras de rendimiento y comportamiento — 0.8.0
 
