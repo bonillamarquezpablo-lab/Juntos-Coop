@@ -288,8 +288,10 @@ func _build_environment() -> void:
 	light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	# Keep the established 38 m mobile shadow budget; improve edge softness
 	# and nearby contrast instead of expanding the shadow-map coverage.
-	light.directional_shadow_max_distance = 44.0
-	light.directional_shadow_split_1 = 0.24
+	# Keep the 38 m total range to protect shadow-map texel density.
+	# Give the first cascade a little more of that budget for crisp nearby detail.
+	light.directional_shadow_max_distance = 38.0
+	light.directional_shadow_split_1 = 0.34
 	light.directional_shadow_fade_start = 0.82
 	add_child(light)
 
@@ -332,14 +334,17 @@ func _build_environment() -> void:
 	# continues to be tone-mapped for SDR displays.
 	environment.glow_enabled = true
 	environment.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
-	environment.glow_intensity = 0.22
-	environment.glow_strength = 0.48
-	environment.glow_hdr_threshold = 1.12
+	# Mobile has a narrower internal luminance range; use the documented
+	# 0.9 threshold and 1.5 intensity, with low pyramid weights to keep the
+	# visible halo tight around emissive pads, lanterns and water highlights.
+	environment.glow_intensity = 1.5
+	environment.glow_strength = 1.15
+	environment.glow_hdr_threshold = 0.9
 	environment.glow_hdr_luminance_cap = 4.5
 	environment.glow_hdr_scale = 1.0
-	environment.set_glow_level(2, 0.48)
-	environment.set_glow_level(3, 0.16)
-	environment.set_glow_level(4, 0.035)
+	environment.set_glow_level(2, 0.20)
+	environment.set_glow_level(3, 0.06)
+	environment.set_glow_level(4, 0.015)
 	# Use the live procedural sky for reflections outside local probes so
 	# highlights track the day/night cycle without per-frame probe captures.
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
