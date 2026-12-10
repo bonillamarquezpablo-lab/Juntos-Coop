@@ -176,8 +176,40 @@ func get_local_ipv4_addresses() -> PackedStringArray:
 		addresses.append(address)
 	return addresses
 
+func _reset_session_state() -> void:
+	_connection_attempt += 1
+	_connection_pending = false
+	_pending_room_code = ""
+	_authenticated_peers.clear()
+	_pending_auth_peers.clear()
+	_server_room_code = ""
+	_peer = null
+	_mode = &""
+	_active = false
+
 func shutdown(show_status: bool = true) -> void:
-	# Finish any older close before replacing the MultiplayerPeer.
+	# Session replacement remains synchronous for host/join entry points.
+	# Graceful close is an explicit opt-in via shutdown_gracefully().
+	if _closing_peer != null:
+		if multiplayer.multiplayer_peer == _closing_peer:
+			multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+		_closing_peer.close()
+		_closing_peer = null
+		_intentional_shutdown = false
+
+	var previous_peer := _peer
+	_reset_session_state()
+	if previous_peer != null:
+		if multiplayer.multiplayer_peer == previous_peer:
+			multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+		previous_peer.close()
+	elif not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer):
+		multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+
+	if show_status:
+		status_changed.emit("Desconectado.")
+
+func shutdown_gracefully(show_status: bool = true) -> void:
 	if _closing_peer != null:
 		if multiplayer.multiplayer_peer == _closing_peer:
 			multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
@@ -195,16 +227,7 @@ func shutdown(show_status: bool = true) -> void:
 	if can_close_gracefully:
 		previous_websocket_peer = (previous_peer as WebSocketMultiplayerPeer).get_peer(1)
 
-	_connection_attempt += 1
-	_connection_pending = false
-	_pending_room_code = ""
-	_authenticated_peers.clear()
-	_pending_auth_peers.clear()
-	_server_room_code = ""
-	_peer = null
-	_mode = &""
-	_active = false
-
+	_reset_session_state()
 	if can_close_gracefully:
 		_intentional_shutdown = true
 		_closing_peer = previous_peer as WebSocketMultiplayerPeer
