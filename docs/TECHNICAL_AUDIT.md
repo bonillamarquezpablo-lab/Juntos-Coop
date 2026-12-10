@@ -43,6 +43,14 @@ Esta es una revisión del código de la rama, no una certificación de publicaci
 - Iluminación: actualización de cielo/ambiente del ciclo de día reducida a 2 Hz; en un ciclo de 30 minutos, el paso de 0,5 s no produce saltos perceptibles. Se mantiene una sola luz direccional con dos cascadas dinámicas; se recalibran contraste ambiental, energía solar y suavidad de sombra.
 - La CI cubre el comportamiento de sprint por toque y la cadencia de zancada. No mide GPU ni FPS reales de un dispositivo físico.
 
+## Ajustes móviles — 0.8.5
+
+- CORRER ahora es un Button nativo en modo toggle. La interfaz GUI recibe el toque Android/iOS y emite `toggled`; ya no depende de convertir coordenadas de pantalla en un hit-test manual.
+- La animación aplica seguimiento amortiguado a pelvis, torso, cabeza, hombros y codos. El IK de piernas y la fase por distancia real se mantienen.
+- Las sombras solares siguen activas en dos cascadas, con alcance de 38 m. Copas de árboles y sotobosque instanciados no proyectan sombras; troncos y elementos principales mantienen la iluminación dinámica.
+- El ciclo de cielo/ambiente se actualiza a 1 Hz en vez de 2 Hz. El ciclo de 30 minutos permanece sin cambios.
+- La CI prueba el estado toggle y la velocidad de carrera; verifica el presupuesto de sombras. No sustituye una medición de GPU/FPS en el Galaxy S26 Ultra ni en dispositivos de gama baja.
+
 ## Limitaciones importantes
 
 - **Visuales:** el personaje continúa siendo un rig geométrico provisional. El mundo es procedural/low-poly: el bosque usa 480 troncos con copas compuestas, 720 arbustos y 32 troncos caídos; las estribaciones agrupan 160 rocas, la costa 104 parches de espuma y la cueva 34 formaciones superiores y 34 inferiores. No es fotorrealista.

@@ -63,7 +63,7 @@ func _process(delta: float) -> void:
 	_day_cycle_elapsed = fposmod(_day_cycle_elapsed + delta, DAY_CYCLE_SECONDS)
 	_environment_update_remaining -= delta
 	if _environment_update_remaining <= 0.0:
-		_environment_update_remaining = 0.50
+		_environment_update_remaining = 1.0
 		_update_day_night()
 
 func _physics_process(delta: float) -> void:
@@ -228,7 +228,10 @@ func _build_environment() -> void:
 	# Keep the mobile-friendly two-cascade shadow setup, concentrating the
 	# useful range around the playable route and softening its far transition.
 	light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	light.directional_shadow_max_distance = 44.0
+	# Keep both cascades tightly around the shoulder camera; the 38 m range
+	# retains readable character and nearby terrain shadows while reducing
+	# the shadow-map footprint on mobile GPUs.
+	light.directional_shadow_max_distance = 38.0
 	light.directional_shadow_split_1 = 0.28
 	light.directional_shadow_fade_start = 0.80
 	add_child(light)
@@ -800,11 +803,13 @@ func _build_forest_edges() -> void:
 	var broadleaf_instance := MultiMeshInstance3D.new()
 	broadleaf_instance.name = "ForestCanopies"
 	broadleaf_instance.multimesh = broadleaf_crowns
+	broadleaf_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(broadleaf_instance)
 
 	var pine_instance := MultiMeshInstance3D.new()
 	pine_instance.name = "ForestConiferTiers"
 	pine_instance.multimesh = pine_tiers
+	pine_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(pine_instance)
 
 	var rock_mesh := SphereMesh.new()
@@ -1129,11 +1134,13 @@ func _build_forest_grove() -> void:
 	var crown_instance := MultiMeshInstance3D.new()
 	crown_instance.name = "ForestRegionCanopies"
 	crown_instance.multimesh = crowns
+	crown_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(crown_instance)
 
 	var cluster_instance := MultiMeshInstance3D.new()
 	cluster_instance.name = "ForestCanopyClusters"
 	cluster_instance.multimesh = crown_clusters
+	cluster_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(cluster_instance)
 
 	# One oversized ancient oak gives the region a readable destination.
@@ -1464,6 +1471,7 @@ func _build_forest_understory() -> void:
 	var shrub_instance := MultiMeshInstance3D.new()
 	shrub_instance.name = "ForestUnderstory"
 	shrub_instance.multimesh = shrubs
+	shrub_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(shrub_instance)
 
 	# Fallen trunks add scale cues and a sense of age without obstructing play.

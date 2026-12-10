@@ -16,11 +16,9 @@ var _jump_pending: bool = false
 var jump_held: bool = false
 var _jump_touch_index: int = -1
 var _move_touch_index: int = -1
-var _sprint_touch_index: int = -1
 var _camera_touch_index: int = -1
 var _camera_last_position: Vector2 = Vector2.ZERO
 var _jump_mouse_active: bool = false
-var _sprint_mouse_active: bool = false
 var _camera_mouse_active: bool = false
 var _status_label: Label
 var _run_label: Label
@@ -189,8 +187,13 @@ func _ready() -> void:
 	_sprint_button.add_theme_color_override("font_color", Color("#fff1d2"))
 	_sprint_button.add_theme_stylebox_override("normal", _sprint_style(false))
 	_sprint_button.add_theme_stylebox_override("hover", _sprint_style(true))
-	_sprint_button.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sprint_button.add_theme_stylebox_override("pressed", _sprint_style(true))
+	# Let Godot's native Button handle Android touch-up/touch-down and mouse input.
+	# The old hand-written hit test could miss taps after viewport/canvas scaling.
+	_sprint_button.toggle_mode = true
+	_sprint_button.mouse_filter = Control.MOUSE_FILTER_STOP
 	_sprint_button.focus_mode = Control.FOCUS_NONE
+	_sprint_button.toggled.connect(_on_sprint_button_toggled)
 	_root.add_child(_sprint_button)
 
 	_build_pause_panel()
@@ -218,24 +221,11 @@ func _input(event: InputEvent) -> void:
 			if not touch.pressed or touch.canceled:
 				_release_jump_touch(touch.index)
 			get_viewport().set_input_as_handled()
-		elif touch.index == _sprint_touch_index:
-			if not touch.pressed or touch.canceled:
-				_sprint_touch_index = -1
-			get_viewport().set_input_as_handled()
 		elif touch.index == _camera_touch_index:
 			if not touch.pressed or touch.canceled:
 				_camera_touch_index = -1
 			get_viewport().set_input_as_handled()
 		elif touch.pressed and not touch.canceled:
-			# Sprint and jump buttons take priority over the movement stick.
-			# This matters on narrow screens where the anchored controls can overlap.
-			if _sprint_touch_index == -1 and is_instance_valid(_sprint_button):
-				var sprint_position := _sprint_button.make_canvas_position_local(touch.position)
-				if Rect2(Vector2.ZERO, _sprint_button.size).has_point(sprint_position):
-					_sprint_touch_index = touch.index
-					_toggle_sprint()
-					get_viewport().set_input_as_handled()
-					return
 			if _jump_touch_index == -1:
 				var jump_position := _jump_button.make_canvas_position_local(touch.position)
 				if Rect2(Vector2.ZERO, _jump_button.size).has_point(jump_position):
@@ -278,16 +268,9 @@ func _input(event: InputEvent) -> void:
 					_press_jump()
 					get_viewport().set_input_as_handled()
 					return
-				var sprint_position := _sprint_button.make_canvas_position_local(mouse_button.position)
-				if Rect2(Vector2.ZERO, _sprint_button.size).has_point(sprint_position):
-					_sprint_mouse_active = true
-					_toggle_sprint()
-					get_viewport().set_input_as_handled()
 			elif not mouse_button.pressed:
 				if _jump_mouse_active:
 					_release_jump_mouse()
-				if _sprint_mouse_active:
-					_sprint_mouse_active = false
 				get_viewport().set_input_as_handled()
 		elif mouse_button.button_index == MOUSE_BUTTON_RIGHT:
 			if mouse_button.pressed and not _camera_mouse_active and _is_camera_touch_position(mouse_button.position):
@@ -322,11 +305,13 @@ func _set_sprint_active(active: bool) -> void:
 	_sprint_button.add_theme_stylebox_override("normal", _sprint_style(active))
 	_sprint_button.add_theme_stylebox_override("hover", _sprint_style(active))
 	_sprint_button.add_theme_stylebox_override("pressed", _sprint_style(active))
+	_sprint_button.set_pressed_no_signal(active)
 
-func _toggle_sprint() -> void:
-	# Mobile sprint is a tap-to-toggle action, not a hold requirement.
-	# A quick tap therefore enables running until the next tap or pause/reset.
-	_set_sprint_active(not sprint_active)
+func _on_sprint_button_toggled(active: bool) -> void:
+	if is_paused:
+		_set_sprint_active(false)
+		return
+	_set_sprint_active(active)
 
 func _press_jump() -> void:
 	if is_paused:
@@ -518,10 +503,8 @@ func _clear_control_state() -> void:
 	jump_held = false
 	_jump_touch_index = -1
 	_move_touch_index = -1
-	_sprint_touch_index = -1
 	_camera_touch_index = -1
 	_jump_mouse_active = false
-	_sprint_mouse_active = false
 	_camera_mouse_active = false
 	_set_sprint_active(false)
 	if is_instance_valid(_jump_button):

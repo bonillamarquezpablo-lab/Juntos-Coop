@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.8.5 — Controles nativos, animación y coste de sombras (build 24)
+- Sustituye la detección manual del botón CORRER por un botón nativo de alternancia de Godot. Android/iOS reciben el toque por el sistema GUI; el sprint permanece activo al levantar el dedo y se desactiva con otro toque.
+- Añade seguimiento amortiguado del torso, pelvis, cabeza, hombros y codos para separar el movimiento de cadera, pecho y brazos y reducir la rigidez del rig procedural.
+- Conserva las zancadas ligadas al desplazamiento real y el IK de apoyo; la mejora es secundaria y no cambia la cápsula física ni el movimiento de red.
+- Reduce el alcance de las dos cascadas solares a 38 m alrededor de la cámara y desactiva la proyección de sombras de copas y sotobosque instanciados. Los troncos, el terreno y los elementos principales mantienen sombras dinámicas.
+- Reduce a 1 Hz la actualización del cielo y la iluminación ambiental del ciclo de 30 minutos, sin cambiar la duración del día ni retirar la iluminación dinámica.
+- Añade regresiones para la ruta nativa del botón de sprint, velocidad de carrera, transiciones del rig y presupuesto de sombras.
+- No se eliminan mecánicas ni se reduce la densidad de vegetación. El personaje sigue siendo provisional y procedural; para animación de nivel de producción se necesita un modelo GLB con esqueleto y clips profesionales.
+
 ## 0.8.4 — Controles, animación y luz móvil (build 23)
 - Convierte CORRER en un interruptor táctil: un toque activa el sprint y otro lo desactiva; soltar el dedo ya no cancela la carrera.
 - Prioriza los botones de acción sobre el joystick al resolver toques, evitando que el stick capture el botón de sprint en pantallas estrechas.
