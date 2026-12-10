@@ -1,6 +1,6 @@
 # Auditoría técnica actual de Juntos
 
-Base auditada: Juntos 0.8.8 en `main`; limpieza/física cooperativa 0.8.9 y colisión de bosque 0.8.10 en ramas de trabajo.
+Base auditada: Juntos 0.8.10 integrada en `main`; colisiones naturales agrupadas 0.8.11 en validación.
 Fecha de actualización: 10 de diciembre de 2026.
 Esta es una revisión del código de la rama, no una certificación de publicación.
 
@@ -15,10 +15,17 @@ Esta es una revisión del código de la rama, no una certificación de publicaci
 - **Resultado de nivel:** cronómetro autoritativo de sesión, mejor marca local, cantidad de recuerdos y rango mostrado en el HUD.
 - **Ajustes:** sensibilidad del joystick y respuesta de la cámara, persistentes.
 - **Control de jugador:** joystick, salto de altura variable, aceleración/frenada, gravedad, coyote time, buffer de salto, apoyo en pendientes y locomoción procedural; los avatares remotos también evalúan su animación a partir del movimiento replicado.
-- **Mundo:** escena continua de 1.200 × 1.200 m con campamento central y cuatro regiones; suelo único con colisión, rutas visuales, 480 árboles, 720 arbustos, roble antiguo, 38 cumbres, rocas de estribación, rampa/mirador, océano, espuma, faro, cueva y galería. El recorrido cooperativo conserva obstáculo móvil, dos pulsadores, puerta, tres recuerdos, checkpoints y meta.
+- **Mundo:** escena continua de 1.200 × 1.200 m con campamento central y cuatro regiones; suelo único con colisión, rutas visuales, 480 árboles, 720 arbustos, roble antiguo, 38 cumbres, 160 rocas de estribación, 64 rocas de costa, rampa/mirador, océano, espuma, faro, cueva y galería. El recorrido cooperativo conserva obstáculo móvil, dos pulsadores, puerta, tres recuerdos, checkpoints y meta.
 - **Cooperación:** anfitrión LAN, cliente LAN y transporte cliente/servidor WebSocket con código privado y sala de dos jugadores.
 - **Telemetría:** FPS, media/P50/P95/máximo de frame time, objetos, draw calls, primitivas y memoria.
 - **Android:** workflow de CI importa, prueba, exporta y valida APK arm64.
+
+## Colisiones naturales — 0.8.10 y 0.8.11
+
+- En 0.8.10, los 480 troncos del bosque y el tronco del roble antiguo se aproximan mediante una única malla cóncava estática de bajo detalle.
+- En 0.8.11, los 28 árboles de borde y 18 rocas de camino, las 160 rocas de montaña y 64 piedras de costa se agrupan en un único collider estático por conjunto.
+- Cada cuerpo usa layer WORLD y mask PLAYER. Las copas, hierba, arbustos y troncos caídos siguen sin colisión para no bloquear el paso ni añadir miles de contactos.
+- Se mantienen los MultiMeshes, el número de instancias y la geometría visual. La CI verifica recursos y máscaras; el ajuste de contactos y navegación todavía requiere prueba en móviles físicos.
 
 ## Mejoras de rendimiento y comportamiento — 0.8.0
 
