@@ -340,8 +340,12 @@ func update_motion(
 	# are essential to convincing body weight shifts.
 	var body := get_parent() as CharacterBody3D
 	var world_velocity := Vector3.ZERO
+	var vertical_velocity := 0.0
 	if is_instance_valid(body):
 		world_velocity = Vector3(body.velocity.x, 0.0, body.velocity.z)
+		vertical_velocity = body.velocity.y
+	var rising_balance := clampf(vertical_velocity / 8.0, 0.0, 1.0)
+	var falling_balance := clampf(-vertical_velocity / 10.0, 0.0, 1.0)
 	var local_velocity := Basis(Vector3.UP, -facing_yaw) * world_velocity
 	var local_acceleration := Vector3.ZERO
 	if _has_velocity_sample:
@@ -431,6 +435,9 @@ func update_motion(
 	var pelvis_drop := 0.045 * double_support * gait
 	var side_sway := sin(_phase) * lerpf(0.016, 0.030, run_weight) * gait
 	var air_pitch := -0.19 if is_jumping else 0.15 if is_falling else 0.0
+	# The arms react to real vertical momentum: the jump opens the chest,
+	# while a falling body reaches wider to prepare for the landing response.
+	var air_reach := (0.035 + rising_balance * 0.04 + falling_balance * 0.16) * air_amount
 	var braking_counterbalance := braking_amount * 0.065 + _stop_amount * 0.11
 	var turn_weight := _turn_blend
 	var idle_head_look := (
@@ -539,26 +546,26 @@ func update_motion(
 	var shoulder_roll_wave := sin(_phase + 0.3) * 0.090 * gait
 	var shoulder_twist_wave := sin(_phase * 0.52 + 0.8) * 0.065 * gait
 	var left_shoulder_target := Vector3(
-		-right_step * arm_swing * gait - 0.22 * air_amount - 0.10 * jump_anticipation + braking_amount * 0.08 + _stop_amount * 0.09,
+		-right_step * arm_swing * gait - 0.22 * air_amount - air_reach * 0.65 - 0.10 * jump_anticipation + braking_amount * 0.08 + _stop_amount * 0.09,
 		shoulder_twist_wave + turn_weight * 0.055,
-		-0.085 - turn_weight * 0.095 - 0.22 * air_amount + lateral_lean * 0.36 + shoulder_roll_wave - shoulder_breath * 0.30 - _landing_amount * 0.045
+		-0.085 - turn_weight * 0.095 - 0.22 * air_amount - air_reach * 0.75 + lateral_lean * 0.36 + shoulder_roll_wave - shoulder_breath * 0.30 - _landing_amount * 0.045
 	)
 	var right_shoulder_target := Vector3(
-		-left_step * arm_swing * gait - 0.22 * air_amount - 0.10 * jump_anticipation + braking_amount * 0.08 + _stop_amount * 0.09,
+		-left_step * arm_swing * gait - 0.22 * air_amount - air_reach * 0.65 - 0.10 * jump_anticipation + braking_amount * 0.08 + _stop_amount * 0.09,
 		-shoulder_twist_wave - turn_weight * 0.055,
-		0.085 - turn_weight * 0.095 + 0.22 * air_amount + lateral_lean * 0.36 - shoulder_roll_wave + shoulder_breath * 0.30 + _landing_amount * 0.045
+		0.085 - turn_weight * 0.095 + 0.22 * air_amount + air_reach * 0.75 + lateral_lean * 0.36 - shoulder_roll_wave + shoulder_breath * 0.30 + _landing_amount * 0.045
 	)
 	# Slower shoulder follow lets the clavicles and upper arms trail the chest
 	# slightly, instead of snapping into a mirrored mechanical swing.
 	_left_shoulder.rotation = _left_shoulder.rotation.lerp(left_shoulder_target, 1.0 - exp(-delta * 8.5))
 	_right_shoulder.rotation = _right_shoulder.rotation.lerp(right_shoulder_target, 1.0 - exp(-delta * 8.5))
 	var left_elbow_target := Vector3(
-		-0.40 - 0.78 * right_lift * gait - 0.07 * run_weight * gait - 0.34 * air_amount - 0.28 * _landing_amount,
+		-0.40 - 0.78 * right_lift * gait - 0.07 * run_weight * gait - 0.34 * air_amount - falling_balance * 0.09 - 0.28 * _landing_amount,
 		0.12 * right_step * gait + sin(_phase * 0.52 + 0.2) * 0.035 * gait,
 		-0.045 - turn_weight * 0.055
 	)
 	var right_elbow_target := Vector3(
-		-0.40 - 0.78 * left_lift * gait - 0.07 * run_weight * gait - 0.34 * air_amount - 0.28 * _landing_amount,
+		-0.40 - 0.78 * left_lift * gait - 0.07 * run_weight * gait - 0.34 * air_amount - falling_balance * 0.09 - 0.28 * _landing_amount,
 		0.12 * left_step * gait - sin(_phase * 0.52 + 0.2) * 0.035 * gait,
 		0.045 - turn_weight * 0.055
 	)
@@ -569,12 +576,12 @@ func update_motion(
 	# changing the collision capsule or the established limb lengths.
 	var wrist_secondary := sin(_phase * 2.0 + 0.65) * 0.026 * gait
 	var left_wrist_target := Vector3(
-		0.10 + right_step * 0.22 * gait - hit_roll * 0.25 + run_weight * 0.055 + wrist_secondary,
+		0.10 + right_step * 0.22 * gait - hit_roll * 0.25 + run_weight * 0.055 - falling_balance * 0.055 + wrist_secondary,
 		sin(_phase * 0.52 + 0.4) * 0.045 * gait,
 		-0.085 - turn_weight * 0.045 + shoulder_roll_wave * 0.35
 	)
 	var right_wrist_target := Vector3(
-		0.10 + left_step * 0.22 * gait + hit_roll * 0.25 + run_weight * 0.055 - wrist_secondary,
+		0.10 + left_step * 0.22 * gait + hit_roll * 0.25 + run_weight * 0.055 - falling_balance * 0.055 - wrist_secondary,
 		-sin(_phase * 0.52 + 0.4) * 0.045 * gait,
 		0.085 - turn_weight * 0.045 - shoulder_roll_wave * 0.35
 	)
