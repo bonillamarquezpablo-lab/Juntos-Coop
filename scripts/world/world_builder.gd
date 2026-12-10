@@ -10,6 +10,7 @@ const HEART_POSITIONS: Array[Vector3] = [Vector3(4.0, 0.85, -4.5), Vector3(-4.0,
 
 const MAP_WORLD_SIZE: float = 1200.0
 const DAY_CYCLE_SECONDS: float = 1800.0
+const ENVIRONMENT_REFRESH_INTERVAL_SECONDS: float = 0.5
 const INITIAL_DAY_PHASE: float = 0.36
 const FOREST_CENTER: Vector2 = Vector2(-270.0, -220.0)
 const MOUNTAIN_CENTER: Vector2 = Vector2(270.0, -300.0)
@@ -63,7 +64,7 @@ func _process(delta: float) -> void:
 	_day_cycle_elapsed = fposmod(_day_cycle_elapsed + delta, DAY_CYCLE_SECONDS)
 	_environment_update_remaining -= delta
 	if _environment_update_remaining <= 0.0:
-		_environment_update_remaining = 0.5
+		_environment_update_remaining = ENVIRONMENT_REFRESH_INTERVAL_SECONDS
 		_update_day_night()
 
 func _physics_process(delta: float) -> void:
@@ -305,6 +306,9 @@ func _build_environment() -> void:
 
 func get_day_cycle_phase() -> float:
 	return fposmod(_day_cycle_elapsed / DAY_CYCLE_SECONDS + INITIAL_DAY_PHASE, 1.0)
+
+func get_environment_refresh_interval() -> float:
+	return ENVIRONMENT_REFRESH_INTERVAL_SECONDS
 
 func set_day_cycle_phase(normalized_phase: float) -> void:
 	# Deterministic phase control supports scripted sequences and regression tests.
