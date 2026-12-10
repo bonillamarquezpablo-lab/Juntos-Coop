@@ -149,7 +149,7 @@ jobs:
           ANDROID_SIGNING_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEYSTORE_PASSWORD }}
           ANDROID_SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_SIGNING_KEY_ALIAS }}
           ANDROID_SIGNING_CERT_SHA256: ${{ vars.ANDROID_SIGNING_CERT_SHA256 }}
-          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
           missing=()
@@ -160,7 +160,7 @@ jobs:
           done
 
           if (("${#missing[@]}" > 0)); then
-            if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            if [[ "$EVENT_NAME" == "pull_request" ]]; then
               echo "::warning::No se genera APK firmado: faltan los secretos/variable de firma estable."
               printf 'Configuración pendiente: %s\n' "${missing[*]}"
               exit 0
@@ -253,7 +253,7 @@ jobs:
           VERSION="$("$APKANALYZER" manifest version-name build/Juntos-debug.apk)"
           VERSION_CODE="$("$APKANALYZER" manifest version-code build/Juntos-debug.apk)"
 
-          readarray -t PRESET_VERSION < <(python3 - <<'PY'
+          PRESET_VALUES="$(python3 - <<'PY'
           from pathlib import Path
 
           content = Path("export_presets.cfg").read_text(encoding="utf-8")
@@ -273,8 +273,8 @@ jobs:
           print(setting("version/code"))
           PY
           )
-          EXPECTED_VERSION="${PRESET_VERSION[0]}"
-          EXPECTED_VERSION_CODE="${PRESET_VERSION[1]}"
+          EXPECTED_VERSION="$(printf '%s\\n' "$PRESET_VALUES" | sed -n '1p')"
+          EXPECTED_VERSION_CODE="$(printf '%s\\n' "$PRESET_VALUES" | sed -n '2p')"
 
           printf 'applicationId=%s\nminSdk=%s\ntargetSdk=%s\nversion=%s\nversionCode=%s\nsignerSha256=%s\n' \
             "$APP_ID" "$MIN_SDK" "$TARGET_SDK" "$VERSION" "$VERSION_CODE" "$ACTUAL_SIGNER" | tee build/apk-metadata.txt
