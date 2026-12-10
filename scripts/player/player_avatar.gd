@@ -226,6 +226,20 @@ func _physics_process(delta: float) -> void:
 	var previous_position := global_position
 	_wall_escape_cooldown = maxf(_wall_escape_cooldown - delta, 0.0)
 	move_and_slide()
+	# Remove only the velocity component that points into the contacted wall.
+	# Tangential motion is preserved, so the player slides along fences, trunks
+	# and rocks instead of storing a full-speed push that feels sticky on release.
+	if is_on_wall():
+		var horizontal_wall_normal := get_wall_normal()
+		horizontal_wall_normal.y = 0.0
+		if horizontal_wall_normal.length_squared() > 0.01:
+			horizontal_wall_normal = horizontal_wall_normal.normalized()
+			var resolved_horizontal := Vector3(velocity.x, 0.0, velocity.z)
+			var inward_speed := resolved_horizontal.dot(horizontal_wall_normal)
+			if inward_speed < 0.0:
+				resolved_horizontal -= horizontal_wall_normal * inward_speed
+				velocity.x = resolved_horizontal.x
+				velocity.z = resolved_horizontal.z
 	# The local visual rig is independent from the network body, but it must
 	# follow the resolved physics transform before foot planting/IK is updated.
 	_visual_root.global_position = global_position
