@@ -129,10 +129,17 @@ func _run_tests() -> void:
 	_expect(InventoryService.get_count(&"memory_fragment") == 2, "El inventario debe reconstruirse a partir de los recuerdos sincronizados.")
 	_expect(int(ObjectiveTracker.get_objective(&"collect_memories").get("progress", 0)) == 2, "El snapshot debe reconstruir el progreso del objetivo de recuerdos.")
 	_expect(bool(ObjectiveTracker.get_objective(&"activate_gate").get("completed", false)), "El snapshot debe restaurar el objetivo de puerta abierta.")
+	main.call("apply_score_pickup", 0, 10)
+	_expect(int(main.get("_score_points")) == 10, "Recoger una ficha durante una partida debe sumar diez puntos.")
+	_expect(not (world.get("score_pickups")[0] as Area3D).visible, "La ficha recogida debe desaparecer en la sesión.")
+	main.call("apply_score_pickup", 0, 10)
+	_expect(int(main.get("_score_points")) == 10, "Una ficha no puede volver a puntuar si ya se recogió.")
 	main.call("apply_game_snapshot", false, PackedInt32Array(), false)
 	_expect(not bool(main.get("_gate_open")), "Un snapshot nuevo debe poder cerrar la puerta.")
 	_expect(int(world.call("get_visible_hearts")) == 3, "Un snapshot vacío debe restaurar los tres coleccionables.")
 	_expect(InventoryService.get_count(&"memory_fragment") == 0, "Un snapshot vacío debe limpiar el inventario de recuerdos.")
+	_expect(int(main.get("_score_points")) == 0, "Un snapshot de partida nueva debe restaurar un marcador vacío.")
+	_expect(world.get_visible_score_pickups() == world.SCORE_PICKUP_POSITIONS.size(), "Un snapshot vacío debe reponer todas las fichas de puntuación.")
 
 	# Disconnect recovery must keep the surviving player, inventory and collected
 	# progress, and a delayed exit from the old avatar must not erase a rejoin.
@@ -532,12 +539,13 @@ func _run_tests() -> void:
 	_expect(InventoryService.get_count(&"memory_fragment") == 0, "Una partida nueva debe empezar con el inventario vacío.")
 	_expect(ObjectiveTracker.get_active_objective().get("id") == &"collect_memories", "La práctica individual debe iniciar con el objetivo de recuperar recuerdos.")
 	var run_hud: GameHUD = main.get("hud") as GameHUD
-	run_hud.call("update_run_status", 65.0, 1, 2, 59.0)
+	run_hud.call("update_run_status", 65.0, 1, 2, 59.0, 40)
 	var run_status: Label = run_hud.get("_run_label") as Label
-	_expect(run_status.text.contains("01:05") and run_status.text.contains("00:59"), "El HUD debe mostrar el tiempo de la partida y el récord.")
-	run_hud.call("show_victory", 65.0, 2, 3, 59.0, "PLATA")
+	_expect(run_status.text.contains("01:05") and run_status.text.contains("00:59") and run_status.text.contains("40"), "El HUD debe mostrar tiempo, récord y puntuación.")
+	run_hud.call("show_victory", 65.0, 2, 3, 59.0, "PLATA", 40)
 	_expect(run_hud.get("_status_label").text.contains("PLATA"), "La pantalla de resultado debe mostrar el rango obtenido.")
 	_expect(run_hud.get("_objective_label").text.contains("2/3"), "La pantalla de resultado debe mostrar cuántos coleccionables se consiguieron.")
+	_expect(run_hud.get("_objective_label").text.contains("40"), "La pantalla de resultado debe mostrar la puntuación final.")
 
 	_expect(is_instance_valid(main.get("main_camera")), "La cámara de juego debe estar disponible.")
 	var camera_obstruction_cast := main.get("_camera_shapecast") as ShapeCast3D
