@@ -96,7 +96,7 @@ func _run_tests() -> void:
 	if not bool(world.get("is_world_ready")):
 		await world.world_ready
 	_expect(bool(world.get("is_world_ready")), "La partida no debe habilitarse hasta que el mundo haya terminado de prepararse.")
-	_expect(main.get_node_or_null("WorldPreparationOverlay") == null, "La pantalla de preparación debe desaparecer cuando el mundo está listo.")
+	_expect(main.get("_startup_overlay") == null, "La pantalla de preparación debe ocultarse cuando el mundo está listo.")
 	var cache_probe := AssetCache.load_or_build_texture("ci_smoke_probe", Callable(self, "_build_cache_probe_texture"))
 	_expect(is_instance_valid(cache_probe) and cache_probe.get_width() == 128, "La caché debe crear y guardar una textura de prueba válida.")
 	var cache_hits_before := int(AssetCache.get_cache_stats().get("hits", 0))
