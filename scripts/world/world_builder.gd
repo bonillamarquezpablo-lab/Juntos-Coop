@@ -1440,15 +1440,15 @@ func _build_forest_grove() -> void:
 	oak_trunk.material_override = _material(Color("#67513b"), 0.98)
 	oak_trunk.position.y = 7.5
 	landmark.add_child(oak_trunk)
-	trunk_collision_faces.append_array(
-		_build_frustum_collision_faces(
-			landmark.position + Vector3(0.0, 7.5, 0.0),
-			1.8,
-			0.85,
-			15.0,
-			12
-		)
-	)
+	# Use a simple convex cylinder for the ancient oak trunk. It is more
+	# reliable for CharacterBody3D contacts than a narrow concave frustum and
+	# prevents the landmark trunk from being passed through at oblique angles.
+	landmark.add_child(_create_cylinder_static_collision(
+		"AncientOakTrunkCollision",
+		1.8,
+		15.0,
+		Vector3(0.0, 7.5, 0.0)
+	))
 	var oak_crown_mesh := SphereMesh.new()
 	oak_crown_mesh.radius = 10.0
 	oak_crown_mesh.height = 15.0
