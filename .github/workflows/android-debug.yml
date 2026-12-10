@@ -184,7 +184,7 @@ jobs:
           set -euo pipefail
           BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.1"
           SIGNATURE_REPORT="$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs build/Juntos-debug.apk)"
-          printf '%s\\n' "$SIGNATURE_REPORT"
+          printf '%s\n' "$SIGNATURE_REPORT"
           APK_CERT_SHA256="$(awk -F': ' '/certificate SHA-256 digest:/{print tolower($2); exit}' <<< "$SIGNATURE_REPORT" | tr -d ':')"
           EXPECTED_CERT_SHA256="ead0af2b65030c0724054e1000eb0b1df3caa4ad460d715e15b702fe95d6dca7"
           test "$APK_CERT_SHA256" = "$EXPECTED_CERT_SHA256" || { echo "::error::El APK ha sido firmado con un certificado distinto al fijado."; exit 1; }
