@@ -146,6 +146,10 @@ jobs:
           test "$CLIENT_TWO_STATUS" -eq 0
           grep -q "JUNTOS_ONLINE_TEST: PASS" "$CLIENT_ONE_LOG"
           grep -q "JUNTOS_ONLINE_TEST: PASS" "$CLIENT_TWO_LOG"
+          grep -q "JUNTOS_NETWORK_CLOSE: CLEAN" "$CLIENT_ONE_LOG"
+          grep -q "JUNTOS_NETWORK_CLOSE: CLEAN" "$CLIENT_TWO_LOG"
+          grep -q "JUNTOS_NETWORK_CLOSE: PASS" "$CLIENT_ONE_LOG"
+          grep -q "JUNTOS_NETWORK_CLOSE: PASS" "$CLIENT_TWO_LOG"
 
       - name: Restore the pinned Android signing key from GitHub Secrets
         id: android_signing
