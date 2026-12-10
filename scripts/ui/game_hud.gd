@@ -513,16 +513,23 @@ func update_inventory(snapshot: Dictionary) -> void:
 	if is_instance_valid(_healing_button):
 		_healing_button.visible = herbs > 0 and (not is_instance_valid(_health_bar) or _health_bar.value < _health_bar.max_value)
 
-func update_run_status(elapsed_seconds: float, checkpoint_id: int, collectibles_found: int, best_time_seconds: float) -> void:
+func update_run_status(
+	elapsed_seconds: float,
+	checkpoint_id: int,
+	collectibles_found: int,
+	best_time_seconds: float,
+	score_points: int = 0
+) -> void:
 	if not is_instance_valid(_run_label):
 		return
 	var current_text := _format_run_time(elapsed_seconds)
 	var best_text := _format_run_time(best_time_seconds) if best_time_seconds > 0.0 else "--:--"
-	_run_label.text = "Tiempo %s · Récord %s · Punto %d · Recuerdos %d/3" % [
+	_run_label.text = "Tiempo %s · Récord %s · Punto %d · Recuerdos %d/3 · Puntos %d" % [
 		current_text,
 		best_text,
 		checkpoint_id,
-		collectibles_found
+		collectibles_found,
+		maxi(score_points, 0)
 	]
 
 func show_victory(
