@@ -2,7 +2,7 @@ name: Android debug APK
 
 on:
   push:
-    branches: [main, feat/persistent-gameplay-foundation, "release/**"]
+    branches: [main, feat/persistent-gameplay-foundation, "release/**", "fix/android-signing-pinned-certificate"]
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
