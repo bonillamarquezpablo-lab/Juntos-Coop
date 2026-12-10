@@ -1,3 +1,11 @@
+## 0.8.15 — Construcción escalonada del mundo
+
+- WorldBuilder retrasa el inicio de la generación hasta que la escena raíz haya podido crear la interfaz de carga.
+- La construcción del mundo cede fotogramas entre regiones y dentro de los lotes mayores de árboles, arbustos, picos, rocas, costa y hierba.
+- La UI recibe porcentajes de etapa y no muestra el menú hasta la señal world_build_completed.
+- Los tests de integración y el cliente online esperan el estado de mundo listo.
+- Esto reduce picos de trabajo de arranque; no significa que la generación ocurra en GPU/worker threads ni garantiza más FPS. Medir dispositivos reales antes de aceptar el resultado de rendimiento.
+
 # Auditoría técnica
 
 ## 0.8.14 — Caché persistente del mundo
