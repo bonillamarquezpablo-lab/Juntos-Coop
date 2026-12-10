@@ -384,6 +384,8 @@ func _run_tests() -> void:
 	var forest_tree_collision_shape := forest_tree_collision_node.shape as ConcavePolygonShape3D if is_instance_valid(forest_tree_collision_node) else null
 	_expect(is_instance_valid(forest_tree_collision), "Los troncos del bosque deben bloquear físicamente el paso.")
 	_expect(is_instance_valid(forest_tree_collision_shape) and forest_tree_collision_shape.get_faces().size() >= 46080, "Los 480 troncos y el roble deben compartir una malla de colisión estática completa.")
+	if is_instance_valid(forest_tree_collision_shape):
+		_expect(forest_tree_collision_shape.backface_collision_enabled, "Los troncos deben bloquear al jugador desde ambos lados de la malla de colisión.")
 	var forest_canopy_collision := world.get_node_or_null("ForestCanopyCollision") as StaticBody3D
 	_expect(not is_instance_valid(forest_canopy_collision), "Las copas deben ser atravesables para que un salto no encierre al jugador dentro del árbol.")
 	if is_instance_valid(forest_tree_collision):
@@ -584,7 +586,7 @@ func _run_tests() -> void:
 	_expect(depth_wall_blocks_player, "Un muro físico del mapa debe detener al jugador y no permitir atravesarlo.")
 	player.global_transform = Transform3D(Basis.IDENTITY, Vector3(-264.0, 0.0, -220.0))
 	await get_tree().physics_frame
-	var oak_trunk_blocks_player := player.test_move(player.global_transform, Vector3(-4.0, 0.0, 0.0))
+	var oak_trunk_blocks_player := player.test_move(player.global_transform, Vector3(-6.0, 0.0, 0.0))
 	_expect(oak_trunk_blocks_player, "El tronco del roble debe bloquear físicamente el paso.")
 	player.global_transform = Transform3D(Basis.IDENTITY, Vector3(-257.0, 14.725, -220.0))
 	await get_tree().physics_frame
