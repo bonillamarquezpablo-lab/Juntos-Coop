@@ -692,12 +692,15 @@ func _spawn_player(data: Variant) -> Node:
 	players[peer_id] = player
 	if peer_id == _get_local_peer_id():
 		local_player = player
-	player.tree_exited.connect(_on_player_tree_exited.bind(peer_id))
+	player.tree_exited.connect(_on_player_tree_exited.bind(peer_id, player))
 	return player
 
-func _on_player_tree_exited(peer_id: int) -> void:
-	players.erase(peer_id)
-	if _get_local_peer_id() == peer_id:
+func _on_player_tree_exited(peer_id: int, exited_player: PlayerAvatar) -> void:
+	# A delayed tree_exited signal from an old avatar must not erase a newly
+	# reconnected avatar that now uses the same peer ID.
+	if players.get(peer_id) == exited_player:
+		players.erase(peer_id)
+	if local_player == exited_player and _get_local_peer_id() == peer_id:
 		local_player = null
 
 func _on_checkpoint_activated(checkpoint_id: int, respawn_position: Vector3) -> void:
