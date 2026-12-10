@@ -140,6 +140,10 @@ jobs:
           grep -q "JUNTOS_ONLINE_TEST: PASS" "$CLIENT_ONE_LOG"
           grep -q "JUNTOS_ONLINE_TEST: PASS" "$CLIENT_TWO_LOG"
 
+      - name: Guard Android signing policy against regressions
+        shell: bash
+        run: bash tests/check_android_signing_policy.sh
+
       - name: Configure the permanent Android signing key
         id: android_signing
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
