@@ -420,25 +420,37 @@ func _run_tests() -> void:
 		await get_tree().physics_frame
 	_expect(player.locomotion_speed > 1.0 and player.locomotion_speed < 4.15, "Una inclinación parcial del joystick debe producir una marcha controlada.")
 	_expect(player.animation_state == &"Walk", "La velocidad intermedia debe utilizar la animación de caminar.")
-	# The mobile sprint control is a separate hold action and must work without
-	# stealing the movement finger or changing the analog stick direction.
+	# Sprint must work as a quick tap on touchscreens: the state remains active
+	# after finger release, and a second tap disables it. It must not steal the
+	# movement finger even when the controls overlap on a narrow viewport.
 	hud.move_vector = Vector2(0.0, -0.55)
 	var sprint_touch := InputEventScreenTouch.new()
 	sprint_touch.index = 31
 	sprint_touch.pressed = true
 	sprint_touch.position = _viewport_position_for(sprint_button, sprint_button.size * 0.5)
 	hud.call("_input", sprint_touch)
-	_expect(hud.sprint_active, "Mantener CORRER debe activar el sprint del HUD.")
+	_expect(hud.sprint_active, "Tocar CORRER debe activar el sprint del HUD.")
 	for _sprint_frame in range(28):
 		await get_tree().physics_frame
 	_expect(player.locomotion_speed > 3.0, "El sprint debe aumentar la velocidad incluso con una inclinación parcial del joystick.")
-	_expect(player.animation_state == &"Run", "Mantener CORRER debe activar la carrera incluso antes de llevar el stick al máximo.")
+	_expect(player.animation_state == &"Run", "Tocar CORRER debe activar la carrera sin llevar el stick al máximo.")
 	var sprint_release := InputEventScreenTouch.new()
 	sprint_release.index = 31
 	sprint_release.pressed = false
 	sprint_release.position = _viewport_position_for(sprint_button, sprint_button.size * 0.5)
 	hud.call("_input", sprint_release)
-	_expect(not hud.sprint_active, "Soltar CORRER debe desactivar el sprint.")
+	_expect(hud.sprint_active, "Soltar el dedo no debe cancelar el sprint activado por toque.")
+	var sprint_toggle_off := InputEventScreenTouch.new()
+	sprint_toggle_off.index = 32
+	sprint_toggle_off.pressed = true
+	sprint_toggle_off.position = _viewport_position_for(sprint_button, sprint_button.size * 0.5)
+	hud.call("_input", sprint_toggle_off)
+	_expect(not hud.sprint_active, "Un segundo toque en CORRER debe desactivar el sprint.")
+	var sprint_toggle_off_release := InputEventScreenTouch.new()
+	sprint_toggle_off_release.index = 32
+	sprint_toggle_off_release.pressed = false
+	sprint_toggle_off_release.position = sprint_toggle_off.position
+	hud.call("_input", sprint_toggle_off_release)
 	hud.move_vector = Vector2(0.0, -1.0)
 	for _run_frame in range(36):
 		await get_tree().physics_frame
