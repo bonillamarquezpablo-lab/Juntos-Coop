@@ -315,11 +315,11 @@ func _build_environment() -> void:
 	light.name = "Sun"
 	light.rotation_degrees = Vector3(-42.0, -28.0, 0.0)
 	light.light_color = Color("#fff1d9")
-	light.light_energy = 0.92
+	light.light_energy = 0.88
 	light.shadow_enabled = true
 	# Keep the two-cascade mobile path, but preserve more detail around the
 	# player and reduce shadow acne on the low-poly ground and character.
-	light.shadow_blur = 0.72
+	light.shadow_blur = 0.84
 	light.shadow_bias = 0.026
 	light.shadow_normal_bias = 1.35
 	_sun_light = light
@@ -362,9 +362,9 @@ func _build_environment() -> void:
 	environment.sky = sky
 	# Sky illumination lifts shadows without flattening the direction of the sun.
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_energy = 0.28
-	environment.ambient_light_color = Color("#b0b4a8")
-	environment.ambient_light_sky_contribution = 0.34
+	environment.ambient_light_energy = 0.36
+	environment.ambient_light_color = Color("#b8bbb2")
+	environment.ambient_light_sky_contribution = 0.42
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	environment.tonemap_exposure = 0.78
 	environment.tonemap_white = 1.34
@@ -473,7 +473,7 @@ func _update_day_night() -> void:
 	var night := 1.0 - daylight
 	var dusk := 1.0 - _smooth_transition(0.04, 0.48, absf(sun_height))
 	_sun_light.light_color = Color("#fff1d9").lerp(Color("#ffad78"), dusk)
-	_sun_light.light_energy = 0.92 * daylight
+	_sun_light.light_energy = 0.88 * daylight
 	_sun_light.visible = daylight > 0.005
 	_moon_light.light_energy = 0.08 * night
 	_moon_light.visible = night > 0.08
@@ -487,8 +487,8 @@ func _update_day_night() -> void:
 	_sky_material.sky_horizon_color = sky_horizon.lerp(Color("#df875b"), dusk_mix)
 	_sky_material.ground_bottom_color = ground_bottom
 	_sky_material.ground_horizon_color = ground_horizon.lerp(Color("#765447"), dusk_mix)
-	_environment.ambient_light_color = Color("#52627a").lerp(Color("#aab8c0"), daylight).lerp(Color("#d59a76"), dusk_mix)
-	_environment.ambient_light_energy = lerpf(0.12, 0.28, daylight)
+	_environment.ambient_light_color = Color("#52627a").lerp(Color("#b8bbb2"), daylight).lerp(Color("#d59a76"), dusk_mix)
+	_environment.ambient_light_energy = lerpf(0.18, 0.36, daylight)
 	_environment.fog_light_color = _sky_material.sky_horizon_color
 
 func _smooth_transition(edge_start: float, edge_end: float, value: float) -> float:
