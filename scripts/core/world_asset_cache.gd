@@ -3,8 +3,8 @@ extends Node
 # Persistent cache for deterministic procedural textures. The cache lives in
 # the app's private user:// directory and survives normal app restarts/updates.
 const CACHE_ROOT: String = "user://cache/world"
-const CACHE_SCHEMA: int = 1
-const TEXTURE_SIZE: int = 256
+const CACHE_SCHEMA: int = 2
+const TEXTURE_SIZE: int = 512
 
 var _textures: Dictionary = {}
 var _disk_cache_hits: int = 0
@@ -109,32 +109,39 @@ func generate_surface_image(base_color: Color, seed_value: int, contrast: float)
 	# later launches read the same pixels from private app storage.
 	var broad_noise := FastNoiseLite.new()
 	broad_noise.seed = seed_value
-	broad_noise.frequency = 0.026
+	broad_noise.frequency = 0.016
 	broad_noise.fractal_octaves = 4
 	broad_noise.fractal_gain = 0.48
 	var detail_noise := FastNoiseLite.new()
 	detail_noise.seed = seed_value + 19
-	detail_noise.frequency = 0.12
+	detail_noise.frequency = 0.085
 	detail_noise.fractal_octaves = 2
 	var grain_noise := FastNoiseLite.new()
 	grain_noise.seed = seed_value + 41
-	grain_noise.frequency = 0.52
+	grain_noise.frequency = 0.62
 	var broad_image := broad_noise.get_seamless_image(TEXTURE_SIZE, TEXTURE_SIZE, false, false, 0.18, true)
 	var detail_image := detail_noise.get_seamless_image(TEXTURE_SIZE, TEXTURE_SIZE, false, false, 0.18, true)
+	var micro_noise := FastNoiseLite.new()
+	micro_noise.seed = seed_value + 73
+	micro_noise.frequency = 1.08
 	var grain_image := grain_noise.get_seamless_image(TEXTURE_SIZE, TEXTURE_SIZE, false, false, 0.18, true)
+	var micro_image := micro_noise.get_seamless_image(TEXTURE_SIZE, TEXTURE_SIZE, false, false, 0.18, true)
 	var image := Image.create(TEXTURE_SIZE, TEXTURE_SIZE, false, Image.FORMAT_RGBA8)
 	for y in range(TEXTURE_SIZE):
 		for x in range(TEXTURE_SIZE):
 			var broad := broad_image.get_pixel(x, y).r - 0.5
 			var detail := detail_image.get_pixel(x, y).r - 0.5
 			var grain := grain_image.get_pixel(x, y).r
-			var variation := broad * 0.54 + detail * 0.28 + (grain - 0.5) * 0.16
-			var shade := clampf(0.94 + variation * (1.0 + contrast), 0.63, 1.20)
+			var micro := micro_image.get_pixel(x, y).r - 0.5
+			# Keep broad soil colour variation, but add finer granular detail so
+			# the ground does not smear into large blurry patches at mobile distance.
+			var variation := broad * 0.42 + detail * 0.34 + (grain - 0.5) * 0.16 + micro * 0.12
+			var shade := clampf(0.96 + variation * (1.0 + contrast), 0.58, 1.24)
 			var fleck := 1.0
-			if grain > 0.79 and detail > 0.02:
-				fleck = 0.76
-			elif grain < 0.12 and broad < 0.0:
-				fleck = 1.08
+			if grain > 0.81 and detail > 0.015:
+				fleck = 0.72
+			elif grain < 0.10 and broad < 0.0:
+				fleck = 1.10
 			var rgb := base_color * (shade * fleck)
 			image.set_pixel(x, y, Color(rgb.r, rgb.g, rgb.b, 1.0))
 	return image

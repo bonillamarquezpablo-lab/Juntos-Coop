@@ -574,6 +574,10 @@ func _build_character() -> void:
 	var leg_material := _make_material(Color("#344a58"), 0.86)
 	var shoe_material := _make_material(Color("#e6e8df"), 0.72)
 	var detail_material := _make_material(Color("#ffe18a"), 0.5, 0.05)
+	var hair_material := _make_material(Color("#49362d"), 0.94)
+	var eye_white_material := _make_material(Color("#f4eee0"), 0.42)
+	var eye_dark_material := _make_material(Color("#392821"), 0.48)
+	var mouth_material := _make_material(Color("#92574d"), 0.78)
 
 	var pelvis := Node3D.new()
 	pelvis.name = "Pelvis"
@@ -638,12 +642,113 @@ func _build_character() -> void:
 	var head_mesh := SphereMesh.new()
 	head_mesh.radius = 0.235
 	head_mesh.height = 0.47
+	head_mesh.radial_segments = 24
+	head_mesh.rings = 16
 	head_mesh.material = skin_material
 	var head_instance := MeshInstance3D.new()
 	head_instance.name = "HeadMesh"
 	head_instance.mesh = head_mesh
 	head_instance.position.y = 0.18
 	head.add_child(head_instance)
+
+	# Small face and hair features give the procedural avatar a readable,
+	# friendly identity from the front and from the moving third-person camera.
+	var hair_cap_mesh := SphereMesh.new()
+	hair_cap_mesh.radius = 0.238
+	hair_cap_mesh.height = 0.47
+	hair_cap_mesh.radial_segments = 18
+	hair_cap_mesh.rings = 10
+	hair_cap_mesh.material = hair_material
+	var hair_cap := MeshInstance3D.new()
+	hair_cap.name = "HairCap"
+	hair_cap.mesh = hair_cap_mesh
+	hair_cap.position = Vector3(0.0, 0.355, 0.005)
+	hair_cap.scale = Vector3(1.04, 0.43, 1.04)
+	head.add_child(hair_cap)
+
+	var hair_back_mesh := SphereMesh.new()
+	hair_back_mesh.radius = 0.17
+	hair_back_mesh.height = 0.27
+	hair_back_mesh.radial_segments = 14
+	hair_back_mesh.rings = 8
+	hair_back_mesh.material = hair_material
+	var hair_back := MeshInstance3D.new()
+	hair_back.name = "HairBack"
+	hair_back.mesh = hair_back_mesh
+	hair_back.position = Vector3(0.0, 0.105, 0.075)
+	hair_back.scale = Vector3(1.0, 0.90, 0.72)
+	head.add_child(hair_back)
+
+	var ear_mesh := SphereMesh.new()
+	ear_mesh.radius = 0.052
+	ear_mesh.height = 0.10
+	ear_mesh.radial_segments = 10
+	ear_mesh.rings = 7
+	ear_mesh.material = skin_material
+	for ear_side: int in range(2):
+		var side := -1.0 if ear_side == 0 else 1.0
+		var ear := MeshInstance3D.new()
+		ear.name = "LeftEar" if ear_side == 0 else "RightEar"
+		ear.mesh = ear_mesh
+		ear.position = Vector3(side * 0.225, 0.155, 0.0)
+		ear.scale = Vector3(0.68, 0.90, 0.72)
+		head.add_child(ear)
+
+	var eye_mesh := SphereMesh.new()
+	eye_mesh.radius = 0.031
+	eye_mesh.height = 0.054
+	eye_mesh.radial_segments = 12
+	eye_mesh.rings = 8
+	eye_mesh.material = eye_white_material
+	var pupil_mesh := SphereMesh.new()
+	pupil_mesh.radius = 0.013
+	pupil_mesh.height = 0.027
+	pupil_mesh.radial_segments = 10
+	pupil_mesh.rings = 7
+	pupil_mesh.material = eye_dark_material
+	var brow_mesh := CapsuleMesh.new()
+	brow_mesh.radius = 0.012
+	brow_mesh.height = 0.072
+	brow_mesh.material = hair_material
+	for eye_side: int in range(2):
+		var side := -1.0 if eye_side == 0 else 1.0
+		var eye := MeshInstance3D.new()
+		eye.name = "LeftEye" if eye_side == 0 else "RightEye"
+		eye.mesh = eye_mesh
+		eye.position = Vector3(side * 0.077, 0.205, -0.212)
+		head.add_child(eye)
+		var pupil := MeshInstance3D.new()
+		pupil.name = "LeftPupil" if eye_side == 0 else "RightPupil"
+		pupil.mesh = pupil_mesh
+		pupil.position = Vector3(side * 0.077, 0.205, -0.239)
+		head.add_child(pupil)
+		var brow := MeshInstance3D.new()
+		brow.name = "LeftEyebrow" if eye_side == 0 else "RightEyebrow"
+		brow.mesh = brow_mesh
+		brow.rotation.z = PI * 0.5
+		brow.position = Vector3(side * 0.077, 0.255, -0.211)
+		head.add_child(brow)
+
+	var nose_mesh := SphereMesh.new()
+	nose_mesh.radius = 0.025
+	nose_mesh.height = 0.045
+	nose_mesh.radial_segments = 10
+	nose_mesh.rings = 7
+	nose_mesh.material = skin_material
+	var nose := MeshInstance3D.new()
+	nose.name = "Nose"
+	nose.mesh = nose_mesh
+	nose.position = Vector3(0.0, 0.16, -0.235)
+	head.add_child(nose)
+
+	var mouth_mesh := BoxMesh.new()
+	mouth_mesh.size = Vector3(0.060, 0.009, 0.008)
+	mouth_mesh.material = mouth_material
+	var mouth := MeshInstance3D.new()
+	mouth.name = "Mouth"
+	mouth.mesh = mouth_mesh
+	mouth.position = Vector3(0.0, 0.118, -0.219)
+	head.add_child(mouth)
 
 	var left_clavicle := _add_clavicle(spine_upper, "LeftClavicle", -1.0, accent_material)
 	var right_clavicle := _add_clavicle(spine_upper, "RightClavicle", 1.0, accent_material)

@@ -115,7 +115,7 @@ func _process(delta: float) -> void:
 		desired_camera_position += horizontal_velocity * 0.10
 		var support_normal := local_player.get_floor_normal() if local_player.is_on_floor() else Vector3.UP
 		var vertical_lead := clampf(local_player.velocity.y * 0.025, -0.10, 0.12)
-		var desired_look_target := local_player.global_position + Vector3(0.0, 1.14 + vertical_lead, 0.0)
+		var desired_look_target := local_player.global_position + Vector3(0.0, 1.28 + vertical_lead, 0.0)
 		desired_look_target += horizontal_velocity * 0.17
 		desired_look_target += (support_normal - Vector3.UP) * 0.12
 		if _camera_look_target == Vector3.ZERO:
@@ -201,9 +201,9 @@ func _camera_offset_for_yaw(camera_yaw: float, camera_pitch: float = 0.0) -> Vec
 	# Camera yaw is deliberately independent of avatar facing. Movement is
 	# transformed through this stable heading, so holding right does not create
 	# a circular path while the shoulder camera follows the character.
-	var base_elevation := atan2(5.15, 7.45)
+	var base_elevation := atan2(6.0, 7.45)
 	var elevation := clampf(base_elevation + camera_pitch, 0.35, 0.96)
-	var distance := sqrt(5.15 * 5.15 + 7.45 * 7.45)
+	var distance := sqrt(6.0 * 6.0 + 7.45 * 7.45)
 	var offset := Vector3(0.38, sin(elevation) * distance, cos(elevation) * distance)
 	return offset.rotated(Vector3.UP, camera_yaw)
 
@@ -216,7 +216,7 @@ func _on_camera_look_changed(delta: Vector2) -> void:
 func _build_camera() -> void:
 	main_camera = Camera3D.new()
 	main_camera.name = "GameCamera"
-	main_camera.position = Vector3(0.38, 5.15, 7.45)
+	main_camera.position = Vector3(0.38, 6.0, 7.45)
 	main_camera.current = true
 	main_camera.fov = 58.0
 	main_camera.near = 0.06

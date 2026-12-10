@@ -16,7 +16,7 @@ func _run_tests() -> void:
 	var cached_texture: Texture2D = WorldAssetCache.get_surface_texture(cache_key, Color("#e0dbc9"), 20261209, 0.22)
 	_expect(is_instance_valid(cached_texture), "La caché debe crear la textura procedural del terreno.")
 	if is_instance_valid(cached_texture):
-		_expect(cached_texture.get_width() == 256 and cached_texture.get_height() == 256, "La textura cacheada debe conservar su resolución completa de 256 × 256.")
+		_expect(cached_texture.get_width() == 512 and cached_texture.get_height() == 512, "La textura cacheada debe conservar su resolución completa de 512 × 512.")
 	_expect(FileAccess.file_exists(cache_path), "La textura generada debe persistir en el almacenamiento privado de la aplicación.")
 	WorldAssetCache.clear_memory_cache()
 	var disk_cached_texture: Texture2D = WorldAssetCache.get_surface_texture(cache_key, Color("#e0dbc9"), 20261209, 0.22)
@@ -259,8 +259,8 @@ func _run_tests() -> void:
 		_expect(sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "Las sombras deben usar dos cascadas para reducir trabajo en móviles.")
 		_expect(absf(sun.directional_shadow_max_distance - 38.0) < 0.1, "Las sombras deben conservar un alcance móvil moderado para proteger el detalle.")
 		_expect(absf(sun.directional_shadow_split_1 - 0.34) < 0.01, "La primera cascada debe priorizar el detalle de sombra cerca del jugador.")
-		_expect(sun.shadow_blur >= 0.50 and sun.shadow_blur <= 0.65, "Las sombras deben conservar bordes definidos con suavizado moderado.")
-		_expect(absf(sun.shadow_normal_bias - 1.65) < 0.02, "La luz solar debe usar el sesgo normal ajustado para reducir artefactos.")
+		_expect(sun.shadow_blur >= 0.65 and sun.shadow_blur <= 0.80, "Las sombras deben conservar bordes definidos con suavizado moderado.")
+		_expect(absf(sun.shadow_normal_bias - 1.35) < 0.02, "La luz solar debe usar el sesgo normal ajustado para reducir artefactos.")
 		_expect(sun.light_energy > 0.85 and sun.light_color.r > sun.light_color.b, "La luz principal debe conservar un tono cálido de exterior.")
 		_expect(sun.shadow_blur > 0.0, "Las sombras deben tener un borde suavizado.")
 	_expect(is_instance_valid(world.get("gate_body")), "La puerta cooperativa debe existir.")
@@ -307,6 +307,13 @@ func _run_tests() -> void:
 	_expect(main.get_node_or_null("World/GrassBanks") is MultiMeshInstance3D, "La hierba debe usar una instancia agrupada para no crear miles de nodos.")
 	var grass_instance := world.get_node_or_null("GrassBanks") as MultiMeshInstance3D
 	_expect(is_instance_valid(grass_instance) and grass_instance.multimesh.instance_count >= 2500, "El entorno debe conservar una densidad visible de vegetación lateral.")
+	if is_instance_valid(grass_instance):
+		var grass_array_mesh := grass_instance.multimesh.mesh as ArrayMesh
+		_expect(is_instance_valid(grass_array_mesh) and grass_array_mesh.get_surface_count() == 1, "La hierba debe usar una malla agrupada de hojas cruzadas.")
+		if is_instance_valid(grass_array_mesh) and grass_array_mesh.get_surface_count() == 1:
+			var grass_arrays := grass_array_mesh.surface_get_arrays(0)
+			var grass_vertices: PackedVector3Array = grass_arrays[Mesh.ARRAY_VERTEX]
+			_expect(grass_vertices.size() >= 36, "Cada mata de hierba debe conservar al menos tres hojas con forma de lámina.")
 	_expect(world.get_node_or_null("ForestBankLeft") != null and world.get_node_or_null("ForestBankRight") != null, "El camino debe integrarse visualmente con suelo de bosque a ambos lados.")
 	var natural_environment := world.get_node_or_null("WorldEnvironment") as WorldEnvironment
 	_expect(is_instance_valid(natural_environment) and natural_environment.environment.fog_enabled, "El entorno debe añadir profundidad atmosférica ligera.")
@@ -316,7 +323,7 @@ func _run_tests() -> void:
 	_expect(absf(natural_environment.environment.glow_intensity - 0.22) < 0.01, "El bloom debe ser sutil para evitar una imagen artificialmente brillante.")
 	_expect(natural_environment.environment.get_glow_level(2) <= 0.05, "El bloom debe mantener un halo muy contenido.")
 	_expect(natural_environment.environment.tonemap_exposure <= 0.80 and natural_environment.environment.tonemap_white > 1.3, "La exposición debe recuperar detalle en altas luces.")
-	_expect(natural_environment.environment.ambient_light_energy <= 0.26, "La luz ambiental debe conservar sombras con profundidad.")
+	_expect(natural_environment.environment.ambient_light_energy <= 0.29, "La luz ambiental debe conservar sombras con profundidad.")
 	_expect(natural_environment.environment.reflected_light_source == Environment.REFLECTION_SOURCE_SKY, "Los materiales deben reflejar el cielo dinámico del ciclo día/noche.")
 	_expect(int(ProjectSettings.get_setting("rendering/reflections/reflection_atlas/reflection_size.mobile", 0)) == 128, "El atlas de reflejos móvil debe limitarse a 128 píxeles para ahorrar memoria y coste de captura.")
 	var coast_probe := world.get_node_or_null("CoastReflectionProbe") as ReflectionProbe
@@ -369,7 +376,11 @@ func _run_tests() -> void:
 	for world_child in world.get_children():
 		if String(world_child.name).begins_with("SideRail"):
 			side_rail_count += 1
-			_expect(not (world_child is StaticBody3D), "Las antiguas barandillas no deben bloquear la salida lateral hacia las regiones abiertas.")
+			_expect(not (world_child is StaticBody3D), "Las vallas laterales no deben cerrar la salida hacia las regiones abiertas.")
+			var fence_posts := world_child.get_node_or_null("FencePosts") as MultiMeshInstance3D
+			var fence_rails := world_child.get_node_or_null("FenceRails") as MultiMeshInstance3D
+			_expect(is_instance_valid(fence_posts) and fence_posts.multimesh.instance_count == 15, "Cada valla debe tener postes de madera espaciados.")
+			_expect(is_instance_valid(fence_rails) and fence_rails.multimesh.instance_count == 2, "Cada valla debe conservar dos travesaños abiertos.")
 	_expect(side_rail_count == 2, "El recorrido central puede conservar sus referencias visuales sin cerrar el mundo.")
 	_expect(world.get_node_or_null("Campfire/CampfireLight") is OmniLight3D, "El campamento debe tener un fuego central iluminado.")
 	_expect(world.get_node_or_null("CampTentNorth") is Node3D and world.get_node_or_null("CampTentEast") is Node3D, "El campamento debe incluir refugios visibles.")
@@ -568,10 +579,14 @@ func _run_tests() -> void:
 		var camera_offset_forward: Vector3 = main.call("_camera_offset_for_yaw", 0.0)
 		var camera_offset_right: Vector3 = main.call("_camera_offset_for_yaw", -PI * 0.5)
 		_expect(camera_offset_forward.z > 7.0, "La cámara debe colocarse detrás del personaje cuando avanza.")
+		_expect(camera_offset_forward.y >= 5.9, "La cámara debe mantener una elevación suficiente para que el follaje no oculte tanto al personaje.")
 		_expect(camera_offset_right.x < -7.0, "La cámara debe acompañar el giro del personaje y mantenerse detrás.")
 
 	var player: PlayerAvatar = main.get("local_player") as PlayerAvatar
 	var hud: GameHUD = main.get("hud") as GameHUD
+	_expect(player.find_child("HairCap", true, false) is MeshInstance3D, "El avatar debe incluir pelo visible y no conservar una cabeza completamente lisa.")
+	_expect(player.find_child("LeftEye", true, false) is MeshInstance3D and player.find_child("RightEye", true, false) is MeshInstance3D, "El rostro del avatar debe mostrar ambos ojos.")
+	_expect(player.find_child("Nose", true, false) is MeshInstance3D and player.find_child("Mouth", true, false) is MeshInstance3D, "El rostro del avatar debe incluir detalles de nariz y boca.")
 	_expect(player.collision_layer == PhysicsLayers.PLAYER, "El jugador debe usar una capa física propia.")
 	_expect(player.collision_mask == PhysicsLayers.WORLD, "El jugador debe colisionar con el mundo, no con el otro avatar.")
 	_expect(absf(player.safe_margin - 0.030) < 0.001 and player.max_slides >= 12, "El cuerpo debe tener margen y pasos de resolución suficientes para no atravesar obstáculos.")

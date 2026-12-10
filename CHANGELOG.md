@@ -1,5 +1,16 @@
 # Cambios
 
+## 0.8.26 Android — Pulido visual del mundo y del personaje (build 45)
+- Duplica a 512 × 512 la resolución de las texturas de suelo y camino, añade una capa de grano fino y renueva la caché con esquema 2 para evitar reutilizar texturas antiguas.
+- Mejora la hierba de los márgenes: cada instancia conserva tres hojas cruzadas, afiladas y ligeramente curvadas, con movimiento de viento más orgánico; se mantienen las 2.800 matas y el mismo sistema MultiMesh.
+- Suaviza la geometría de árboles y arbustos con más detalle de malla y variación de copas, sin reducir la densidad de vegetación.
+- Sustituye los dos muros opacos del recorrido por vallas de madera abiertas, manteniendo las referencias del nivel y las rutas transitables.
+- Eleva ligeramente la cámara en tercera persona para mantener al jugador más visible entre árboles y vegetación.
+- Añade pelo, orejas, ojos, nariz y boca al personaje procedural para que deje de parecer una figura lisa y sin rostro.
+- Suaviza algo el relleno ambiental y el filtrado de sombras manteniendo las dos cascadas móviles, el HDR interno, las sombras dinámicas y la densidad visual.
+- Añade pruebas para la resolución de texturas, las hojas de hierba, las vallas y los detalles del avatar.
+- No elimina regiones, vegetación, obstáculos, controles ni funciones cooperativas.
+
 ## 0.8.25 Android — Física natural, puntuación visible, luz realista y rendimiento (build 44)
 - Corrige el atrapamiento en árboles: copas frondosas y follaje de coníferas pasan a ser geometría visual no sólida; los troncos y rocas conservan colisión física agrupada.
 - Añade una recuperación de seguridad para el jugador: si permanece bloqueado contra geometría pese al impulso de escape, vuelve a la última posición segura en suelo o al último checkpoint.
