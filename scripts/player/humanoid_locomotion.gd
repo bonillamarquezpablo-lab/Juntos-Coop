@@ -246,6 +246,9 @@ func _sync_skeleton_pose() -> void:
 	_skeleton.force_update_all_bone_transforms()
 
 func _animate_fingers(fingers: Array[Dictionary], curl: float, spread: float, delta: float, hand_side: float) -> void:
+	# Each digit follows its own delayed flex cycle. The three phalanges do not
+	# rotate as one rigid piece: proximal, middle and distal joints progressively
+	# close, while the fingers fan and relax independently during each stride.
 	for finger: Dictionary in fingers:
 		var proximal := finger.get("proximal") as Node3D
 		var middle := finger.get("middle") as Node3D
@@ -254,18 +257,35 @@ func _animate_fingers(fingers: Array[Dictionary], curl: float, spread: float, de
 			continue
 		var thumb: bool = bool(finger.get("thumb", false))
 		var digit_index := int(finger.get("index", 2))
-		var digit_profile := 1.0 + float(digit_index - 2) * 0.035
-		var proximal_target := curl * (0.68 if thumb else 1.0) * digit_profile
-		var middle_target := curl * 0.72 * digit_profile
-		var distal_target := curl * (0.42 if thumb else 0.50) * digit_profile
-		var spread_target := 0.0 if thumb else float(digit_index - 2) * spread * 0.10 * hand_side
-		proximal.rotation.x = lerpf(proximal.rotation.x, proximal_target, 1.0 - exp(-delta * 15.0))
-		proximal.rotation.z = lerpf(proximal.rotation.z, spread_target, 1.0 - exp(-delta * 12.0))
+		var digit_profile := 1.0 + float(digit_index - 2) * 0.055
+		var phase_offset := float(digit_index) * 0.83 + (0.31 if hand_side > 0.0 else -0.31)
+		var flex_wave := sin(_phase * 0.82 + phase_offset) * (0.025 + _gait_blend * 0.060)
+		var spread_wave := cos(_phase * 0.56 + phase_offset) * (0.012 + _gait_blend * 0.026)
+		var digit_curl := clampf(curl * digit_profile + flex_wave, 0.015, 1.05)
+		var proximal_target := digit_curl * (0.76 if thumb else 1.0)
+		var middle_target := digit_curl * (0.76 + 0.045 * sin(phase_offset + _phase * 0.65))
+		var distal_target := digit_curl * (0.54 + 0.055 * cos(phase_offset + _phase * 0.72))
+		var spread_target := 0.0 if thumb else (
+			float(digit_index - 2) * spread * 0.27 * hand_side + spread_wave * hand_side
+		)
+		var proximal_response := 1.0 - exp(-delta * 12.5)
+		var middle_response := 1.0 - exp(-delta * 15.0)
+		var distal_response := 1.0 - exp(-delta * 17.0)
+		proximal.rotation.x = lerpf(proximal.rotation.x, proximal_target, proximal_response)
+		proximal.rotation.z = lerpf(proximal.rotation.z, spread_target, proximal_response)
 		if thumb:
-			proximal.rotation.y = lerpf(proximal.rotation.y, -0.72 + curl * 0.12, 1.0 - exp(-delta * 11.0))
+			proximal.rotation.y = lerpf(
+				proximal.rotation.y,
+				-0.72 * hand_side + digit_curl * 0.16 * hand_side,
+				1.0 - exp(-delta * 10.5)
+			)
+		elif is_instance_valid(middle):
+			proximal.rotation.y = lerpf(proximal.rotation.y, spread_wave * hand_side * 0.35, proximal_response)
 		if is_instance_valid(middle):
-			middle.rotation.x = lerpf(middle.rotation.x, middle_target, 1.0 - exp(-delta * 16.0))
-		distal.rotation.x = lerpf(distal.rotation.x, distal_target, 1.0 - exp(-delta * 14.0))
+			middle.rotation.x = lerpf(middle.rotation.x, middle_target, middle_response)
+			middle.rotation.z = lerpf(middle.rotation.z, spread_target * 0.34, middle_response)
+		distal.rotation.x = lerpf(distal.rotation.x, distal_target, distal_response)
+		distal.rotation.z = lerpf(distal.rotation.z, spread_target * 0.16, distal_response)
 
 func update_motion(
 	delta: float,
