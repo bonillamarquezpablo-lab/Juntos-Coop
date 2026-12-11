@@ -309,7 +309,16 @@ func _build_level() -> void:
 		header_trim.mesh = header_trim_mesh
 		header_trim.position.y = 5.28 + (0.34 if trim_index == 0 else -0.34)
 		gate_header.add_child(header_trim)
-	_add_label("JUNTOS", Vector3(0.0, 5.27, -16.30), 0.34, Color("#fff0c8"))
+	var header_title := Label3D.new()
+	header_title.name = "GateHeaderTitle"
+	header_title.text = "JUNTOS"
+	header_title.position = Vector3(0.0, 0.0, 0.17)
+	header_title.font_size = 34
+	header_title.pixel_size = 0.006
+	header_title.modulate = Color("#fff0c8")
+	header_title.outline_size = 7
+	header_title.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	gate_header.add_child(header_title)
 	_add_label("PUERTA COOPERATIVA", Vector3(0.0, 5.88, -16.5), 0.24, Color("#ffe4aa"))
 
 	_add_box(Vector3(0.0, 0.22, -24.0), Vector3(3.2, 0.44, 2.2), stone_material, true, "LowStepA")
