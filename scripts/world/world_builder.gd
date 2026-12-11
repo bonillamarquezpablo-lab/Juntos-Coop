@@ -517,8 +517,8 @@ func _build_environment() -> void:
 	environment.ambient_light_color = Color("#c1c9bd")
 	environment.ambient_light_sky_contribution = 0.52
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	environment.tonemap_exposure = 0.82
-	environment.tonemap_white = 1.28
+	environment.tonemap_exposure = 0.79
+	environment.tonemap_white = 1.32
 	# HDR output to Android displays is not exposed by Godot 4.7 yet. HDR 2D
 	# upgrades the Mobile renderer's internal color buffer to RGBA16F; glow
 	# then uses only restrained highlights, while the final Android image
@@ -543,7 +543,7 @@ func _build_environment() -> void:
 	environment.adjustment_enabled = true
 	environment.adjustment_brightness = 0.97
 	environment.adjustment_contrast = 1.09
-	environment.adjustment_saturation = 0.99
+	environment.adjustment_saturation = 0.96
 	# Depth fog gives the forest a clearer foreground and a softer distant layer.
 	# Volumetric fog is intentionally avoided on the Android mobile renderer.
 	environment.fog_enabled = true
@@ -2618,7 +2618,7 @@ void vertex() {
 	float wave_a = sin((VERTEX.x + VERTEX.z * 0.42) * 0.035 + TIME * 0.66) * 0.115;
 	float wave_b = cos((VERTEX.z - VERTEX.x * 0.31) * 0.052 - TIME * 0.48) * 0.070;
 	float wave_c = sin(VERTEX.x * 0.12 + VERTEX.z * 0.085 + TIME * 1.05) * 0.018;
-	VERTEX.z += wave_a + wave_b + wave_c;
+	VERTEX.y += wave_a + wave_b + wave_c;
 }
 void fragment() {
 	vec2 surface = UV * vec2(270.0, 300.0);
@@ -2651,7 +2651,7 @@ void fragment() {
 	# The local coastal ReflectionProbe affects only the water surface. The
 	# probe capture mask deliberately excludes this layer to avoid feedback.
 	water.layers = 2
-	water.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	water.rotation_degrees = Vector3.ZERO
 	water.position = Vector3(490.0, -0.025, 220.0)
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(water)
