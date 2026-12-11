@@ -103,6 +103,7 @@ var _coast_reflection_probe: ReflectionProbe
 var _reflection_refresh_remaining: float = 120.0
 var _world_ready: bool = false
 var _world_build_progress: float = 0.0
+var _spatial_multimesh_report: Dictionary = {}
 var _world_build_stage: String = "Preparando el mundo…"
 
 func _ready() -> void:
@@ -1219,23 +1220,18 @@ func _add_spatial_multimesh_batches(
 		add_child(batch_instance)
 		batch_count += 1
 
+	# Record the exact source and number of submitted chunks at build time.
+	# This report is also used by smoke tests; it must not depend on deferred
+	# scene-tree group enumeration or instance visibility state.
+	_spatial_multimesh_report[source_name] = {
+		"batch_count": batch_count,
+		"instance_count": source.instance_count
+	}
 	return batch_count
 
 
 func get_spatial_multimesh_report() -> Dictionary:
-	var report: Dictionary = {}
-	for node in get_tree().get_nodes_in_group("juntos_spatial_multimesh_batches"):
-		if not is_instance_valid(node) or node.get_parent() != self or not (node is MultiMeshInstance3D):
-			continue
-		var batch_instance := node as MultiMeshInstance3D
-		var source_name := String(batch_instance.get_meta("juntos_spatial_source", ""))
-		if source_name.is_empty() or not is_instance_valid(batch_instance.multimesh):
-			continue
-		var entry: Dictionary = report.get(source_name, {"batch_count": 0, "instance_count": 0})
-		entry["batch_count"] = int(entry.get("batch_count", 0)) + 1
-		entry["instance_count"] = int(entry.get("instance_count", 0)) + batch_instance.multimesh.instance_count
-		report[source_name] = entry
-	return report
+	return _spatial_multimesh_report.duplicate(true)
 
 
 func _build_forest_edges() -> void:
