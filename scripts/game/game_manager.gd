@@ -165,6 +165,8 @@ func _process(delta: float) -> void:
 		else:
 			main_camera.global_position = main_camera.global_position.lerp(_camera_resolved_position, 1.0 - exp(-delta * camera_response))
 		main_camera.look_at(_camera_look_target, Vector3.UP)
+		var target_fov := _camera_fov_for_speed(local_player.locomotion_speed)
+		main_camera.fov = lerpf(main_camera.fov, target_fov, 1.0 - exp(-delta * 3.2))
 	if is_instance_valid(hud):
 		_metric_timer += delta
 		if _metric_timer >= 0.5:
@@ -202,6 +204,12 @@ func _apply_camera_axis_input(camera_input: Vector2, delta: float) -> void:
 	# Reverse both camera axes consistently for the touchscreen and gamepad.
 	_camera_yaw = wrapf(_camera_yaw + camera_input.x * 2.4 * delta, -PI, PI)
 	_camera_pitch = clampf(_camera_pitch + camera_input.y * 1.7 * delta, -0.25, 0.36)
+
+func _camera_fov_for_speed(horizontal_speed: float) -> float:
+	# A subtle, speed-linked lens change communicates acceleration without
+	# widening the view enough to distort the phone-sized third-person framing.
+	var sprint_blend := smoothstep(3.2, 5.8, clampf(horizontal_speed, 0.0, 7.0))
+	return lerpf(58.0, 61.5, sprint_blend)
 
 func _camera_offset_for_yaw(camera_yaw: float, camera_pitch: float = 0.0) -> Vector3:
 	# Camera yaw is deliberately independent of avatar facing. Movement is
