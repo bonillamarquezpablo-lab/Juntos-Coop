@@ -2096,7 +2096,7 @@ func _build_forest_landmarks() -> void:
 		var rail := MeshInstance3D.new()
 		rail.name = "BridgeRail_%d" % side_index
 		rail.mesh = rail_mesh
-		trail.position = Vector3(0.0, 1.15, side * 1.95)
+		rail.position = Vector3(0.0, 1.15, side * 1.95)
 		bridge.add_child(rail)
 		for post_index: int in range(5):
 			var post_mesh := CylinderMesh.new()
