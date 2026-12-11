@@ -3,8 +3,10 @@
 ## 0.8.30 Android — Exploración del mundo y progresión por regiones (build 49)
 - Añade quince puntos de interés descubribles: tres en el campamento, tres en el bosque, tres en las montañas, tres en la costa y tres en las profundidades.
 - Cada punto tiene un pequeño hito visual, un área real de proximidad, título y descripción narrativa; descubrirlo lo marca como encontrado y desactiva su activador.
+- El Campamento Central incorpora un tablón de expediciones y un mapa de recuerdos físicos, ambos con sensores de proximidad reales y colisión propia.
 - Guarda el progreso de exploración en una sección global del perfil. Las ubicaciones encontradas se conservan al iniciar una nueva partida y se sincronizan en el estado cooperativo.
 - Añade al HUD un contador de descubrimientos y un aviso temporal con la región, el título y el texto de cada lugar descubierto.
+- Al acercarse al tablón se abre el catálogo de cinco regiones y quince espacios de nivel (solo el recorrido inicial está disponible); el mapa abre un diario agrupado por región con hallazgos descubiertos y secretos aún ocultos. Ambos funcionan mediante botón táctil y tecla E.
 - Introduce un catálogo de cinco regiones con tres espacios de nivel por región (15 en total). Solo el recorrido inicial existente está marcado como jugable; las otras expediciones quedan planificadas para implementarse después.
 - Añade pruebas para la persistencia, la distribución de los quince descubrimientos, los cinco grupos de niveles y la trayectoria vertical del obstáculo móvil.
 - No modifica el aspecto, la geometría ni el rig del personaje; no elimina contenido, vegetación, regiones, obstáculos, controles ni funciones cooperativas.
