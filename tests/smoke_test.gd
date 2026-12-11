@@ -297,9 +297,11 @@ func _run_tests() -> void:
 	_expect(is_instance_valid(world.get("moving_bar")), "El obstáculo móvil debe existir.")
 	var moving_bar_body := world.get("moving_bar") as AnimatableBody3D
 	var world_physics_was_enabled := world.is_physics_processing()
-	# Prevent the live physics tick from replacing this deterministic sample
-	# between the explicit phase update and the transform assertion.
+	var previous_interpolation_mode := moving_bar_body.physics_interpolation_mode
+	# Prevent the live physics tick and render interpolation from replacing this
+	# deterministic physics sample between update and assertion.
 	world.set_physics_process(false)
+	moving_bar_body.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	world.set("_obstacle_phase", 0.0)
 	var expected_swing_pose: Vector3 = world.call("_advance_swing_obstacle", 0.5)
 	moving_bar_body.reset_physics_interpolation()
@@ -310,6 +312,7 @@ func _run_tests() -> void:
 		"La barra física debe aplicar la trayectoria vertical calculada. Esperada: %s · aplicada: %s."
 		% [str(expected_swing_pose), str(actual_swing_pose)]
 	)
+	moving_bar_body.physics_interpolation_mode = previous_interpolation_mode
 	world.set_physics_process(world_physics_was_enabled)
 	var sun := world.get_node_or_null("Sun") as DirectionalLight3D
 	_expect(is_instance_valid(sun), "El mundo debe tener luz direccional.")
