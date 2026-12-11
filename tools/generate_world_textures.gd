@@ -47,6 +47,12 @@ func _initialize() -> void:
 			"color": Color("#414e4e"),
 			"seed": 20261223,
 			"contrast": 0.52
+		},
+		{
+			"key": "stone",
+			"color": Color("#9aa3a3"),
+			"seed": 20261219,
+			"contrast": 0.42
 		}
 	]
 	for surface: Dictionary in generated:
