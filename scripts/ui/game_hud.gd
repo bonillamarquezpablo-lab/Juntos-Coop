@@ -502,14 +502,14 @@ func update_metrics(snapshot: Dictionary, player_count: int, hearts_collected: i
 	if not is_instance_valid(_metrics_label):
 		return
 	var fps := int(snapshot.get("fps", 0))
-	var average_ms := float(snapshot.get("frame_ms_avg", 0.0))
 	var p95_ms := float(snapshot.get("frame_ms_p95", 0.0))
-	var p99_ms := float(snapshot.get("frame_ms_p99", 0.0))
 	var max_ms := float(snapshot.get("frame_ms_max", 0.0))
-	var render_objects := int(snapshot.get("render_objects", 0))
+	var cpu_process_ms := float(snapshot.get("cpu_process_ms", 0.0))
+	var cpu_physics_ms := float(snapshot.get("cpu_physics_ms", 0.0))
 	var draw_calls := int(snapshot.get("draw_calls", 0))
-	var memory_mb := float(snapshot.get("static_memory_mb", 0.0))
-	_metrics_label.text = "%d FPS · %.1f ms media · P95 %.1f · P99 %.1f · Pico %.1f · Draw %d · %.0f MB" % [fps, average_ms, p95_ms, p99_ms, max_ms, draw_calls, memory_mb]
+	var render_primitives := int(snapshot.get("render_primitives", 0))
+	var video_memory_mb := float(snapshot.get("video_memory_mb", 0.0))
+	_metrics_label.text = "%d FPS · P95 %.1f ms · Pico %.1f · CPU %.1f · Fís %.1f · Draw %d · Tri %dk · VRAM %.0f MB" % [fps, p95_ms, max_ms, cpu_process_ms, cpu_physics_ms, draw_calls, int(render_primitives / 1000), video_memory_mb]
 
 func update_exploration(found: int, total: int) -> void:
 	if is_instance_valid(_exploration_label):
