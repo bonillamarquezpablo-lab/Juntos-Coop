@@ -6,6 +6,7 @@ signal pause_toggled(is_paused: bool)
 signal return_to_menu_requested
 signal use_healing_item_requested
 signal camera_look_changed(delta: Vector2)
+signal camp_interaction_requested
 
 const JOYSTICK_SCRIPT = preload("res://scripts/ui/virtual_joystick.gd")
 const NATIVE_JOYSTICK_SIZE := 210.0
@@ -29,6 +30,20 @@ var _run_label: Label
 var _metrics_label: Label
 var _inventory_label: Label
 var _score_label: Label
+var _exploration_label: Label
+var _discovery_panel: PanelContainer
+var _discovery_zone_label: Label
+var _discovery_title_label: Label
+var _discovery_description_label: Label
+var _discovery_progress_label: Label
+var _discovery_timer: float = 0.0
+var _camp_interact_button: Button
+var _camp_panel: PanelContainer
+var _camp_panel_title: Label
+var _camp_panel_subtitle: Label
+var _camp_panel_content: VBoxContainer
+var _camp_panel_open: bool = false
+var _camp_station_prompt_text: String = ""
 var _health_bar: ProgressBar
 var _health_label: Label
 var _healing_button: Button
@@ -108,6 +123,12 @@ func _ready() -> void:
 	_score_label.add_theme_font_size_override("font_size", 15)
 	_score_label.add_theme_color_override("font_color", Color("#f0c878"))
 	inventory_column.add_child(_score_label)
+	_exploration_label = Label.new()
+	_exploration_label.name = "ExplorationStatus"
+	_exploration_label.text = "DESCUBRIMIENTOS 0/15"
+	_exploration_label.add_theme_font_size_override("font_size", 10)
+	_exploration_label.add_theme_color_override("font_color", Color("#9ed9c1"))
+	inventory_column.add_child(_exploration_label)
 	_health_label = Label.new()
 	_health_label.text = "VIDA 100%"
 	_health_label.add_theme_font_size_override("font_size", 10)
@@ -152,6 +173,7 @@ func _ready() -> void:
 	pause_button.add_theme_stylebox_override("hover", _hud_button_style(true))
 	pause_button.pressed.connect(_toggle_pause)
 	_root.add_child(pause_button)
+	_build_discovery_toast()
 
 	# Godot 4.7 ships a native VirtualJoystick. On phones it accepts a
 	# movement touch anywhere in the left 48% of the screen and places the
@@ -225,8 +247,13 @@ func _ready() -> void:
 
 	_build_pause_panel()
 	_build_victory_panel()
+	_build_camp_interaction_ui()
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if _discovery_timer > 0.0:
+		_discovery_timer = maxf(_discovery_timer - delta, 0.0)
+		if _discovery_timer <= 0.0 and is_instance_valid(_discovery_panel):
+			_discovery_panel.visible = false
 	# VirtualJoystick drives four dedicated analog InputMap actions. Polling
 	# them here feeds the exact Vector2 consumed by GameManager and keeps the
 	# touch stick independent from keyboard/gamepad actions.
@@ -484,6 +511,247 @@ func update_metrics(snapshot: Dictionary, player_count: int, hearts_collected: i
 	var memory_mb := float(snapshot.get("static_memory_mb", 0.0))
 	_metrics_label.text = "%d FPS · %.1f ms media · P95 %.1f · P99 %.1f · Pico %.1f · Draw %d · %.0f MB" % [fps, average_ms, p95_ms, p99_ms, max_ms, draw_calls, memory_mb]
 
+func update_exploration(found: int, total: int) -> void:
+	if is_instance_valid(_exploration_label):
+		_exploration_label.text = "DESCUBRIMIENTOS %d/%d" % [clampi(found, 0, maxi(total, 0)), maxi(total, 0)]
+
+func show_discovery(zone_name: String, title: String, description: String, found: int, total: int) -> void:
+	if not is_instance_valid(_discovery_panel):
+		return
+	_discovery_zone_label.text = "NUEVO DESCUBRIMIENTO · %s" % zone_name.to_upper()
+	_discovery_title_label.text = title
+	_discovery_description_label.text = description
+	_discovery_progress_label.text = "Exploración %d/%d" % [clampi(found, 0, maxi(total, 0)), maxi(total, 0)]
+	update_exploration(found, total)
+	_discovery_timer = 5.2
+	_discovery_panel.visible = true
+
+func _build_discovery_toast() -> void:
+	_discovery_panel = PanelContainer.new()
+	_discovery_panel.name = "DiscoveryToast"
+	_discovery_panel.anchor_left = 0.5
+	_discovery_panel.anchor_right = 0.5
+	_discovery_panel.offset_left = -228.0
+	_discovery_panel.offset_right = 228.0
+	_discovery_panel.offset_top = 18.0
+	_discovery_panel.offset_bottom = 132.0
+	_discovery_panel.add_theme_stylebox_override("panel", _hud_panel_style())
+	_discovery_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_discovery_panel.visible = false
+	_root.add_child(_discovery_panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 3)
+	_discovery_panel.add_child(column)
+	_discovery_zone_label = Label.new()
+	_discovery_zone_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_discovery_zone_label.add_theme_font_size_override("font_size", 10)
+	_discovery_zone_label.add_theme_color_override("font_color", Color("#8ed7ca"))
+	column.add_child(_discovery_zone_label)
+	_discovery_title_label = Label.new()
+	_discovery_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_discovery_title_label.add_theme_font_size_override("font_size", 19)
+	_discovery_title_label.add_theme_color_override("font_color", Color("#ffe1a3"))
+	column.add_child(_discovery_title_label)
+	_discovery_description_label = Label.new()
+	_discovery_description_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_discovery_description_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_discovery_description_label.add_theme_font_size_override("font_size", 12)
+	_discovery_description_label.add_theme_color_override("font_color", Color("#d4e4e0"))
+	column.add_child(_discovery_description_label)
+	_discovery_progress_label = Label.new()
+	_discovery_progress_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_discovery_progress_label.add_theme_font_size_override("font_size", 10)
+	_discovery_progress_label.add_theme_color_override("font_color", Color("#b8d5d3"))
+	column.add_child(_discovery_progress_label)
+
+func set_camp_interaction_available(station_title: String, prompt_text: String = "INTERACTUAR") -> void:
+	if not is_instance_valid(_camp_interact_button):
+		return
+	_camp_station_prompt_text = station_title
+	_camp_interact_button.text = "E  ·  %s" % prompt_text.to_upper()
+	_camp_interact_button.tooltip_text = station_title
+	_camp_interact_button.visible = not is_paused and not _camp_panel_open
+
+func clear_camp_interaction() -> void:
+	_camp_station_prompt_text = ""
+	if is_instance_valid(_camp_interact_button):
+		_camp_interact_button.visible = false
+	if _camp_panel_open:
+		close_camp_panel()
+
+func is_camp_panel_open() -> bool:
+	return _camp_panel_open
+
+func _build_camp_interaction_ui() -> void:
+	_camp_interact_button = Button.new()
+	_camp_interact_button.name = "CampInteractButton"
+	_camp_interact_button.anchor_left = 1.0
+	_camp_interact_button.anchor_right = 1.0
+	_camp_interact_button.anchor_top = 1.0
+	_camp_interact_button.anchor_bottom = 1.0
+	_camp_interact_button.offset_left = -472.0
+	_camp_interact_button.offset_right = -326.0
+	_camp_interact_button.offset_top = -112.0
+	_camp_interact_button.offset_bottom = -30.0
+	_camp_interact_button.custom_minimum_size = Vector2(146.0, 82.0)
+	_camp_interact_button.add_theme_font_size_override("font_size", 12)
+	_camp_interact_button.add_theme_color_override("font_color", Color("#fff1d2"))
+	_camp_interact_button.add_theme_stylebox_override("normal", _hud_button_style())
+	_camp_interact_button.add_theme_stylebox_override("hover", _hud_button_style(true))
+	_camp_interact_button.pressed.connect(func() -> void: camp_interaction_requested.emit())
+	_camp_interact_button.visible = false
+	_root.add_child(_camp_interact_button)
+
+	_camp_panel = PanelContainer.new()
+	_camp_panel.name = "CampHubPanel"
+	_camp_panel.anchor_left = 0.5
+	_camp_panel.anchor_right = 0.5
+	_camp_panel.anchor_top = 0.5
+	_camp_panel.anchor_bottom = 0.5
+	_camp_panel.offset_left = -270.0
+	_camp_panel.offset_right = 270.0
+	_camp_panel.offset_top = -258.0
+	_camp_panel.offset_bottom = 258.0
+	_camp_panel.custom_minimum_size = Vector2(540.0, 516.0)
+	_camp_panel.add_theme_stylebox_override("panel", _hud_panel_style())
+	_camp_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_camp_panel.visible = false
+	_root.add_child(_camp_panel)
+	var margins := MarginContainer.new()
+	margins.add_theme_constant_override("margin_left", 18)
+	margins.add_theme_constant_override("margin_right", 18)
+	margins.add_theme_constant_override("margin_top", 14)
+	margins.add_theme_constant_override("margin_bottom", 14)
+	_camp_panel.add_child(margins)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	margins.add_child(column)
+	_camp_panel_title = Label.new()
+	_camp_panel_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_camp_panel_title.add_theme_font_size_override("font_size", 23)
+	_camp_panel_title.add_theme_color_override("font_color", Color("#ffe1a3"))
+	column.add_child(_camp_panel_title)
+	_camp_panel_subtitle = Label.new()
+	_camp_panel_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_camp_panel_subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_camp_panel_subtitle.add_theme_font_size_override("font_size", 12)
+	_camp_panel_subtitle.add_theme_color_override("font_color", Color("#c1d9d4"))
+	column.add_child(_camp_panel_subtitle)
+	var scroll := ScrollContainer.new()
+	scroll.name = "CampHubScroll"
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	column.add_child(scroll)
+	_camp_panel_content = VBoxContainer.new()
+	_camp_panel_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_camp_panel_content.add_theme_constant_override("separation", 6)
+	scroll.add_child(_camp_panel_content)
+	var close_button := Button.new()
+	close_button.name = "CampHubCloseButton"
+	close_button.text = "VOLVER AL MUNDO"
+	close_button.custom_minimum_size.y = 42.0
+	close_button.add_theme_stylebox_override("normal", _hud_button_style())
+	close_button.add_theme_stylebox_override("hover", _hud_button_style(true))
+	close_button.pressed.connect(close_camp_panel)
+	column.add_child(close_button)
+
+func _open_camp_panel(title_text: String, subtitle_text: String) -> void:
+	if not is_instance_valid(_camp_panel):
+		return
+	_camp_panel_title.text = title_text
+	_camp_panel_subtitle.text = subtitle_text
+	for child in _camp_panel_content.get_children():
+		_camp_panel_content.remove_child(child)
+		child.queue_free()
+	_camp_panel_open = true
+	_camp_panel.visible = true
+	if is_instance_valid(_camp_interact_button):
+		_camp_interact_button.visible = false
+
+func _add_camp_panel_label(text_value: String, font_size: int = 13, color: Color = Color.WHITE, bold: bool = false) -> Label:
+	var label := Label.new()
+	label.text = text_value
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	if bold:
+		label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.55))
+	_camp_panel_content.add_child(label)
+	return label
+
+func show_expedition_catalog(zones: Array[Dictionary]) -> void:
+	var total_slots := 0
+	var planned_slots := 0
+	for zone: Dictionary in zones:
+		var levels: Variant = zone.get("levels", [])
+		if typeof(levels) == TYPE_ARRAY:
+			total_slots += levels.size()
+			for level_value: Variant in levels:
+				if typeof(level_value) == TYPE_DICTIONARY and String((level_value as Dictionary).get("status", "planned")) == "planned":
+					planned_slots += 1
+	_open_camp_panel(
+			"TABLÓN DE EXPEDICIONES",
+			"%d regiones · %d expediciones previstas · %d disponibles ahora. Las demás se irán abriendo cuando construyamos sus niveles." % [zones.size(), total_slots, total_slots - planned_slots]
+	)
+	for zone: Dictionary in zones:
+		var zone_name := String(zone.get("name", "Región"))
+		_add_camp_panel_label(zone_name.to_upper(), 16, Color("#f0c878"), true)
+		var levels: Variant = zone.get("levels", [])
+		if typeof(levels) != TYPE_ARRAY:
+			continue
+		for level_value: Variant in levels:
+			if typeof(level_value) != TYPE_DICTIONARY:
+				continue
+			var level: Dictionary = level_value
+			var status := String(level.get("status", "planned"))
+			var status_text := "DISPONIBLE" if status == "available" else "EN PREPARACIÓN"
+			var status_color := Color("#9fe1ba") if status == "available" else Color("#abb8bb")
+			_add_camp_panel_label("%s  ·  %s" % [String(level.get("title", "Expedición")), status_text], 13, status_color, true)
+			_add_camp_panel_label(String(level.get("description", "")), 11, Color("#b8c9c7"))
+
+func show_discovery_journal(discoveries: Array[Dictionary], found_ids: Array[String]) -> void:
+	var found_lookup: Dictionary = {}
+	for discovery_id: String in found_ids:
+		found_lookup[discovery_id] = true
+	_open_camp_panel(
+		"MAPA DE RECUERDOS",
+		"Has encontrado %d de %d lugares. Los nombres y detalles de los secretos permanecen ocultos hasta que los descubras." % [found_ids.size(), discoveries.size()]
+	)
+	var zone_order: Array[String] = ["camp", "forest", "mountains", "coast", "depths"]
+	var zone_names: Dictionary = {
+		"camp": "Campamento Central",
+		"forest": "Bosque Antiguo",
+		"mountains": "Montañas y Cascadas",
+		"coast": "Costa",
+		"depths": "Profundidades"
+	}
+	for zone_id: String in zone_order:
+		var zone_sites: Array[Dictionary] = []
+		for site: Dictionary in discoveries:
+			if String(site.get("zone_id", "")) == zone_id:
+				zone_sites.append(site)
+		if zone_sites.is_empty():
+			continue
+		var zone_found := 0
+		for site: Dictionary in zone_sites:
+			if found_lookup.has(String(site.get("id", ""))):
+				zone_found += 1
+		_add_camp_panel_label("%s  ·  %d/%d" % [String(zone_names.get(zone_id, zone_id)), zone_found, zone_sites.size()], 15, Color("#f0c878"), true)
+		for site: Dictionary in zone_sites:
+			var discovery_id := String(site.get("id", ""))
+			if found_lookup.has(discovery_id):
+				_add_camp_panel_label("✓  %s" % String(site.get("title", "Lugar encontrado")), 12, Color("#9fe1ba"))
+				_add_camp_panel_label(String(site.get("description", "")), 10, Color("#b8c9c7"))
+			else:
+				_add_camp_panel_label("◇  Lugar por descubrir", 11, Color("#85999a"))
+
+func close_camp_panel() -> void:
+	_camp_panel_open = false
+	if is_instance_valid(_camp_panel):
+		_camp_panel.visible = false
+	if is_instance_valid(_camp_interact_button):
+		_camp_interact_button.visible = not is_paused and not _camp_station_prompt_text.is_empty()
+
 func set_network_status(message: String) -> void:
 	if is_instance_valid(_objective_label):
 		_objective_label.text = message
@@ -550,7 +818,7 @@ func show_victory(
 	score_points: int = 0
 ) -> void:
 	_status_label.text = "NIVEL COMPLETADO · RANGO %s" % rank
-	_objective_label.text = "¡Lo habéis conseguido! Recuerdos: %d/%d · Puntos: %d." % [collectibles_found, total_collectibles, maxi(score_points, 0)]
+	_objective_label.text = "Recorrido completado · Recuerdos opcionales: %d/%d · Puntos: %d." % [collectibles_found, total_collectibles, maxi(score_points, 0)]
 	update_run_status(elapsed_seconds, 2, collectibles_found, best_time_seconds, score_points)
 	if is_instance_valid(_victory_details):
 		var time_text := _format_run_time(elapsed_seconds)
@@ -575,6 +843,11 @@ func show_victory(
 		_jump_button.visible = false
 	if is_instance_valid(_sprint_button):
 		_sprint_button.visible = false
+	if is_instance_valid(_camp_interact_button):
+		_camp_interact_button.visible = false
+	if is_instance_valid(_camp_panel):
+		_camp_panel.visible = false
+	_camp_panel_open = false
 
 func _build_victory_panel() -> void:
 	_victory_panel = PanelContainer.new()
@@ -643,6 +916,8 @@ func _toggle_pause() -> void:
 		_clear_control_state()
 	if is_instance_valid(_native_move_joystick) and _native_move_joystick.visible:
 		_native_move_joystick.mouse_filter = Control.MOUSE_FILTER_IGNORE if is_paused else Control.MOUSE_FILTER_STOP
+	if is_instance_valid(_camp_interact_button):
+		_camp_interact_button.visible = not is_paused and not _camp_panel_open and not _camp_station_prompt_text.is_empty()
 	_pause_panel.visible = is_paused
 	get_tree().paused = is_paused
 	pause_toggled.emit(is_paused)

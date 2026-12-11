@@ -3,6 +3,7 @@ extends Node3D
 const PLAYER_SCENE: PackedScene = preload("res://scenes/player/player_avatar.tscn")
 const PERFORMANCE_MONITOR_SCRIPT = preload("res://scripts/core/performance_monitor.gd")
 const ADAPTIVE_RENDER_QUALITY_SCRIPT = preload("res://scripts/core/adaptive_render_quality.gd")
+const ZONE_LEVEL_CATALOG_SCRIPT = preload("res://scripts/core/zone_level_catalog.gd")
 const MAX_PLAYERS: int = 2
 const LEVEL_ID: String = "forest_trial_01"
 const CAMERA_COLLISION_INTERVAL: float = 1.0 / 30.0
@@ -27,6 +28,7 @@ var _gate_open: bool = false
 var _collected_hearts: Dictionary = {}
 var _collected_pickups: Dictionary = {}
 var _collected_score_pickups: Dictionary = {}
+var _discovered_locations: Dictionary = {}
 var _score_points: int = 0
 var _victory_reached: bool = false
 var _metric_timer: float = 0.0
@@ -47,6 +49,7 @@ var _run_timer_started: bool = false
 var _world_loading_layer: CanvasLayer
 var _world_loading_status: Label
 var _world_loading_progress: ProgressBar
+var _nearby_camp_station_id: String = ""
 
 func _ready() -> void:
 	_dedicated_server = NetworkSession.is_dedicated_server_requested()
@@ -62,6 +65,9 @@ func _ready() -> void:
 	world.checkpoint_activated.connect(_on_checkpoint_activated)
 	world.item_collected.connect(_on_world_item_collected)
 	world.score_pickup_collected.connect(_on_score_pickup_collected)
+	world.location_discovered.connect(_on_world_location_discovered)
+	world.camp_station_entered.connect(_on_camp_station_entered)
+	world.camp_station_exited.connect(_on_camp_station_exited)
 	world.hazard_contact.connect(_on_hazard_contact)
 	world.world_build_progress.connect(_on_world_build_progress)
 	world.world_build_completed.connect(_on_world_build_completed, CONNECT_ONE_SHOT)
@@ -165,6 +171,8 @@ func _process(delta: float) -> void:
 		else:
 			main_camera.global_position = main_camera.global_position.lerp(_camera_resolved_position, 1.0 - exp(-delta * camera_response))
 		main_camera.look_at(_camera_look_target, Vector3.UP)
+		var target_fov := _camera_fov_for_speed(local_player.locomotion_speed)
+		main_camera.fov = lerpf(main_camera.fov, target_fov, 1.0 - exp(-delta * 3.2))
 	if is_instance_valid(hud):
 		_metric_timer += delta
 		if _metric_timer >= 0.5:
@@ -202,6 +210,12 @@ func _apply_camera_axis_input(camera_input: Vector2, delta: float) -> void:
 	# Reverse both camera axes consistently for the touchscreen and gamepad.
 	_camera_yaw = wrapf(_camera_yaw + camera_input.x * 2.4 * delta, -PI, PI)
 	_camera_pitch = clampf(_camera_pitch + camera_input.y * 1.7 * delta, -0.25, 0.36)
+
+func _camera_fov_for_speed(horizontal_speed: float) -> float:
+	# A subtle, speed-linked lens change communicates acceleration without
+	# widening the view enough to distort the phone-sized third-person framing.
+	var sprint_blend := smoothstep(3.2, 5.8, clampf(horizontal_speed, 0.0, 7.0))
+	return lerpf(58.0, 61.5, sprint_blend)
 
 func _camera_offset_for_yaw(camera_yaw: float, camera_pitch: float = 0.0) -> Vector3:
 	# Camera yaw is deliberately independent of avatar facing. Movement is
@@ -316,6 +330,7 @@ func _on_world_build_progress(stage: String, progress: float) -> void:
 		_world_loading_progress.value = clampf(progress, 0.0, 1.0) * 100.0
 
 func _on_world_build_completed() -> void:
+	_restore_world_discoveries(GameProfile.get_world_discoveries())
 	if is_instance_valid(_world_loading_progress):
 		_world_loading_progress.value = 100.0
 	if is_instance_valid(_world_loading_status):
@@ -496,7 +511,10 @@ func _send_game_snapshot(peer_id: int) -> void:
 	var collected_score_pickups := PackedInt32Array()
 	for pickup_id: Variant in _collected_score_pickups.keys():
 		collected_score_pickups.append(int(pickup_id))
-	rpc_id(peer_id, "apply_game_snapshot", _gate_open, collected, _victory_reached, _current_checkpoint_id, _current_checkpoint_position, _run_elapsed_seconds, collected_pickups, InventoryService.get_inventory(), _score_points, collected_score_pickups)
+	var discovered_locations := PackedStringArray()
+	for discovery_id: Variant in _discovered_locations.keys():
+		discovered_locations.append(String(discovery_id))
+	rpc_id(peer_id, "apply_game_snapshot", _gate_open, collected, _victory_reached, _current_checkpoint_id, _current_checkpoint_position, _run_elapsed_seconds, collected_pickups, InventoryService.get_inventory(), _score_points, collected_score_pickups, discovered_locations)
 
 @rpc("authority", "call_remote", "reliable")
 func apply_game_snapshot(
@@ -509,7 +527,8 @@ func apply_game_snapshot(
 	collected_pickups: PackedInt32Array = PackedInt32Array(),
 	inventory_snapshot: Dictionary = {},
 	score_points: int = 0,
-	collected_score_pickups: PackedInt32Array = PackedInt32Array()
+	collected_score_pickups: PackedInt32Array = PackedInt32Array(),
+	discovered_locations: PackedStringArray = PackedStringArray()
 ) -> void:
 	_gate_open = gate_is_open
 	if ObjectiveTracker.get_objectives().is_empty():
@@ -543,6 +562,10 @@ func apply_game_snapshot(
 	for pickup_id: int in collected_score_pickups:
 		_collected_score_pickups[pickup_id] = true
 		world.set_score_pickup_collected(pickup_id)
+	var restored_discovery_ids: Array[String] = []
+	for discovery_id: String in discovered_locations:
+		restored_discovery_ids.append(discovery_id)
+	_restore_world_discoveries(restored_discovery_ids)
 	if not _dedicated_server:
 		GameProfile.restore_score_state(_score_points, _score_pickup_ids_as_array(), LEVEL_ID)
 	InventoryService.restore(inventory_snapshot)
@@ -720,6 +743,8 @@ func _start_game_ui(status: String) -> void:
 	hud.pause_toggled.connect(_on_pause_toggled)
 	hud.camera_look_changed.connect(_on_camera_look_changed)
 	hud.use_healing_item_requested.connect(_use_healing_item)
+	hud.camp_interaction_requested.connect(_interact_with_camp_station)
+	hud.update_exploration(world.get_discovered_count(), world.get_discovery_total())
 	var objective_summary := ObjectiveTracker.get_active_summary()
 	hud.set_network_status(status + ("\n" + objective_summary if not objective_summary.is_empty() else ""))
 	call_deferred("_find_local_player")
@@ -818,6 +843,68 @@ func _use_healing_item() -> void:
 	GameProfile.set_inventory_item_count(&"healing_herb", InventoryService.get_count(&"healing_herb"), LEVEL_ID)
 	if is_instance_valid(hud):
 		hud.update_inventory(InventoryService.get_inventory())
+
+func _on_camp_station_entered(body: Node3D, station_id: String) -> void:
+	if not is_instance_valid(local_player) or body != local_player:
+		return
+	_nearby_camp_station_id = station_id
+	var station := world.get_camp_station_data(station_id)
+	if not station.is_empty() and is_instance_valid(hud):
+		var prompt_text := "VER TABLERO" if station_id == "expedition_board" else "VER MAPA"
+		hud.set_camp_interaction_available(String(station.get("title", "Interactuar")), prompt_text)
+
+func _on_camp_station_exited(body: Node3D, station_id: String) -> void:
+	if body != local_player or station_id != _nearby_camp_station_id:
+		return
+	_nearby_camp_station_id = ""
+	if is_instance_valid(hud):
+		hud.clear_camp_interaction()
+
+func _interact_with_camp_station() -> void:
+	if _nearby_camp_station_id.is_empty() or not is_instance_valid(hud):
+		return
+	match _nearby_camp_station_id:
+		"expedition_board":
+			hud.show_expedition_catalog(ZONE_LEVEL_CATALOG_SCRIPT.get_zones())
+		"discovery_map":
+			hud.show_discovery_journal(world.get_discovery_catalog(), world.get_discovered_ids())
+
+func _restore_world_discoveries(discovery_ids: Array[String]) -> void:
+	for discovery_id: String in discovery_ids:
+		_discovered_locations[discovery_id] = true
+	world.restore_discoveries(discovery_ids)
+	if is_instance_valid(hud):
+		hud.update_exploration(world.get_discovered_count(), world.get_discovery_total())
+
+func _on_world_location_discovered(body: Node3D, discovery_id: String) -> void:
+	if not is_instance_valid(body) or _discovered_locations.has(discovery_id):
+		return
+	if NetworkSession.is_active():
+		if not multiplayer.is_server():
+			return
+		rpc("apply_world_discovery", discovery_id)
+	else:
+		apply_world_discovery(discovery_id)
+
+@rpc("authority", "call_local", "reliable")
+func apply_world_discovery(discovery_id: String) -> void:
+	if _discovered_locations.has(discovery_id):
+		return
+	var discovery := world.get_discovery_data(discovery_id)
+	if discovery.is_empty():
+		return
+	_discovered_locations[discovery_id] = true
+	world.set_location_discovered(discovery_id)
+	if not _dedicated_server:
+		GameProfile.record_world_discovery(discovery_id)
+	if is_instance_valid(hud):
+		hud.show_discovery(
+			String(discovery.get("zone_name", "Mundo")),
+			String(discovery.get("title", "Lugar descubierto")),
+			String(discovery.get("description", "")),
+			world.get_discovered_count(),
+			world.get_discovery_total()
+		)
 
 func _on_score_pickup_collected(body: Node3D, pickup_id: int, score_value: int) -> void:
 	if not is_instance_valid(body) or _collected_score_pickups.has(pickup_id):
@@ -1001,6 +1088,7 @@ func _restore_menu(message: String) -> void:
 	hud = null
 	_game_started = false
 	_run_timer_started = false
+	_nearby_camp_station_id = ""
 	is_solo_mode = false
 	_gate_open = false
 	_collected_hearts.clear()
@@ -1022,6 +1110,19 @@ func _return_to_menu(_message: String = "") -> void:
 	_restore_menu("Elige cómo quieres jugar.")
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE and _game_started and not _dedicated_server:
+	if not event is InputEventKey or not event.pressed or event.echo or not _game_started or _dedicated_server:
+		return
+	if event.keycode == KEY_ESCAPE:
 		if is_instance_valid(hud):
-			hud.call("_toggle_pause")
+			if hud.is_camp_panel_open():
+				hud.close_camp_panel()
+			else:
+				hud.call("_toggle_pause")
+		get_viewport().set_input_as_handled()
+	elif event.keycode == KEY_E:
+		if is_instance_valid(hud):
+			if hud.is_camp_panel_open():
+				hud.close_camp_panel()
+			else:
+				_interact_with_camp_station()
+		get_viewport().set_input_as_handled()

@@ -4,6 +4,9 @@ class_name WorldBuilder
 signal checkpoint_activated(checkpoint_id: int, respawn_position: Vector3)
 signal item_collected(body: Node3D, item_id: StringName, pickup_id: int)
 signal score_pickup_collected(body: Node3D, pickup_id: int, score_value: int)
+signal location_discovered(body: Node3D, discovery_id: String)
+signal camp_station_entered(body: Node3D, station_id: String)
+signal camp_station_exited(body: Node3D, station_id: String)
 signal hazard_contact(body: Node3D, damage: int)
 signal world_build_progress(stage: String, progress: float)
 signal world_build_completed
@@ -31,6 +34,24 @@ const SCORE_PICKUP_POSITIONS: Array[Vector3] = [
 	Vector3(-105.0, 1.0, 96.0),
 	Vector3(-205.0, 1.0, 195.0),
 	Vector3(-292.0, 1.0, 270.0)
+]
+
+const DISCOVERY_SITES: Array[Dictionary] = [
+	{"id": "camp_compass", "zone_id": "camp", "zone_name": "Campamento central", "title": "La brújula oxidada", "description": "Su aguja señala un sendero que no aparece en los mapas.", "position": Vector3(32.0, 0.0, -12.0)},
+	{"id": "camp_fire_stories", "zone_id": "camp", "zone_name": "Campamento central", "title": "Cuentos junto a las brasas", "description": "Alguien dejó grabados nombres de antiguos viajeros.", "position": Vector3(-34.0, 0.0, 34.0)},
+	{"id": "camp_south_banner", "zone_id": "camp", "zone_name": "Campamento central", "title": "La bandera rasgada", "description": "El emblema indica que hubo más refugios en esta ruta.", "position": Vector3(32.0, 0.0, 43.0)},
+	{"id": "forest_oak_memory", "zone_id": "forest", "zone_name": "Bosque antiguo", "title": "La memoria del roble", "description": "En la corteza aparecen marcas de quienes protegieron el bosque.", "position": Vector3(-270.0, 0.0, -198.0)},
+	{"id": "forest_roots_bridge", "zone_id": "forest", "zone_name": "Bosque antiguo", "title": "El puente de raíces", "description": "Las raíces forman un paso hacia una parte más profunda del bosque.", "position": Vector3(-205.0, 0.0, -300.0)},
+	{"id": "forest_hidden_spring", "zone_id": "forest", "zone_name": "Bosque antiguo", "title": "El manantial escondido", "description": "Agua limpia brota entre piedras cubiertas de musgo.", "position": Vector3(-338.0, 0.0, -270.0)},
+	{"id": "mountain_base_cairn", "zone_id": "mountains", "zone_name": "Montañas", "title": "El primer hito", "description": "Un montículo de piedras marca el comienzo de la ascensión.", "position": Vector3(270.0, 0.5, -300.0)},
+	{"id": "mountain_wind_marker", "zone_id": "mountains", "zone_name": "Montañas", "title": "La señal del viento", "description": "Una antigua veleta apunta a una plataforma oculta.", "position": Vector3(270.0, 24.4, -410.0)},
+	{"id": "mountain_summit_beacon", "zone_id": "mountains", "zone_name": "Montañas", "title": "La luz de la cumbre", "description": "Desde aquí se distinguen caminos que conectan las cinco regiones.", "position": Vector3(281.0, 50.0, -520.0)},
+	{"id": "coast_lighthouse_note", "zone_id": "coast", "zone_name": "Costa", "title": "El cuaderno del farero", "description": "Sus notas hablan de una ruta que solo aparece con la marea baja.", "position": Vector3(348.0, 0.0, 235.0)},
+	{"id": "coast_tide_pool", "zone_id": "coast", "zone_name": "Costa", "title": "La poza de las mareas", "description": "Pequeños restos brillantes quedaron atrapados entre las rocas.", "position": Vector3(350.0, 0.0, 150.0)},
+	{"id": "coast_wreck", "zone_id": "coast", "zone_name": "Costa", "title": "Restos del naufragio", "description": "Una pieza del barco revela el símbolo de las profundidades.", "position": Vector3(302.0, 0.0, 315.0)},
+	{"id": "depths_entrance_rune", "zone_id": "depths", "zone_name": "Profundidades", "title": "La runa de entrada", "description": "La inscripción parece responder a la luz de los cristales.", "position": Vector3(-290.0, 0.0, 205.0)},
+	{"id": "depths_crystal_gallery", "zone_id": "depths", "zone_name": "Profundidades", "title": "La galería luminosa", "description": "Los cristales guardan un eco de la historia del mundo.", "position": Vector3(-300.0, 0.0, 286.0)},
+	{"id": "depths_hidden_archive", "zone_id": "depths", "zone_name": "Profundidades", "title": "El archivo oculto", "description": "En esta galería aparecen referencias a lugares aún desconocidos.", "position": Vector3(-390.0, 0.0, 350.0)}
 ]
 
 const MAP_WORLD_SIZE: float = 1200.0
@@ -62,6 +83,14 @@ var _ground_texture: Texture2D
 var _path_texture: Texture2D
 var item_pickups: Dictionary = {}
 var score_pickups: Dictionary = {}
+var discovery_areas: Dictionary = {}
+var discovery_markers: Dictionary = {}
+var discovery_labels: Dictionary = {}
+var discovery_crystals: Dictionary = {}
+var _discovered_locations: Dictionary = {}
+var camp_station_data: Dictionary = {}
+var camp_station_areas: Dictionary = {}
+var _discovery_animation_clock: float = 0.0
 var _pickup_animation_clock: float = 0.0
 var _day_cycle_elapsed: float = 0.0
 var _environment_update_remaining: float = 0.0
@@ -122,6 +151,13 @@ func _process(delta: float) -> void:
 				visual.rotate_y(delta * 1.8)
 				visual.position.y = 0.14 + sin(_pickup_animation_clock * 2.2 + float(pickup_id)) * 0.075
 
+	_discovery_animation_clock += delta
+	for discovery_value: Variant in discovery_crystals.values():
+		var crystal := discovery_value as MeshInstance3D
+		if is_instance_valid(crystal):
+			crystal.rotate_y(delta * 0.72)
+			crystal.position.y = 1.08 + sin(_discovery_animation_clock * 1.6 + float(crystal.get_instance_id() % 17)) * 0.10
+
 	# Refresh the 30-minute day cycle at 2 Hz. A half-second step is visually
 	# imperceptible at this cycle speed, while avoiding repeated procedural-sky
 	# and ambient-radiance refreshes ten times per second.
@@ -140,9 +176,18 @@ func _process(delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	# The swinging obstacle has a collider, so update it on the physics tick
 	# instead of writing its transform every rendered frame.
-	_obstacle_phase += delta * 1.55
+	_advance_swing_obstacle(delta)
+
+func _advance_swing_obstacle(delta: float) -> Vector3:
+	_obstacle_phase += maxf(delta, 0.0) * 1.55
+	var target_rotation := _swing_pose_for_phase(_obstacle_phase)
 	if is_instance_valid(moving_bar):
-		moving_bar.rotation.y = sin(_obstacle_phase) * 0.88
+		# Apply the exact same solved pose to the visual and physical body.
+		moving_bar.rotation = target_rotation
+	return target_rotation
+
+func _swing_pose_for_phase(phase: float) -> Vector3:
+	return Vector3(0.0, sin(phase * 0.62) * 0.08, sin(phase) * 0.46)
 
 func _build_level() -> void:
 	_report_build_progress("Preparando los recursos del mundo…", 0.03)
@@ -286,14 +331,37 @@ func _build_level() -> void:
 	gate_collision.shape = gate_shape
 	gate_body.add_child(gate_collision)
 
-	_add_box(
-		Vector3(0.0, 5.62, -16.5),
-		Vector3(5.8, 0.82, 0.34),
+	# A compact, framed sign replaces the oversized blank brown slab seen
+	# above the entrance. The readable title is part of the sign, not a floating
+	# billboard detached from the gate.
+	var gate_header := _add_box(
+		Vector3(0.0, 5.28, -16.5),
+		Vector3(4.8, 0.62, 0.28),
 		gate_material,
 		false,
 		"GateHeader"
 	)
-	_add_label("PUERTA COOPERATIVA", Vector3(0.0, 5.73, -16.5), 0.42, Color("#ffe4aa"))
+	var header_trim_material := _material(Color("#d9b36b"), 0.48, 0.24)
+	for trim_index: int in range(2):
+		var header_trim := MeshInstance3D.new()
+		header_trim.name = "GateHeaderTrimTop" if trim_index == 0 else "GateHeaderTrimBottom"
+		var header_trim_mesh := BoxMesh.new()
+		header_trim_mesh.size = Vector3(4.94, 0.075, 0.34)
+		header_trim_mesh.material = header_trim_material
+		header_trim.mesh = header_trim_mesh
+		header_trim.position.y = 0.34 if trim_index == 0 else -0.34
+		gate_header.add_child(header_trim)
+	var header_title := Label3D.new()
+	header_title.name = "GateHeaderTitle"
+	header_title.text = "JUNTOS"
+	header_title.position = Vector3(0.0, 0.0, 0.17)
+	header_title.font_size = 34
+	header_title.pixel_size = 0.006
+	header_title.modulate = Color("#fff0c8")
+	header_title.outline_size = 7
+	header_title.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	gate_header.add_child(header_title)
+	_add_label("PUERTA COOPERATIVA", Vector3(0.0, 5.88, -16.5), 0.24, Color("#ffe4aa"))
 
 	_add_box(Vector3(0.0, 0.22, -24.0), Vector3(3.2, 0.44, 2.2), stone_material, true, "LowStepA")
 	_add_box(Vector3(3.7, 0.48, -34.0), Vector3(2.4, 0.96, 2.6), stone_material, true, "JumpBlockA")
@@ -1051,6 +1119,30 @@ func _add_label(text_value: String, position_value: Vector3, font_size: float, c
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	add_child(label)
 
+func _create_foliage_wind_material() -> ShaderMaterial:
+	# Shared vertex animation adds a restrained breeze to tree crowns without
+	# adding per-tree nodes, CPU updates, bones or extra draw calls.
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode cull_back;
+void vertex() {
+	float height_mask = clamp(VERTEX.y * 0.55 + 0.45, 0.0, 1.0);
+	float phase = TIME * 0.52 + float(INSTANCE_ID) * 0.37;
+	float broad_sway = sin(phase + VERTEX.z * 0.28) * 0.028;
+	float cross_sway = cos(phase * 0.73 + VERTEX.x * 0.31) * 0.018;
+	VERTEX.x += broad_sway * height_mask;
+	VERTEX.z += cross_sway * height_mask;
+}
+void fragment() {
+	ALBEDO = COLOR.rgb;
+	ROUGHNESS = 0.96;
+}
+"""
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	return material
+
 func _material(color: Color, roughness: float, metallic: float = 0.0) -> StandardMaterial3D:
 	var key := "%s|%.2f|%.2f" % [color.to_html(), roughness, metallic]
 	if _materials.has(key):
@@ -1083,8 +1175,7 @@ func _build_forest_edges() -> void:
 	broadleaf_mesh.height = 1.85
 	broadleaf_mesh.radial_segments = 24
 	broadleaf_mesh.rings = 14
-	var broadleaf_material := _material(Color.WHITE, 0.94)
-	broadleaf_material.vertex_color_use_as_albedo = true
+	var broadleaf_material := _create_foliage_wind_material()
 	broadleaf_mesh.material = broadleaf_material
 
 	# Soft, layered conifer crowns read more naturally than stacked sharp
@@ -1094,8 +1185,7 @@ func _build_forest_edges() -> void:
 	pine_mesh.height = 1.9
 	pine_mesh.radial_segments = 24
 	pine_mesh.rings = 14
-	var pine_material := _material(Color.WHITE, 0.96)
-	pine_material.vertex_color_use_as_albedo = true
+	var pine_material := _create_foliage_wind_material()
 	pine_mesh.material = pine_material
 
 	var trunks := MultiMesh.new()
@@ -1329,6 +1419,156 @@ func _build_open_world(ground_material: StandardMaterial3D, path_material: Stand
 	await get_tree().process_frame
 	_build_depths_entrance(stone_material)
 	_build_depths_details(stone_material)
+	_report_build_progress("Marcando lugares por descubrir…", 0.92)
+	_build_discovery_sites()
+
+func _build_discovery_sites() -> void:
+	var zone_colors: Dictionary = {
+		"camp": Color("#f1c66c"),
+		"forest": Color("#a3d08b"),
+		"mountains": Color("#9fc9e8"),
+		"coast": Color("#7ed7d0"),
+		"depths": Color("#b7a5ed")
+	}
+	var pedestal_material := _material(Color("#68645b"), 0.94)
+	var ring_mesh := TorusMesh.new()
+	ring_mesh.inner_radius = 0.56
+	ring_mesh.outer_radius = 0.70
+	ring_mesh.rings = 8
+	ring_mesh.ring_segments = 20
+	for site: Dictionary in DISCOVERY_SITES:
+		var discovery_id := String(site.get("id", ""))
+		if discovery_id.is_empty():
+			continue
+		var zone_id := String(site.get("zone_id", "camp"))
+		var accent: Color = zone_colors.get(zone_id, Color("#f1c66c"))
+		var site_position: Vector3 = site.get("position", Vector3.ZERO)
+		var marker := Node3D.new()
+		marker.name = "Discovery_%s" % discovery_id
+		marker.position = site_position
+		marker.set_meta("discovery_id", discovery_id)
+		marker.set_meta("zone_id", zone_id)
+		add_child(marker)
+
+		var pedestal_mesh := CylinderMesh.new()
+		pedestal_mesh.top_radius = 0.42
+		pedestal_mesh.bottom_radius = 0.56
+		pedestal_mesh.height = 0.40
+		pedestal_mesh.radial_segments = 9
+		pedestal_mesh.material = pedestal_material
+		var pedestal := MeshInstance3D.new()
+		pedestal.name = "Pedestal"
+		pedestal.mesh = pedestal_mesh
+		pedestal.position.y = 0.20
+		marker.add_child(pedestal)
+
+		var ring_material := _material(accent, 0.36, 0.22)
+		ring_material.emission_enabled = true
+		ring_material.emission = accent * 0.22
+		var ring := MeshInstance3D.new()
+		ring.name = "GroundRing"
+		ring.mesh = ring_mesh
+		ring.material_override = ring_material
+		ring.rotation.x = PI * 0.5
+		ring.position.y = 0.055
+		marker.add_child(ring)
+
+		var crystal_mesh := CylinderMesh.new()
+		crystal_mesh.top_radius = 0.0
+		crystal_mesh.bottom_radius = 0.29
+		crystal_mesh.height = 0.88
+		crystal_mesh.radial_segments = 6
+		crystal_mesh.rings = 2
+		var crystal_material := _material(accent, 0.26, 0.30)
+		crystal_material.emission_enabled = true
+		crystal_material.emission = accent * 0.48
+		crystal_mesh.material = crystal_material
+		var crystal := MeshInstance3D.new()
+		crystal.name = "Crystal"
+		crystal.mesh = crystal_mesh
+		crystal.position.y = 1.08
+		marker.add_child(crystal)
+		discovery_crystals[discovery_id] = crystal
+
+		var hint := Label3D.new()
+		hint.name = "DiscoveryHint"
+		hint.text = "?"
+		hint.position.y = 2.10
+		hint.font_size = 40
+		hint.pixel_size = 0.006
+		hint.modulate = Color("#fff4d7")
+		hint.outline_size = 8
+		hint.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		marker.add_child(hint)
+		discovery_labels[discovery_id] = hint
+
+		var area := Area3D.new()
+		area.name = "DiscoveryArea"
+		area.position.y = 0.92
+		area.collision_layer = 0
+		area.collision_mask = PhysicsLayers.PLAYER
+		area.monitoring = true
+		area.monitorable = false
+		var sensor := CollisionShape3D.new()
+		sensor.name = "DiscoverySensor"
+		var sensor_shape := SphereShape3D.new()
+		sensor_shape.radius = 5.0
+		sensor.shape = sensor_shape
+		area.add_child(sensor)
+		area.body_entered.connect(_on_discovery_body_entered.bind(discovery_id))
+		marker.add_child(area)
+		discovery_areas[discovery_id] = area
+		discovery_markers[discovery_id] = marker
+
+func _on_discovery_body_entered(body: Node3D, discovery_id: String) -> void:
+	if not is_instance_valid(body) or not body.is_in_group("players"):
+		return
+	if _discovered_locations.has(discovery_id):
+		return
+	location_discovered.emit(body, discovery_id)
+
+func get_discovery_catalog() -> Array[Dictionary]:
+	return DISCOVERY_SITES.duplicate(true)
+
+func get_discovery_data(discovery_id: String) -> Dictionary:
+	for site: Dictionary in DISCOVERY_SITES:
+		if String(site.get("id", "")) == discovery_id:
+			return site.duplicate(true)
+	return {}
+
+func get_discovery_total() -> int:
+	return DISCOVERY_SITES.size()
+
+func get_discovered_count() -> int:
+	return _discovered_locations.size()
+
+func get_discovered_ids() -> Array[String]:
+	var result: Array[String] = []
+	for discovery_id: Variant in _discovered_locations.keys():
+		result.append(String(discovery_id))
+	result.sort()
+	return result
+
+func set_location_discovered(discovery_id: String) -> void:
+	if _discovered_locations.has(discovery_id):
+		return
+	_discovered_locations[discovery_id] = true
+	var area := discovery_areas.get(discovery_id) as Area3D
+	if is_instance_valid(area):
+		area.set_deferred("monitoring", false)
+	var hint := discovery_labels.get(discovery_id) as Label3D
+	if is_instance_valid(hint):
+		hint.text = "✓"
+		hint.modulate = Color("#a9e3b4")
+	var crystal := discovery_crystals.get(discovery_id) as MeshInstance3D
+	if is_instance_valid(crystal) and crystal.material_override is StandardMaterial3D:
+		var discovered_material := (crystal.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
+		discovered_material.emission = Color("#82d9a1") * 0.24
+		crystal.material_override = discovered_material
+
+func restore_discoveries(discovery_ids: Array[String]) -> void:
+	for discovery_id: String in discovery_ids:
+		set_location_discovered(discovery_id)
 
 func _add_world_route(start: Vector3, finish: Vector3, width: float, material: Material, node_name: String) -> void:
 	var direction := finish - start
@@ -1456,6 +1696,161 @@ func _build_central_camp() -> void:
 	fire_light.shadow_enabled = false
 	fire_root.add_child(fire_light)
 
+	# The central hub has two useful, real interaction points: the expedition
+	# board and the memory map. Their UI is driven by nearby-player sensors.
+	_create_camp_station(
+		"expedition_board",
+		"Tablón de expediciones",
+		"Consulta las cinco regiones y los niveles disponibles o en preparación.",
+		Vector3(12.0, 0.0, 7.0),
+		Color("#edbd55"),
+		"EXPEDICIONES"
+	)
+	_create_camp_station(
+		"discovery_map",
+		"Mapa de recuerdos",
+		"Revisa los lugares descubiertos y los secretos que todavía faltan.",
+		Vector3(-12.0, 0.0, 7.0),
+		Color("#76c9c4"),
+		"RECUERDOS"
+	)
+
+func _create_camp_station(
+	station_id: String,
+	title: String,
+	description: String,
+	world_position: Vector3,
+	accent: Color,
+	board_text: String
+) -> void:
+	var station_root := Node3D.new()
+	station_root.name = "CampStation_%s" % station_id
+	station_root.position = world_position
+	station_root.set_meta("station_id", station_id)
+	add_child(station_root)
+
+	var timber_material := _material(Color("#76533a"), 0.88)
+	var board_material := _material(Color("#49382c"), 0.91)
+	var trim_material := _material(accent, 0.46, 0.18)
+	var post_mesh := CylinderMesh.new()
+	post_mesh.top_radius = 0.09
+	post_mesh.bottom_radius = 0.13
+	post_mesh.height = 2.45
+	post_mesh.radial_segments = 10
+	post_mesh.material = timber_material
+	var collision_body := StaticBody3D.new()
+	collision_body.name = "StationCollision"
+	collision_body.collision_layer = PhysicsLayers.WORLD
+	collision_body.collision_mask = PhysicsLayers.PLAYER
+	for post_index: int in range(2):
+		var side := -1.0 if post_index == 0 else 1.0
+		var post_position := Vector3(side * 1.18, 1.22, 0.0)
+		var post := MeshInstance3D.new()
+		post.name = "PostLeft" if post_index == 0 else "PostRight"
+		post.mesh = post_mesh
+		post.position = post_position
+		station_root.add_child(post)
+		var post_shape := CylinderShape3D.new()
+		post_shape.radius = 0.13
+		post_shape.height = 2.45
+		var post_collision := CollisionShape3D.new()
+		post_collision.shape = post_shape
+		post_collision.position = post_position
+		collision_body.add_child(post_collision)
+
+	var board_mesh := BoxMesh.new()
+	board_mesh.size = Vector3(2.65, 1.52, 0.18)
+	board_mesh.material = board_material
+	var board := MeshInstance3D.new()
+	board.name = "BoardSurface"
+	board.mesh = board_mesh
+	board.position = Vector3(0.0, 1.77, -0.035)
+	station_root.add_child(board)
+	var board_shape := BoxShape3D.new()
+	board_shape.size = Vector3(2.70, 1.58, 0.24)
+	var board_collision := CollisionShape3D.new()
+	board_collision.name = "BoardCollision"
+	board_collision.shape = board_shape
+	board_collision.position = board.position
+	collision_body.add_child(board_collision)
+	station_root.add_child(collision_body)
+
+	var header_mesh := BoxMesh.new()
+	header_mesh.size = Vector3(2.82, 0.12, 0.25)
+	header_mesh.material = trim_material
+	var header := MeshInstance3D.new()
+	header.name = "HeaderTrim"
+	header.mesh = header_mesh
+	header.position = Vector3(0.0, 2.56, -0.02)
+	station_root.add_child(header)
+	var heading := Label3D.new()
+	heading.name = "StationTitle"
+	heading.text = board_text
+	heading.position = Vector3(0.0, 1.93, -0.145)
+	heading.font_size = 30
+	heading.pixel_size = 0.006
+	heading.modulate = Color("#fff0cf")
+	heading.outline_size = 8
+	heading.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	station_root.add_child(heading)
+
+	var marker_mesh := SphereMesh.new()
+	marker_mesh.radius = 0.18
+	marker_mesh.height = 0.36
+	marker_mesh.radial_segments = 12
+	var marker_material := _material(accent, 0.28, 0.24)
+	marker_material.emission_enabled = true
+	marker_material.emission = accent * 0.45
+	var marker := MeshInstance3D.new()
+	marker.name = "StationMarker"
+	marker.mesh = marker_mesh
+	marker.material_override = marker_material
+	marker.position = Vector3(0.0, 2.27, -0.18)
+	station_root.add_child(marker)
+
+	var area := Area3D.new()
+	area.name = "InteractionArea"
+	area.position.y = 1.0
+	area.collision_layer = 0
+	area.collision_mask = PhysicsLayers.PLAYER
+	area.monitoring = true
+	area.monitorable = false
+	var sensor := CollisionShape3D.new()
+	sensor.name = "InteractionSensor"
+	var sensor_shape := SphereShape3D.new()
+	sensor_shape.radius = 4.4
+	sensor.shape = sensor_shape
+	area.add_child(sensor)
+	area.body_entered.connect(_on_camp_station_body_entered.bind(station_id))
+	area.body_exited.connect(_on_camp_station_body_exited.bind(station_id))
+	station_root.add_child(area)
+	camp_station_areas[station_id] = area
+	camp_station_data[station_id] = {
+		"id": station_id,
+		"title": title,
+		"description": description,
+		"board_text": board_text
+	}
+
+func _on_camp_station_body_entered(body: Node3D, station_id: String) -> void:
+	if is_instance_valid(body) and body.is_in_group("players"):
+		camp_station_entered.emit(body, station_id)
+
+func _on_camp_station_body_exited(body: Node3D, station_id: String) -> void:
+	if is_instance_valid(body) and body.is_in_group("players"):
+		camp_station_exited.emit(body, station_id)
+
+func get_camp_station_data(station_id: String) -> Dictionary:
+	var data: Variant = camp_station_data.get(station_id, {})
+	return data.duplicate(true) if typeof(data) == TYPE_DICTIONARY else {}
+
+func get_camp_station_catalog() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for station_value: Variant in camp_station_data.values():
+		if typeof(station_value) == TYPE_DICTIONARY:
+			result.append((station_value as Dictionary).duplicate(true))
+	return result
+
 func _create_camp_tent(node_name: String, world_position: Vector3, tint: Color) -> void:
 	var root := Node3D.new()
 	root.name = node_name
@@ -1511,8 +1906,7 @@ func _build_forest_grove() -> void:
 	crown_mesh.height = 1.9
 	crown_mesh.radial_segments = 20
 	crown_mesh.rings = 12
-	var crown_material := _material(Color.WHITE, 0.96)
-	crown_material.vertex_color_use_as_albedo = true
+	var crown_material := _create_foliage_wind_material()
 	crown_mesh.material = crown_material
 
 	var tree_count: int = 480
@@ -1653,7 +2047,7 @@ func _build_forest_grove() -> void:
 	oak_crown_mesh.rings = 9
 	var oak_crown := MeshInstance3D.new()
 	oak_crown.mesh = oak_crown_mesh
-	oak_crown.material_override = _material(Color("#3d6740"), 0.96)
+	oak_crown.material_override = _create_foliage_wind_material()
 	oak_crown.position.y = 16.0
 	landmark.add_child(oak_crown)
 	# The ancient oak's crown stays non-solid; only its trunk blocks movement.

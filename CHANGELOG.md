@@ -1,5 +1,25 @@
 # Cambios
 
+## 0.8.30 Android — Exploración del mundo y progresión por regiones (build 49)
+- Añade quince puntos de interés descubribles: tres en el campamento, tres en el bosque, tres en las montañas, tres en la costa y tres en las profundidades.
+- Cada punto tiene un pequeño hito visual, un área real de proximidad, título y descripción narrativa; descubrirlo lo marca como encontrado y desactiva su activador.
+- El Campamento Central incorpora un tablón de expediciones y un mapa de recuerdos físicos, ambos con sensores de proximidad reales y colisión propia.
+- Guarda el progreso de exploración en una sección global del perfil. Las ubicaciones encontradas se conservan al iniciar una nueva partida y se sincronizan en el estado cooperativo.
+- Añade al HUD un contador de descubrimientos y un aviso temporal con la región, el título y el texto de cada lugar descubierto.
+- Al acercarse al tablón se abre el catálogo de cinco regiones y quince espacios de nivel (solo el recorrido inicial está disponible); el mapa abre un diario agrupado por región con hallazgos descubiertos y secretos aún ocultos. Ambos funcionan mediante botón táctil y tecla E.
+- Introduce un catálogo de cinco regiones con tres espacios de nivel por región (15 en total). Solo el recorrido inicial existente está marcado como jugable; las otras expediciones quedan planificadas para implementarse después.
+- Añade pruebas para la persistencia, la distribución de los quince descubrimientos, los cinco grupos de niveles y la trayectoria vertical del obstáculo móvil.
+- No modifica el aspecto, la geometría ni el rig del personaje; no elimina contenido, vegetación, regiones, obstáculos, controles ni funciones cooperativas.
+
+## 0.8.29 Android — Mundo vivo, puerta legible y cámara dinámica (build 48)
+- Sustituye el gran panel marrón sin contenido sobre la puerta por un rótulo compacto de madera, con remates y el título JUNTOS integrado en el propio marco.
+- Añade movimiento de viento a las copas de árboles frondosos, coníferas y roble antiguo mediante un shader compartido en GPU. Mantiene MultiMesh, densidad, geometría, colisiones y sombras existentes, sin añadir nodos por árbol ni trabajo de animación por CPU.
+- Corrige la lectura del obstáculo móvil: ahora oscila en un arco vertical de péndulo, con una variación lateral pequeña, en lugar de girar principalmente sobre el suelo.
+- Añade una respuesta de cámara ligada a la velocidad: el campo de visión pasa suavemente de 58° en reposo a 61,5° al correr, sin cambiar la posición ni la distancia de seguimiento.
+- La pantalla de victoria indica expresamente que los recuerdos que faltan son opcionales; completar el recorrido no exige recoger los tres.
+- Añade regresiones para el rótulo de la puerta, el shader de viento por instancia, la oscilación vertical, el campo de visión por velocidad y el texto de victoria.
+- No modifica la apariencia, la geometría ni el rig del personaje; no reduce densidad visual, calidad gráfica, regiones, obstáculos, controles ni funciones cooperativas.
+
 ## 0.8.28 Android — Terreno, vegetación, puerta cooperativa y resultados (build 47)
 - Diferencia el camino principal del terreno exterior: MainPath utiliza la textura propia del sendero, mientras que el suelo del mundo aumenta el tiling para mostrar detalle a una escala más natural.
 - Añade una textura procedural de piedra para los bloques y obstáculos del recorrido, con filtrado anisotrópico.

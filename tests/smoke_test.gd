@@ -2,6 +2,7 @@ extends Node
 
 const MAIN_SCENE: PackedScene = preload("res://scenes/main.tscn")
 const PERFORMANCE_MONITOR_SCRIPT = preload("res://scripts/core/performance_monitor.gd")
+const ZONE_LEVEL_CATALOG_SCRIPT = preload("res://scripts/core/zone_level_catalog.gd")
 
 var _failed: bool = false
 
@@ -40,6 +41,22 @@ func _run_tests() -> void:
 	_expect(ObjectiveTracker.get_active_objective().is_empty(), "La restauración de una sesión completada debe cerrar todos los objetivos.")
 	ObjectiveTracker.reset()
 
+	# World layout starts with five distinct zones and three level slots per zone.
+	var zone_catalog: Array[Dictionary] = ZONE_LEVEL_CATALOG_SCRIPT.get_zones()
+	_expect(zone_catalog.size() == 5, "La progresión debe organizar el mundo en cinco zonas.")
+	_expect(ZONE_LEVEL_CATALOG_SCRIPT.get_total_level_slots() == 15, "Cada zona debe reservar tres espacios de nivel para futuras expediciones.")
+	_expect(ZONE_LEVEL_CATALOG_SCRIPT.get_planned_level_count() == 14, "Solo el nivel inicial debe figurar como disponible hasta implementar los demás.")
+	var initial_zone_level: Dictionary = ZONE_LEVEL_CATALOG_SCRIPT.get_level("camp", "forest_trial_01")
+	_expect(String(initial_zone_level.get("status", "")) == "available" and String(initial_zone_level.get("scene", "")) == "res://scenes/main.tscn", "El catálogo debe conservar el nivel inicial realmente jugable.")
+	var all_level_ids: Dictionary = {}
+	for zone_entry: Dictionary in zone_catalog:
+		var zone_levels: Array[Dictionary] = ZONE_LEVEL_CATALOG_SCRIPT.get_levels(String(zone_entry.get("id", "")))
+		_expect(zone_levels.size() == 3, "Cada región debe tener tres espacios de nivel definidos.")
+		for level_entry: Dictionary in zone_levels:
+			var level_key := String(level_entry.get("id", ""))
+			_expect(not level_key.is_empty() and not all_level_ids.has(level_key), "Los identificadores de nivel deben ser únicos.")
+			all_level_ids[level_key] = true
+
 	# Persistent profile lifecycle: new run, checkpoint, collectible, elapsed time,
 	# completion record and bounded settings must all survive ConfigFile saves.
 	# Keep the menu regression deterministic even when a developer's profile
@@ -65,6 +82,9 @@ func _run_tests() -> void:
 	_expect(GameProfile.record_score_pickup(3, 10, profile_test_id) == 10, "Recoger una ficha debe sumar diez puntos al marcador persistente.")
 	_expect(GameProfile.get_collected_score_pickup_ids(profile_test_id).has(3), "El perfil debe recordar qué fichas de puntuación ya se recogieron.")
 	_expect(GameProfile.record_score_pickup(3, 10, profile_test_id) == 10, "Una ficha ya recogida no debe volver a sumar puntos.")
+	_expect(GameProfile.record_world_discovery("camp_compass"), "El perfil debe registrar un descubrimiento del mundo.")
+	_expect(not GameProfile.record_world_discovery("camp_compass"), "Un lugar descubierto no debe volver a registrarse.")
+	_expect(GameProfile.get_world_discoveries().has("camp_compass"), "El perfil debe devolver la lista de lugares descubiertos.")
 	GameProfile.restore_score_state(30, [1, 4], profile_test_id)
 	_expect(GameProfile.get_score_points(profile_test_id) == 30 and GameProfile.get_collected_score_pickup_ids(profile_test_id).size() == 2, "El perfil debe restaurar el marcador y las fichas recogidas al continuar.")
 	_expect(GameProfile.record_collectible(2, profile_test_id), "El nuevo recorrido debe permitir volver a recoger los recuerdos.")
@@ -73,6 +93,10 @@ func _run_tests() -> void:
 	GameProfile.save_profile()
 	GameProfile.load_profile()
 	_expect(absf(GameProfile.get_elapsed_seconds(profile_test_id) - 45.0) < 0.01, "El tiempo de una partida debe recuperarse al volver a cargar el archivo de perfil.")
+	_expect(GameProfile.get_world_discoveries().has("camp_compass"), "Los descubrimientos deben sobrevivir al cierre y recarga del perfil.")
+	GameProfile.begin_new_run(profile_test_id)
+	_expect(GameProfile.get_world_discoveries().has("camp_compass"), "Una nueva partida no debe borrar el progreso global de exploración.")
+	_expect(absf(GameProfile.get_elapsed_seconds(profile_test_id)) < 0.01, "Una partida nueva debe reiniciar el cronómetro propio del nivel.")
 	var completion: Dictionary = GameProfile.complete_level(38.0, 1, profile_test_id)
 	_expect(bool(completion.get("completed", false)), "Completar el nivel debe cerrar la partida guardada.")
 	_expect(absf(float(completion.get("best_time_seconds", 0.0)) - 38.0) < 0.01, "El perfil debe conservar el mejor tiempo del nivel.")
@@ -251,7 +275,40 @@ func _run_tests() -> void:
 	world.call("set_heart_collected", 0)
 	world.call("reset_collectibles")
 	_expect(int(world.call("get_visible_hearts")) == 3, "Restablecer una sesión debe recuperar todos los coleccionables.")
+	var camp_station_catalog: Array[Dictionary] = world.get_camp_station_catalog()
+	_expect(camp_station_catalog.size() == 2, "El campamento debe ofrecer un tablón de expediciones y un mapa de recuerdos.")
+	_expect(world.get_node_or_null("CampStation_expedition_board/InteractionArea") is Area3D, "El tablón del campamento debe tener un sensor de proximidad real.")
+	_expect(world.get_node_or_null("CampStation_discovery_map/InteractionArea") is Area3D, "El mapa de recuerdos debe tener un sensor de proximidad real.")
+	var discovery_catalog: Array[Dictionary] = world.get_discovery_catalog()
+	_expect(discovery_catalog.size() == 15 and world.get_discovery_total() == 15, "El mundo debe contener quince lugares descubribles repartidos en cinco regiones.")
+	var discovery_zone_counts: Dictionary = {}
+	for discovery_site: Dictionary in discovery_catalog:
+		var discovery_id := String(discovery_site.get("id", ""))
+		var zone_id := String(discovery_site.get("zone_id", ""))
+		discovery_zone_counts[zone_id] = int(discovery_zone_counts.get(zone_id, 0)) + 1
+		_expect(world.get_node_or_null("Discovery_%s/DiscoveryArea" % discovery_id) is Area3D, "Cada lugar debe tener un activador de proximidad real.")
+	_expect(discovery_zone_counts.size() == 5, "Los descubrimientos deben cubrir todas las regiones.")
+	for zone_id: String in ["camp", "forest", "mountains", "coast", "depths"]:
+		_expect(int(discovery_zone_counts.get(zone_id, 0)) == 3, "Cada región debe contener tres lugares por descubrir.")
+	_expect(world.get_discovered_count() >= 1, "El mundo debe restaurar los descubrimientos que ya guarda el perfil.")
+	var discovered_marker := world.get_node_or_null("Discovery_camp_compass") as Node3D
+	var discovered_hint := discovered_marker.get_node_or_null("DiscoveryHint") as Label3D if is_instance_valid(discovered_marker) else null
+	_expect(is_instance_valid(discovered_hint) and discovered_hint.text == "✓", "Un lugar recuperado del perfil debe mostrarse como descubierto.")
 	_expect(is_instance_valid(world.get("moving_bar")), "El obstáculo móvil debe existir.")
+	var moving_bar_body := world.get("moving_bar") as AnimatableBody3D
+	var world_physics_was_enabled := world.is_physics_processing()
+	# Sample the deterministic target independently from the render-interpolated
+	# pose exposed by an AnimatableBody3D between physics ticks.
+	world.set_physics_process(false)
+	world.set("_obstacle_phase", 0.0)
+	var expected_swing_pose: Vector3 = world.call("_advance_swing_obstacle", 0.5)
+	var sampled_phase := float(world.get("_obstacle_phase"))
+	var solved_swing_pose: Vector3 = world.call("_swing_pose_for_phase", sampled_phase)
+	_expect(absf(expected_swing_pose.z) > 0.10 and absf(expected_swing_pose.z) <= 0.46, "La trayectoria del péndulo debe calcular una oscilación vertical limitada y visible.")
+	_expect(absf(sampled_phase - 0.775) < 0.001, "El péndulo debe avanzar según el delta físico, no según la frecuencia de renderizado.")
+	_expect(expected_swing_pose.is_equal_approx(solved_swing_pose), "El cuerpo móvil debe recibir la pose calculada para su fase física.")
+	_expect(moving_bar_body.sync_to_physics and moving_bar_body.collision_mask == PhysicsLayers.PLAYER, "La barra animable debe sincronizarse con física y mantener contacto con jugadores.")
+	world.set_physics_process(world_physics_was_enabled)
 	var sun := world.get_node_or_null("Sun") as DirectionalLight3D
 	_expect(is_instance_valid(sun), "El mundo debe tener luz direccional.")
 	_expect(absf(float(world.call("get_environment_refresh_interval")) - 0.5) < 0.001, "El cielo y el ambiente deben refrescarse dos veces por segundo durante el ciclo día/noche.")
@@ -270,6 +327,13 @@ func _run_tests() -> void:
 	_expect(is_instance_valid(gate_leaf) and gate_leaf.get_child_count() == 15, "La puerta debe usar una hoja de listones abiertos, no una plancha opaca gigante.")
 	_expect(is_instance_valid(gate_barrier) and gate_barrier.shape is BoxShape3D, "La puerta de listones debe mantener una barrera física sólida mientras está cerrada.")
 	_expect(cooperative_gate.get_node_or_null("GateFramePostLeft") is MeshInstance3D and cooperative_gate.get_node_or_null("GateFramePostRight") is MeshInstance3D, "La puerta debe conservar un marco visible a ambos lados.")
+	var gate_header := world.get_node_or_null("GateHeader") as Node3D
+	_expect(is_instance_valid(gate_header), "La entrada debe tener un rótulo integrado en el marco.")
+	var gate_header_mesh := gate_header.get_child(0) as MeshInstance3D if is_instance_valid(gate_header) else null
+	var gate_header_box := gate_header_mesh.mesh as BoxMesh if is_instance_valid(gate_header_mesh) else null
+	_expect(is_instance_valid(gate_header_box) and gate_header_box.size.x <= 5.0 and gate_header_box.size.y <= 0.7, "El rótulo de la puerta debe ser compacto y no parecer una plancha flotante.")
+	var gate_header_title := gate_header.get_node_or_null("GateHeaderTitle") as Label3D if is_instance_valid(gate_header) else null
+	_expect(is_instance_valid(gate_header_title) and gate_header_title.text == "JUNTOS", "El título JUNTOS debe estar integrado en el rótulo de la puerta.")
 	_expect(world.get_node_or_null("FinishTrigger") is Area3D, "La meta debe tener una zona física de llegada, no solo una línea decorativa.")
 	var item_pickups: Dictionary = world.get("item_pickups")
 	_expect(item_pickups.size() == 2, "El recorrido debe crear una hierba medicinal y una llave antigua.")
@@ -308,6 +372,10 @@ func _run_tests() -> void:
 	_expect(tree_trunks.multimesh.instance_count == 28, "La densidad de troncos debe mantenerse en el bosque.")
 	_expect(broadleaf_crowns.multimesh.instance_count == 70, "Los árboles frondosos deben conservar copas con volumen.")
 	_expect(conifer_crowns.multimesh.instance_count == 42, "Las coníferas deben usar varias capas de follaje.")
+	var broadleaf_wind := broadleaf_crowns.multimesh.mesh.surface_get_material(0) as ShaderMaterial
+	var conifer_wind := conifer_crowns.multimesh.mesh.surface_get_material(0) as ShaderMaterial
+	_expect(is_instance_valid(broadleaf_wind) and broadleaf_wind.shader.code.contains("TIME") and broadleaf_wind.shader.code.contains("INSTANCE_ID"), "Las copas frondosas deben animarse con viento en GPU y fase por instancia.")
+	_expect(is_instance_valid(conifer_wind) and conifer_wind.shader.code.contains("TIME"), "Las coníferas deben recibir la misma animación de viento ligera.")
 	_expect(main.get_node_or_null("World/PathsideRocks") != null, "El escenario debe crear rocas decorativas.")
 	_expect(main.get_node_or_null("World/LanternCaps") != null, "Los faroles deben usar una instancia agrupada para reducir draw calls.")
 	_expect(main.get_node_or_null("World/GrassBanks") is MultiMeshInstance3D, "La hierba debe usar una instancia agrupada para no crear miles de nodos.")
@@ -598,6 +666,7 @@ func _run_tests() -> void:
 	run_hud.call("show_victory", 65.0, 2, 3, 59.0, "PLATA", 40)
 	_expect(run_hud.get("_status_label").text.contains("PLATA"), "La pantalla de resultado debe mostrar el rango obtenido.")
 	_expect(run_hud.get("_objective_label").text.contains("2/3"), "La pantalla de resultado debe mostrar cuántos coleccionables se consiguieron.")
+	_expect(run_hud.get("_objective_label").text.contains("opcionales"), "La pantalla de victoria debe aclarar que los recuerdos restantes son opcionales y no bloquean la finalización.")
 	_expect(run_hud.get("_objective_label").text.contains("40"), "La pantalla de resultado debe mostrar la puntuación final.")
 	_expect(run_hud.find_child("VictoryPanel", true, false) is PanelContainer and bool(run_hud.get("_victory_panel").visible), "La victoria debe mostrar un panel de resultados dedicado.")
 	_expect((run_hud.get("_score_label") as Label).text.contains("40"), "El resumen de victoria no debe restablecer la puntuación a cero.")
@@ -623,6 +692,8 @@ func _run_tests() -> void:
 		_expect(float(main.get("_camera_obstruction_timer")) >= 0.0, "El temporizador del barrido de cámara debe mantenerse válido.")
 	if is_instance_valid(main.get("main_camera")):
 		_expect(absf(float(main.get("main_camera").fov) - 58.0) < 0.1, "La cámara debe usar una lente más natural para la vista de juego.")
+		_expect(absf(float(main.call("_camera_fov_for_speed", 0.0)) - 58.0) < 0.01, "La cámara debe conservar su lente base al estar quieto.")
+		_expect(float(main.call("_camera_fov_for_speed", 5.8)) > 61.0, "La cámara debe ampliar suavemente el campo de visión al correr para comunicar velocidad.")
 		_expect(float(main.get("main_camera").far) >= 500.0, "La cámara debe poder mostrar la extensión del nuevo mundo abierto.")
 		var camera_offset_forward: Vector3 = main.call("_camera_offset_for_yaw", 0.0)
 		var camera_offset_right: Vector3 = main.call("_camera_offset_for_yaw", -PI * 0.5)
@@ -632,6 +703,18 @@ func _run_tests() -> void:
 
 	var player: PlayerAvatar = main.get("local_player") as PlayerAvatar
 	var hud: GameHUD = main.get("hud") as GameHUD
+	var camp_interact_button := hud.find_child("CampInteractButton", true, false) as Button
+	_expect(is_instance_valid(camp_interact_button), "El HUD debe ofrecer un control táctil para interactuar en el campamento.")
+	if is_instance_valid(camp_interact_button):
+		hud.set_camp_interaction_available("Tablón de expediciones", "VER TABLERO")
+		_expect(camp_interact_button.visible, "El botón de interacción debe aparecer al aproximarse a una estación.")
+		hud.clear_camp_interaction()
+		hud.show_expedition_catalog(zone_catalog)
+		_expect(bool(hud.find_child("CampHubPanel", true, false).visible), "El tablón debe abrir el catálogo de regiones y expediciones.")
+		_expect(hud.find_child("CampHubCloseButton", true, false) is Button, "El catálogo debe permitir regresar al mundo.")
+		hud.show_discovery_journal(discovery_catalog, ["camp_compass"])
+		_expect(bool(hud.find_child("CampHubPanel", true, false).visible), "El mapa debe abrir el diario persistente de descubrimientos.")
+		hud.close_camp_panel()
 	_expect(player.find_child("HairCap", true, false) is MeshInstance3D, "El avatar debe incluir pelo visible y no conservar una cabeza completamente lisa.")
 	_expect(player.find_child("LeftEye", true, false) is MeshInstance3D and player.find_child("RightEye", true, false) is MeshInstance3D, "El rostro del avatar debe mostrar ambos ojos.")
 	_expect(player.find_child("Nose", true, false) is MeshInstance3D and player.find_child("Mouth", true, false) is MeshInstance3D, "El rostro del avatar debe incluir detalles de nariz y boca.")
