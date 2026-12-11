@@ -649,10 +649,10 @@ func _update_day_night() -> void:
 	_moon_light.light_energy = 0.08 * night
 	_moon_light.visible = night > 0.08
 
-	var sky_top := Color("#101d33").lerp(Color("#527d91"), daylight)
-	var sky_horizon := Color("#101a2b").lerp(Color("#d7c8aa"), daylight)
-	var ground_bottom := Color("#090f19").lerp(Color("#303c32"), daylight)
-	var ground_horizon := Color("#202d3b").lerp(Color("#899a78"), daylight)
+	var sky_top := Color("#101d33").lerp(Color("#638ba4"), daylight)
+	var sky_horizon := Color("#101a2b").lerp(Color("#dfcba9"), daylight)
+	var ground_bottom := Color("#090f19").lerp(Color("#26362f"), daylight)
+	var ground_horizon := Color("#202d3b").lerp(Color("#82936f"), daylight)
 	var dusk_mix := dusk * 0.72
 	_sky_material.sky_top_color = sky_top.lerp(Color("#46546d"), dusk_mix)
 	_sky_material.sky_horizon_color = sky_horizon.lerp(Color("#df875b"), dusk_mix)
