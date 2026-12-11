@@ -8,6 +8,9 @@ func _wait_for_online_test_barrier() -> bool:
 	var barrier_directory := OS.get_environment("JUNTOS_TEST_BARRIER_DIR").strip_edges()
 	var client_id := OS.get_environment("JUNTOS_TEST_CLIENT_ID").strip_edges()
 	if barrier_directory.is_empty() or client_id.is_empty():
+		# Standalone local runs do not have a shared CI barrier; retain a short
+		# grace period so a second manually launched client can finish sampling.
+		await get_tree().create_timer(5.0).timeout
 		return true
 	if client_id != "one" and client_id != "two":
 		push_error("JUNTOS_ONLINE_TEST: identificador de cliente de barrera no válido.")
@@ -189,6 +192,11 @@ func _run_online_test() -> void:
 			remote_hit_seen = true
 		await get_tree().process_frame
 	local_player.hit_reaction_weight = 0.0
+	if not is_instance_valid(remote_player) or not remote_player.is_inside_tree() or not is_instance_valid(remote_locomotion) or not remote_locomotion.is_inside_tree():
+		push_error("JUNTOS_ONLINE_TEST: el avatar remoto se desconectó al terminar la sincronización de animación.")
+		await NetworkSession.shutdown_gracefully(false)
+		get_tree().quit(1)
+		return
 	if not remote_hit_seen:
 		push_error("JUNTOS_ONLINE_TEST: la reacción al daño no se replicó como capa de animación.")
 		await NetworkSession.shutdown_gracefully(false)
