@@ -1356,13 +1356,13 @@ func _build_forest_edges() -> void:
 func _build_ground_texture() -> Texture2D:
 	if is_instance_valid(_ground_texture):
 		return _ground_texture
-	_ground_texture = WorldAssetCache.get_surface_texture("ground", Color("#e0dbc9"), 20261209, 0.30)
+	_ground_texture = WorldAssetCache.get_surface_texture("ground", Color("#d4c9ad"), 20261209, 0.42)
 	return _ground_texture
 
 func _build_path_texture() -> Texture2D:
 	if is_instance_valid(_path_texture):
 		return _path_texture
-	_path_texture = WorldAssetCache.get_surface_texture("path", Color("#ead8bd"), 20261211, 0.25)
+	_path_texture = WorldAssetCache.get_surface_texture("path", Color("#c9ac7e"), 20261211, 0.36)
 	return _path_texture
 
 
@@ -2615,9 +2615,9 @@ func _build_coastline() -> void:
 shader_type spatial;
 render_mode cull_disabled;
 void vertex() {
-	float wave_a = sin((VERTEX.x + VERTEX.y * 0.42) * 0.035 + TIME * 0.66) * 0.115;
-	float wave_b = cos((VERTEX.y - VERTEX.x * 0.31) * 0.052 - TIME * 0.48) * 0.070;
-	float wave_c = sin(VERTEX.x * 0.12 + VERTEX.y * 0.085 + TIME * 1.05) * 0.018;
+	float wave_a = sin((VERTEX.x + VERTEX.z * 0.42) * 0.035 + TIME * 0.66) * 0.115;
+	float wave_b = cos((VERTEX.z - VERTEX.x * 0.31) * 0.052 - TIME * 0.48) * 0.070;
+	float wave_c = sin(VERTEX.x * 0.12 + VERTEX.z * 0.085 + TIME * 1.05) * 0.018;
 	VERTEX.z += wave_a + wave_b + wave_c;
 }
 void fragment() {
