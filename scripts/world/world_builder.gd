@@ -5,6 +5,8 @@ signal checkpoint_activated(checkpoint_id: int, respawn_position: Vector3)
 signal item_collected(body: Node3D, item_id: StringName, pickup_id: int)
 signal score_pickup_collected(body: Node3D, pickup_id: int, score_value: int)
 signal location_discovered(body: Node3D, discovery_id: String)
+signal camp_station_entered(body: Node3D, station_id: String)
+signal camp_station_exited(body: Node3D, station_id: String)
 signal hazard_contact(body: Node3D, damage: int)
 signal world_build_progress(stage: String, progress: float)
 signal world_build_completed
@@ -86,6 +88,8 @@ var discovery_markers: Dictionary = {}
 var discovery_labels: Dictionary = {}
 var discovery_crystals: Dictionary = {}
 var _discovered_locations: Dictionary = {}
+var camp_station_data: Dictionary = {}
+var camp_station_areas: Dictionary = {}
 var _discovery_animation_clock: float = 0.0
 var _pickup_animation_clock: float = 0.0
 var _day_cycle_elapsed: float = 0.0
@@ -172,11 +176,15 @@ func _process(delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	# The swinging obstacle has a collider, so update it on the physics tick
 	# instead of writing its transform every rendered frame.
-	_obstacle_phase += delta * 1.55
+	_advance_swing_obstacle(delta)
+
+func _advance_swing_obstacle(delta: float) -> Vector3:
+	_obstacle_phase += maxf(delta, 0.0) * 1.55
+	var target_rotation := _swing_pose_for_phase(_obstacle_phase)
 	if is_instance_valid(moving_bar):
-		# Swing the beam through a readable vertical arc instead of spinning it
-		# flat around the floor. A tiny yaw variation keeps the motion organic.
-		moving_bar.rotation = _swing_pose_for_phase(_obstacle_phase)
+		# Apply the exact same solved pose to the visual and physical body.
+		moving_bar.rotation = target_rotation
+	return target_rotation
 
 func _swing_pose_for_phase(phase: float) -> Vector3:
 	return Vector3(0.0, sin(phase * 0.62) * 0.08, sin(phase) * 0.46)
@@ -1687,6 +1695,161 @@ func _build_central_camp() -> void:
 	fire_light.omni_range = 18.0
 	fire_light.shadow_enabled = false
 	fire_root.add_child(fire_light)
+
+	# The central hub has two useful, real interaction points: the expedition
+	# board and the memory map. Their UI is driven by nearby-player sensors.
+	_create_camp_station(
+		"expedition_board",
+		"Tablón de expediciones",
+		"Consulta las cinco regiones y los niveles disponibles o en preparación.",
+		Vector3(12.0, 0.0, 7.0),
+		Color("#edbd55"),
+		"EXPEDICIONES"
+	)
+	_create_camp_station(
+		"discovery_map",
+		"Mapa de recuerdos",
+		"Revisa los lugares descubiertos y los secretos que todavía faltan.",
+		Vector3(-12.0, 0.0, 7.0),
+		Color("#76c9c4"),
+		"RECUERDOS"
+	)
+
+func _create_camp_station(
+	station_id: String,
+	title: String,
+	description: String,
+	world_position: Vector3,
+	accent: Color,
+	board_text: String
+) -> void:
+	var station_root := Node3D.new()
+	station_root.name = "CampStation_%s" % station_id
+	station_root.position = world_position
+	station_root.set_meta("station_id", station_id)
+	add_child(station_root)
+
+	var timber_material := _material(Color("#76533a"), 0.88)
+	var board_material := _material(Color("#49382c"), 0.91)
+	var trim_material := _material(accent, 0.46, 0.18)
+	var post_mesh := CylinderMesh.new()
+	post_mesh.top_radius = 0.09
+	post_mesh.bottom_radius = 0.13
+	post_mesh.height = 2.45
+	post_mesh.radial_segments = 10
+	post_mesh.material = timber_material
+	var collision_body := StaticBody3D.new()
+	collision_body.name = "StationCollision"
+	collision_body.collision_layer = PhysicsLayers.WORLD
+	collision_body.collision_mask = PhysicsLayers.PLAYER
+	for post_index: int in range(2):
+		var side := -1.0 if post_index == 0 else 1.0
+		var post_position := Vector3(side * 1.18, 1.22, 0.0)
+		var post := MeshInstance3D.new()
+		post.name = "PostLeft" if post_index == 0 else "PostRight"
+		post.mesh = post_mesh
+		post.position = post_position
+		station_root.add_child(post)
+		var post_shape := CylinderShape3D.new()
+		post_shape.radius = 0.13
+		post_shape.height = 2.45
+		var post_collision := CollisionShape3D.new()
+		post_collision.shape = post_shape
+		post_collision.position = post_position
+		collision_body.add_child(post_collision)
+
+	var board_mesh := BoxMesh.new()
+	board_mesh.size = Vector3(2.65, 1.52, 0.18)
+	board_mesh.material = board_material
+	var board := MeshInstance3D.new()
+	board.name = "BoardSurface"
+	board.mesh = board_mesh
+	board.position = Vector3(0.0, 1.77, -0.035)
+	station_root.add_child(board)
+	var board_shape := BoxShape3D.new()
+	board_shape.size = Vector3(2.70, 1.58, 0.24)
+	var board_collision := CollisionShape3D.new()
+	board_collision.name = "BoardCollision"
+	board_collision.shape = board_shape
+	board_collision.position = board.position
+	collision_body.add_child(board_collision)
+	station_root.add_child(collision_body)
+
+	var header_mesh := BoxMesh.new()
+	header_mesh.size = Vector3(2.82, 0.12, 0.25)
+	header_mesh.material = trim_material
+	var header := MeshInstance3D.new()
+	header.name = "HeaderTrim"
+	header.mesh = header_mesh
+	header.position = Vector3(0.0, 2.56, -0.02)
+	station_root.add_child(header)
+	var heading := Label3D.new()
+	heading.name = "StationTitle"
+	heading.text = board_text
+	heading.position = Vector3(0.0, 1.93, -0.145)
+	heading.font_size = 30
+	heading.pixel_size = 0.006
+	heading.modulate = Color("#fff0cf")
+	heading.outline_size = 8
+	heading.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	station_root.add_child(heading)
+
+	var marker_mesh := SphereMesh.new()
+	marker_mesh.radius = 0.18
+	marker_mesh.height = 0.36
+	marker_mesh.radial_segments = 12
+	var marker_material := _material(accent, 0.28, 0.24)
+	marker_material.emission_enabled = true
+	marker_material.emission = accent * 0.45
+	var marker := MeshInstance3D.new()
+	marker.name = "StationMarker"
+	marker.mesh = marker_mesh
+	marker.material_override = marker_material
+	marker.position = Vector3(0.0, 2.27, -0.18)
+	station_root.add_child(marker)
+
+	var area := Area3D.new()
+	area.name = "InteractionArea"
+	area.position.y = 1.0
+	area.collision_layer = 0
+	area.collision_mask = PhysicsLayers.PLAYER
+	area.monitoring = true
+	area.monitorable = false
+	var sensor := CollisionShape3D.new()
+	sensor.name = "InteractionSensor"
+	var sensor_shape := SphereShape3D.new()
+	sensor_shape.radius = 4.4
+	sensor.shape = sensor_shape
+	area.add_child(sensor)
+	area.body_entered.connect(_on_camp_station_body_entered.bind(station_id))
+	area.body_exited.connect(_on_camp_station_body_exited.bind(station_id))
+	station_root.add_child(area)
+	camp_station_areas[station_id] = area
+	camp_station_data[station_id] = {
+		"id": station_id,
+		"title": title,
+		"description": description,
+		"board_text": board_text
+	}
+
+func _on_camp_station_body_entered(body: Node3D, station_id: String) -> void:
+	if is_instance_valid(body) and body.is_in_group("players"):
+		camp_station_entered.emit(body, station_id)
+
+func _on_camp_station_body_exited(body: Node3D, station_id: String) -> void:
+	if is_instance_valid(body) and body.is_in_group("players"):
+		camp_station_exited.emit(body, station_id)
+
+func get_camp_station_data(station_id: String) -> Dictionary:
+	var data: Variant = camp_station_data.get(station_id, {})
+	return data.duplicate(true) if typeof(data) == TYPE_DICTIONARY else {}
+
+func get_camp_station_catalog() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for station_value: Variant in camp_station_data.values():
+		if typeof(station_value) == TYPE_DICTIONARY:
+			result.append((station_value as Dictionary).duplicate(true))
+	return result
 
 func _create_camp_tent(node_name: String, world_position: Vector3, tint: Color) -> void:
 	var root := Node3D.new()
