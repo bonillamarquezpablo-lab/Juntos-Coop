@@ -508,6 +508,9 @@ func _run_tests() -> void:
 	_expect(is_instance_valid(moon_light) and not moon_light.shadow_enabled, "La luz lunar debe aportar relleno sin crear una segunda cascada de sombras.")
 	if is_instance_valid(quality_sun) and is_instance_valid(moon_light):
 		world.call("set_day_cycle_phase", 0.5)
+		var noon_sky := world.get("_sky_material") as ProceduralSkyMaterial
+		_expect(is_instance_valid(noon_sky) and noon_sky.sky_top_color.is_equal_approx(Color("#638ba4")), "El cielo de mediodía debe conservar la paleta azul calibrada.")
+		_expect(is_instance_valid(noon_sky) and noon_sky.sky_horizon_color.is_equal_approx(Color("#dfcba9")), "El horizonte diurno debe conservar el nuevo tono cálido natural.")
 		_expect(quality_sun.light_energy > 0.75 and moon_light.light_energy < 0.01, "Al mediodía debe dominar el sol y apagarse el relleno lunar.")
 		var sun_direction := -quality_sun.global_basis.z
 		var moon_direction := -moon_light.global_basis.z
