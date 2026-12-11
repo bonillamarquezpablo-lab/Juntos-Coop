@@ -1,5 +1,12 @@
 # Cambios
 
+## Corrección de sensores físicos y validación cooperativa
+- Desactiva y reactiva los sensores de monedas, hierbas y llaves mediante cambios diferidos, evitando modificar Area3D.monitoring dentro de una señal física.
+- Refuerza las pruebas de humo para verificar que los pickups desaparecen, desactivan sus sensores y se restauran correctamente tras un paso de física.
+- Sincroniza los dos clientes de la prueba online mediante una barrera compartida: ambos terminan la validación de movimiento y animación antes de desconectarse.
+- Aumenta el margen de la prueba multijugador para cubrir la construcción completa del mundo en dos procesos simultáneos y detecta desconexiones remotas sin provocar lecturas de nodos liberados.
+- La CI ahora falla explícitamente ante errores de scripts o cambios de monitorización dentro de señales físicas en la prueba de humo.
+
 ## 0.8.33 — Mundo más natural y horizonte completo (Android build 52)
 - Rehace la respuesta procedural de las texturas de tierra y caminos con escalas de ruido mejor distribuidas, detalle más fino y un nuevo tono terroso; invalida la caché antigua para que todos los dispositivos reciban la misma superficie actualizada.
 - Añade una línea de colinas lejanas agrupadas en un único MultiMesh para dar profundidad al horizonte sin colisionadores ni sombras adicionales.
