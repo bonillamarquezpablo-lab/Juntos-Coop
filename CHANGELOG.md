@@ -3,6 +3,7 @@
 ## 0.8.33 — Mundo más natural y horizonte completo (Android build 52)
 - Rehace la respuesta procedural de las texturas de tierra y caminos con escalas de ruido mejor distribuidas, detalle más fino y un nuevo tono terroso; invalida la caché antigua para que todos los dispositivos reciban la misma superficie actualizada.
 - Añade una línea de colinas lejanas agrupadas en un único MultiMesh para dar profundidad al horizonte sin colisionadores ni sombras adicionales.
+- Sustituye el claro y las cuatro placas cuadradas de bioma por parches irregulares con bordes difuminados; el suelo físico y sus colisiones siguen siendo continuos.
 - Da a las copas del bosque cuatro lóbulos irregulares por árbol, con siluetas y tonos más variados, conservando los 480 árboles y sin aumentar las llamadas de dibujo de follaje.
 - Integra los rótulos de las estaciones en sus tablones, con mayor tamaño y sin texto flotante orientado a cámara.
 - No modifica los modelos, proporciones ni rigs del personaje; no elimina vegetación, contenido, mecánicas ni reduce la calidad gráfica.
