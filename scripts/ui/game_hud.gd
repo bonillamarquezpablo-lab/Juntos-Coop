@@ -709,6 +709,13 @@ func show_expedition_catalog(zones: Array[Dictionary]) -> void:
 			_add_camp_panel_label("%s  ·  %s" % [String(level.get("title", "Expedición")), status_text], 13, status_color, true)
 			_add_camp_panel_label(String(level.get("description", "")), 11, Color("#b8c9c7"))
 
+
+func show_camp_service(title_text: String, description: String, service_lines: Array[String]) -> void:
+	_open_camp_panel(title_text, description)
+	for service_line: String in service_lines:
+		_add_camp_panel_label("•  " + service_line, 13, Color("#d6e4dc"))
+	_add_camp_panel_label("Este punto ya es interactivo. Sus funciones de compra y fabricación se habilitarán cuando implementemos el inventario económico y las recetas.", 11, Color("#9eb6b0"))
+
 func show_discovery_journal(discoveries: Array[Dictionary], found_ids: Array[String]) -> void:
 	var found_lookup: Dictionary = {}
 	for discovery_id: String in found_ids:

@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.8.31 Android — Campamento habitable y primeros hitos del bosque (build 50)
+- Amplía el Campamento Central con una casa de expediciones, un taller de herramientas y un puesto de mercado, conservando las tiendas, el refugio, la hoguera, los tablones y el mapa de recuerdos existentes.
+- Los edificios tienen paredes físicas separadas y una entrada abierta; techos, rótulos, ventanas y toldos son visuales para mantener el coste de física contenido.
+- Añade senderos visibles que conectan la hoguera con la casa de expediciones, el taller y el mercado.
+- Convierte mercado y taller en puntos interactivos reales con sensores de proximidad, botón táctil y panel informativo. El comercio con precios, la fabricación y las recetas quedan explícitamente preparados, pero no se simulan como sistemas ya implementados.
+- Añade al Bosque Antiguo un puente de raíces transitable con colisión de tablero, un arco de ruinas con pilares físicos y senderos secundarios hacia el puente y el manantial escondido.
+- Amplía las pruebas para comprobar edificios, colisiones, estaciones, senderos y paneles interactivos.
+- No cambia el aspecto, la geometría ni el rig del personaje; no elimina el mundo abierto, vegetación, regiones, obstáculos ni funciones cooperativas.
+
 ## 0.8.30 Android — Exploración del mundo y progresión por regiones (build 49)
 - Añade quince puntos de interés descubribles: tres en el campamento, tres en el bosque, tres en las montañas, tres en la costa y tres en las profundidades.
 - Cada punto tiene un pequeño hito visual, un área real de proximidad, título y descripción narrativa; descubrirlo lo marca como encontrado y desactiva su activador.
