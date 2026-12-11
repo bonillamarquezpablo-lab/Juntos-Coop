@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.8.32 Android — Renovación visual y tercera expedición (build 51)
+- Renueva la presentación del mundo: portada por capas, rótulos del campamento corregidos y HUD técnico más compacto.
+- Incluye texturas empaquetadas y diferenciadas para terreno, caminos, bosque, montaña, costa, cuevas y piedra.
+- Ajusta iluminación, cielo, niebla y contraste; incorpora viento en la vegetación y movimiento ambiental en agua, espuma, hoguera y baliza.
+- Añade «El paso del viento» como tercera expedición jugable, con tres recuerdos, checkpoint intermedio y meta en la cumbre.
+- Conserva las tres expediciones jugables, el resto del catálogo planificado y todos los sistemas y contenidos existentes.
+- Mantiene la clave de firma Android permanente y aumenta versionCode a 51 para actualizar la instalación anterior sin desinstalar ni borrar el progreso.
+- No modifica los modelos, la geometría, las proporciones ni el rig de los personajes; no reduce la densidad de vegetación ni la calidad gráfica.
+
 ## Expedición jugable 03 — El paso del viento
 - Abre como tercera expedición la ascensión por la rampa física existente hasta el faro de señales en la cumbre.
 - Sitúa tres recuerdos sobre el recorrido de subida, con punto de control propio en la zona intermedia y meta independiente en la plataforma de la cumbre.
