@@ -1717,6 +1717,7 @@ func _create_camp_cabin(node_name: String, world_position: Vector3, wall_color: 
 	var roof_material := _material(roof_color, 0.88)
 	var trim_material := _material(Color("#d4b77d"), 0.62)
 	var dark_material := _material(Color("#303b36"), 0.96)
+	var facade_trim_material := _material(Color("#a98259"), 0.78)
 	var wall_body := StaticBody3D.new()
 	wall_body.name = "BuildingCollision"
 	wall_body.collision_layer = PhysicsLayers.WORLD
@@ -1778,8 +1779,8 @@ func _create_camp_cabin(node_name: String, world_position: Vector3, wall_color: 
 		window.position = Vector3(side * 2.2, 2.35, 3.72)
 		root.add_child(window)
 	var sign_mesh_data := BoxMesh.new()
-	sign_mesh_data.size = Vector3(4.8, 0.58, 0.16)
-	sign_mesh_data.material = roof_material
+	sign_mesh_data.size = Vector3(4.8, 0.70, 0.18)
+	sign_mesh_data.material = dark_material
 	var sign_mesh := MeshInstance3D.new()
 	sign_mesh.name = "BuildingSign"
 	sign_mesh.mesh = sign_mesh_data
@@ -1787,12 +1788,16 @@ func _create_camp_cabin(node_name: String, world_position: Vector3, wall_color: 
 	root.add_child(sign_mesh)
 	var sign_label := Label3D.new()
 	sign_label.name = "BuildingSignText"
-	sign_label.text = sign_text
-	sign_label.position = Vector3(0.0, 4.53, 3.69)
-	sign_label.font_size = 24
-	sign_label.pixel_size = 0.005
+	sign_label.text = "CASA DE\nEXPEDICIONES" if sign_text == "CASA DE EXPEDICIONES" else sign_text
+	# The front face of the sign is at Z=3.89. Keep the text just in front of it
+	# so the board cannot occlude its own lettering from the third-person camera.
+	sign_label.position = Vector3(0.0, 4.57, 3.94)
+	sign_label.font_size = 20 if sign_text.length() > 15 else 24
+	sign_label.pixel_size = 0.0048
 	sign_label.modulate = Color("#fff0cf")
-	sign_label.outline_size = 7
+	sign_label.outline_size = 6
+	sign_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sign_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	sign_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	root.add_child(sign_label)
 	var porch_mesh := BoxMesh.new()
@@ -1803,6 +1808,38 @@ func _create_camp_cabin(node_name: String, world_position: Vector3, wall_color: 
 	porch.mesh = porch_mesh
 	porch.position = Vector3(0.0, 0.12, 4.15)
 	root.add_child(porch)
+
+	# A few structural trims give the procedural cabin a clearer silhouette:
+	# ridge cap, front fascia, and timber supports. These are shared-material
+	# static meshes and do not add physics bodies or per-frame work.
+	var ridge_mesh := BoxMesh.new()
+	ridge_mesh.size = Vector3(0.24, 0.24, 8.15)
+	ridge_mesh.material = facade_trim_material
+	var ridge := MeshInstance3D.new()
+	ridge.name = "RoofRidge"
+	ridge.mesh = ridge_mesh
+	ridge.position = Vector3(0.0, 5.18, 0.0)
+	root.add_child(ridge)
+
+	var fascia_mesh := BoxMesh.new()
+	fascia_mesh.size = Vector3(9.0, 0.20, 0.18)
+	fascia_mesh.material = facade_trim_material
+	var fascia := MeshInstance3D.new()
+	fascia.name = "FrontFascia"
+	fascia.mesh = fascia_mesh
+	fascia.position = Vector3(0.0, 3.06, 3.78)
+	root.add_child(fascia)
+
+	for support_index: int in range(2):
+		var side := -1.0 if support_index == 0 else 1.0
+		var support_mesh := BoxMesh.new()
+		support_mesh.size = Vector3(0.18, 3.05, 0.18)
+		support_mesh.material = facade_trim_material
+		var support := MeshInstance3D.new()
+		support.name = "FrontTimberSupport_%d" % support_index
+		support.mesh = support_mesh
+		support.position = Vector3(side * 3.78, 1.72, 3.77)
+		root.add_child(support)
 
 func _create_camp_market_stall(world_position: Vector3) -> void:
 	var root := Node3D.new()
@@ -1911,7 +1948,7 @@ func _create_camp_station(
 	collision_body.collision_mask = PhysicsLayers.PLAYER
 	for post_index: int in range(2):
 		var side := -1.0 if post_index == 0 else 1.0
-		var post_position := Vector3(side * 1.18, 1.22, 0.0)
+		var post_position := Vector3(side * 1.43, 1.22, 0.0)
 		var post := MeshInstance3D.new()
 		post.name = "PostLeft" if post_index == 0 else "PostRight"
 		post.mesh = post_mesh
@@ -1926,7 +1963,7 @@ func _create_camp_station(
 		collision_body.add_child(post_collision)
 
 	var board_mesh := BoxMesh.new()
-	board_mesh.size = Vector3(2.65, 1.52, 0.18)
+	board_mesh.size = Vector3(3.18, 1.52, 0.18)
 	board_mesh.material = board_material
 	var board := MeshInstance3D.new()
 	board.name = "BoardSurface"
@@ -1934,7 +1971,7 @@ func _create_camp_station(
 	board.position = Vector3(0.0, 1.77, -0.035)
 	station_root.add_child(board)
 	var board_shape := BoxShape3D.new()
-	board_shape.size = Vector3(2.70, 1.58, 0.24)
+	board_shape.size = Vector3(3.22, 1.58, 0.24)
 	var board_collision := CollisionShape3D.new()
 	board_collision.name = "BoardCollision"
 	board_collision.shape = board_shape
@@ -1943,7 +1980,7 @@ func _create_camp_station(
 	station_root.add_child(collision_body)
 
 	var header_mesh := BoxMesh.new()
-	header_mesh.size = Vector3(2.82, 0.12, 0.25)
+	header_mesh.size = Vector3(3.34, 0.12, 0.25)
 	header_mesh.material = trim_material
 	var header := MeshInstance3D.new()
 	header.name = "HeaderTrim"
@@ -1953,11 +1990,13 @@ func _create_camp_station(
 	var heading := Label3D.new()
 	heading.name = "StationTitle"
 	heading.text = board_text
-	heading.position = Vector3(0.0, 1.93, -0.145)
-	heading.font_size = 30
-	heading.pixel_size = 0.006
+	heading.position = Vector3(0.0, 1.93, -0.155)
+	heading.font_size = 22 if board_text.length() > 10 else 28
+	heading.pixel_size = 0.0052
 	heading.modulate = Color("#fff0cf")
-	heading.outline_size = 8
+	heading.outline_size = 6
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	heading.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	station_root.add_child(heading)
 
