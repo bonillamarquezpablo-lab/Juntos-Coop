@@ -55,6 +55,7 @@ const DISCOVERY_SITES: Array[Dictionary] = [
 ]
 
 const MAP_WORLD_SIZE: float = 1200.0
+const SPATIAL_MULTIMESH_CHUNK_SIZE: float = 192.0
 const DAY_CYCLE_SECONDS: float = 1800.0
 const ENVIRONMENT_REFRESH_INTERVAL_SECONDS: float = 0.5
 const INITIAL_DAY_PHASE: float = 0.36
@@ -1153,6 +1154,89 @@ func _material(color: Color, roughness: float, metallic: float = 0.0) -> Standar
 	material.metallic = metallic
 	_materials[key] = material
 	return material
+
+# Split large, spatially spread MultiMeshes into coarse world cells. Each cell
+# keeps the exact same mesh, transforms and instance colours, but gets its own
+# visibility bounds so Godot can frustum-cull parts of a biome independently.
+# 192 m is deliberately coarse: it improves culling without exploding draw calls.
+func _add_spatial_multimesh_batches(
+	source_name: String,
+	source: MultiMesh,
+	cell_size: float,
+	shadow_setting: int = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+) -> int:
+	if source == null or source.mesh == null or source.instance_count <= 0 or cell_size <= 0.0:
+		return 0
+	if source.transform_format != MultiMesh.TRANSFORM_3D:
+		push_warning("JUNTOS: se omitió el particionado espacial de %s porque no usa transformaciones 3D." % source_name)
+		return 0
+
+	var cell_indices: Dictionary = {}
+	for source_index in range(source.instance_count):
+		var source_transform: Transform3D = source.get_instance_transform(source_index)
+		var cell := Vector2i(
+			floori(source_transform.origin.x / cell_size),
+			floori(source_transform.origin.z / cell_size)
+		)
+		if not cell_indices.has(cell):
+			cell_indices[cell] = []
+		var indices: Array = cell_indices[cell]
+		indices.append(source_index)
+		cell_indices[cell] = indices
+
+	var cells: Array = cell_indices.keys()
+	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		if a.x == b.x:
+			return a.y < b.y
+		return a.x < b.x
+	)
+
+	var batch_count := 0
+	for cell_value in cells:
+		var cell: Vector2i = cell_value
+		var indices: Array = cell_indices[cell]
+		var batch := MultiMesh.new()
+		batch.transform_format = source.transform_format
+		batch.use_colors = source.use_colors
+		batch.use_custom_data = source.use_custom_data
+		batch.mesh = source.mesh
+		batch.instance_count = indices.size()
+
+		for destination_index in range(indices.size()):
+			var source_index := int(indices[destination_index])
+			batch.set_instance_transform(destination_index, source.get_instance_transform(source_index))
+			if source.use_colors:
+				batch.set_instance_color(destination_index, source.get_instance_color(source_index))
+			if source.use_custom_data:
+				batch.set_instance_custom_data(destination_index, source.get_instance_custom_data(source_index))
+
+		var batch_instance := MultiMeshInstance3D.new()
+		batch_instance.name = source_name if batch_count == 0 else "%s_Chunk_%02d_%02d" % [source_name, cell.x, cell.y]
+		batch_instance.multimesh = batch
+		batch_instance.cast_shadow = shadow_setting
+		batch_instance.set_meta("juntos_spatial_source", source_name)
+		batch_instance.add_to_group("juntos_spatial_multimesh_batches")
+		add_child(batch_instance)
+		batch_count += 1
+
+	return batch_count
+
+
+func get_spatial_multimesh_report() -> Dictionary:
+	var report: Dictionary = {}
+	for node in get_tree().get_nodes_in_group("juntos_spatial_multimesh_batches"):
+		if not is_instance_valid(node) or node.get_parent() != self or not (node is MultiMeshInstance3D):
+			continue
+		var batch_instance := node as MultiMeshInstance3D
+		var source_name := String(batch_instance.get_meta("juntos_spatial_source", ""))
+		if source_name.is_empty() or not is_instance_valid(batch_instance.multimesh):
+			continue
+		var entry: Dictionary = report.get(source_name, {"batch_count": 0, "instance_count": 0})
+		entry["batch_count"] = int(entry.get("batch_count", 0)) + 1
+		entry["instance_count"] = int(entry.get("instance_count", 0)) + batch_instance.multimesh.instance_count
+		report[source_name] = entry
+	return report
+
 
 func _build_forest_edges() -> void:
 	# Two distinct silhouettes share a small number of MultiMesh submissions:
@@ -2273,22 +2357,11 @@ func _build_forest_grove() -> void:
 		crowns.set_instance_color(index, Color(0.28, 0.47, 0.26, 1.0) * leaf_tint)
 		index += 1
 
-	var trunk_instance := MultiMeshInstance3D.new()
-	trunk_instance.name = "ForestRegionTrunks"
-	trunk_instance.multimesh = trunks
-	add_child(trunk_instance)
-
-	var crown_instance := MultiMeshInstance3D.new()
-	crown_instance.name = "ForestRegionCanopies"
-	crown_instance.multimesh = crowns
-	crown_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(crown_instance)
-
-	var cluster_instance := MultiMeshInstance3D.new()
-	cluster_instance.name = "ForestCanopyClusters"
-	cluster_instance.multimesh = crown_clusters
-	cluster_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(cluster_instance)
+	# Coarse spatial batches preserve every tree and foliage instance while
+	# allowing off-camera parts of the forest to be rejected by the renderer.
+	_add_spatial_multimesh_batches("ForestRegionTrunks", trunks, SPATIAL_MULTIMESH_CHUNK_SIZE)
+	_add_spatial_multimesh_batches("ForestRegionCanopies", crowns, SPATIAL_MULTIMESH_CHUNK_SIZE, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	_add_spatial_multimesh_batches("ForestCanopyClusters", crown_clusters, SPATIAL_MULTIMESH_CHUNK_SIZE, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 
 	# One oversized ancient oak gives the region a readable destination.
 	var landmark := Node3D.new()
@@ -2778,11 +2851,8 @@ func _build_forest_understory() -> void:
 		shrubs.set_instance_color(index, Color(0.24, 0.43, 0.25, 1.0) * green)
 		index += 1
 
-	var shrub_instance := MultiMeshInstance3D.new()
-	shrub_instance.name = "ForestUnderstory"
-	shrub_instance.multimesh = shrubs
-	shrub_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(shrub_instance)
+	# Keep the full 720-plant understory but expose its local bounds to culling.
+	_add_spatial_multimesh_batches("ForestUnderstory", shrubs, SPATIAL_MULTIMESH_CHUNK_SIZE, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 
 	# Fallen trunks add scale cues and a sense of age without obstructing play.
 	var log_mesh := BoxMesh.new()
@@ -2858,10 +2928,9 @@ func _build_mountain_foothills(stone_material: Material) -> void:
 		boulders.set_instance_color(index, Color(0.58, 0.61, 0.62, 1.0) * rng.randf_range(0.76, 1.18))
 		index += 1
 
-	var boulder_instance := MultiMeshInstance3D.new()
-	boulder_instance.name = "MountainFoothillBoulders"
-	boulder_instance.multimesh = boulders
-	add_child(boulder_instance)
+	# Mountain boulders remain complete; spatial batches avoid drawing the whole
+	# foothill ring when the camera only sees one section of the mountain route.
+	_add_spatial_multimesh_batches("MountainFoothillBoulders", boulders, SPATIAL_MULTIMESH_CHUNK_SIZE)
 	var boulder_collision := _create_batched_static_collision(
 		"MountainBoulderCollision",
 		boulder_collision_faces
