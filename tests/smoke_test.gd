@@ -288,7 +288,7 @@ func _run_tests() -> void:
 	_expect(is_instance_valid(lodge_sign), "La casa de expediciones debe tener un rótulo legible.")
 	if is_instance_valid(lodge_sign):
 		_expect(lodge_sign.position.z > 3.89, "El texto de la casa debe estar delante de la tabla y no oculto por ella.")
-		_expect(lodge_sign.text.contains("\\n"), "El rótulo largo de la casa debe distribuirse en dos líneas.")
+		_expect(lodge_sign.text.contains("\n"), "El rótulo largo de la casa debe distribuirse en dos líneas.")
 	var expedition_sign := world.get_node_or_null("CampStation_expedition_board/StationTitle") as Label3D
 	_expect(is_instance_valid(expedition_sign), "El tablón de expediciones debe tener un rótulo visible.")
 	if is_instance_valid(expedition_sign):
