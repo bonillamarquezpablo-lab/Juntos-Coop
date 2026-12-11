@@ -1876,7 +1876,7 @@ func _build_camp_paths() -> void:
 	_add_world_route(Vector3(-2.0, 0.0, 15.0), Vector3(38.0, 0.0, 8.0), 4.2, path_material, "CampPathToWorkshop")
 	_add_world_route(Vector3(-2.0, 0.0, 15.0), Vector3(45.0, 0.0, 21.0), 4.2, path_material, "CampPathToMarket")
 
- to the visible facilities.
+	# Interactive stations are attached to the visible facilities.
 	_create_camp_station("expedition_board", "Tablón de expediciones", "Consulta las cinco regiones y los niveles disponibles o en preparación.", Vector3(-38.0, 0.0, 5.0), Color("#edbd55"), "EXPEDICIONES")
 	_create_camp_station("discovery_map", "Mapa de recuerdos", "Revisa los lugares descubiertos y los secretos que todavía faltan.", Vector3(-12.0, 0.0, 7.0), Color("#76c9c4"), "RECUERDOS")
 	_create_camp_station("market", "Mercado del campamento", "Consulta los suministros y los intercambios previstos para el refugio.", Vector3(45.0, 0.0, 21.0), Color("#e2a95e"), "MERCADO")
