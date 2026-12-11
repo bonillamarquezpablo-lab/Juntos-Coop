@@ -668,13 +668,12 @@ func _open_camp_panel(title_text: String, subtitle_text: String) -> void:
 	if is_instance_valid(_camp_interact_button):
 		_camp_interact_button.visible = false
 
-func _add_camp_panel_label(text_value: String, font_size: int = 13, color: Color = Color("#d4e4e0"), bold: bool = false) -> Label:
+func _add_camp_panel_label(text_value: String, font_size: int = 13, color: Color = Color.WHITE, bold: bool = false) -> Label:
 	var label := Label.new()
 	label.text = text_value
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
-	label.add_theme_font_override("font", ThemeDB.fallback_font)
 	if bold:
 		label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.55))
 	_camp_panel_content.add_child(label)
@@ -844,6 +843,11 @@ func show_victory(
 		_jump_button.visible = false
 	if is_instance_valid(_sprint_button):
 		_sprint_button.visible = false
+	if is_instance_valid(_camp_interact_button):
+		_camp_interact_button.visible = false
+	if is_instance_valid(_camp_panel):
+		_camp_panel.visible = false
+	_camp_panel_open = false
 
 func _build_victory_panel() -> void:
 	_victory_panel = PanelContainer.new()
@@ -912,6 +916,8 @@ func _toggle_pause() -> void:
 		_clear_control_state()
 	if is_instance_valid(_native_move_joystick) and _native_move_joystick.visible:
 		_native_move_joystick.mouse_filter = Control.MOUSE_FILTER_IGNORE if is_paused else Control.MOUSE_FILTER_STOP
+	if is_instance_valid(_camp_interact_button):
+		_camp_interact_button.visible = not is_paused and not _camp_panel_open and not _camp_station_prompt_text.is_empty()
 	_pause_panel.visible = is_paused
 	get_tree().paused = is_paused
 	pause_toggled.emit(is_paused)
