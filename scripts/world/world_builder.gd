@@ -176,8 +176,10 @@ func _physics_process(delta: float) -> void:
 	if is_instance_valid(moving_bar):
 		# Swing the beam through a readable vertical arc instead of spinning it
 		# flat around the floor. A tiny yaw variation keeps the motion organic.
-		moving_bar.rotation.z = sin(_obstacle_phase) * 0.46
-		moving_bar.rotation.y = sin(_obstacle_phase * 0.62) * 0.08
+		moving_bar.rotation = _swing_pose_for_phase(_obstacle_phase)
+
+func _swing_pose_for_phase(phase: float) -> Vector3:
+	return Vector3(0.0, sin(phase * 0.62) * 0.08, sin(phase) * 0.46)
 
 func _build_level() -> void:
 	_report_build_progress("Preparando los recursos del mundo…", 0.03)
