@@ -43,7 +43,7 @@ const COAST_CENTER: Vector2 = Vector2(320.0, 220.0)
 const DEPTHS_CENTER: Vector2 = Vector2(-290.0, 275.0)
 
 var gate_body: StaticBody3D
-var gate_visual: MeshInstance3D
+var gate_visual: Node3D
 var gate_collision: CollisionShape3D
 var moving_bar: AnimatableBody3D
 var heart_nodes: Array[MeshInstance3D] = []
@@ -150,7 +150,7 @@ func _build_level() -> void:
 	var ground_material := _material(Color("#b2c5a5"), 0.94)
 	ground_material.albedo_texture = _build_ground_texture()
 	ground_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	ground_material.uv1_scale = Vector3(38.0, 38.0, 1.0)
+	ground_material.uv1_scale = Vector3(144.0, 144.0, 1.0)
 	var path_material := _material(Color("#b8a987"), 0.88)
 	path_material.albedo_texture = _build_path_texture()
 	path_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
@@ -158,8 +158,11 @@ func _build_level() -> void:
 	var forest_floor_material := _material(Color("#718b5b"), 0.95)
 	forest_floor_material.albedo_texture = ground_material.albedo_texture
 	forest_floor_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	forest_floor_material.uv1_scale = Vector3(36.0, 18.0, 1.0)
-	var stone_material := _material(Color("#64747b"), 0.84)
+	forest_floor_material.uv1_scale = Vector3(58.0, 42.0, 1.0)
+	var stone_material := _material(Color("#d0d3ce"), 0.88)
+	stone_material.albedo_texture = WorldAssetCache.get_surface_texture("stone", Color("#9aa3a3"), 20261219, 0.38)
+	stone_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	stone_material.uv1_scale = Vector3(2.4, 2.4, 1.0)
 	var gold_material := _material(Color("#edbd55"), 0.34, 0.58)
 	var gate_material := _material(Color("#79523b"), 0.82)
 	var trim_material := _material(Color("#e9d8ad"), 0.48, 0.18)
@@ -173,7 +176,7 @@ func _build_level() -> void:
 	# visual material overlay; a second coplanar StaticBody caused ambiguous contacts.
 	# Lift the visual overlays slightly above WorldGround to avoid z-fighting;
 	# they do not carry collision and do not alter the player support plane.
-	_add_box(Vector3(0.0, -0.535, -22.0), Vector3(15.0, 1.0, 58.0), ground_material, false, "MainPath")
+	_add_box(Vector3(0.0, -0.535, -22.0), Vector3(15.0, 1.0, 58.0), path_material, false, "MainPath")
 	# Grass shoulders extend the forest floor beyond the playable path without
 	# adding extra collision bodies or narrowing the course.
 	_add_box(Vector3(-8.95, -0.535, -22.0), Vector3(3.0, 1.0, 58.0), forest_floor_material, false, "ForestBankLeft")
@@ -213,19 +216,84 @@ func _build_level() -> void:
 	gate_body.collision_mask = PhysicsLayers.WORLD
 	gate_body.position = Vector3(0.0, 2.65, -16.5)
 	add_child(gate_body)
-	var gate_mesh := BoxMesh.new()
-	gate_mesh.size = Vector3(14.0, 5.3, 0.72)
-	gate_mesh.material = gate_material
-	gate_visual = MeshInstance3D.new()
+
+	# Replace the huge opaque slab with a readable wooden entrance gate.
+	# Its leaf is built from spaced slats and rises when both cooperative pads
+	# are held; the frame remains in place and the broad collision is disabled.
+	var gate_post_mesh := BoxMesh.new()
+	gate_post_mesh.size = Vector3(0.54, 5.3, 0.78)
+	gate_post_mesh.material = gate_material
+	for post_side: int in range(2):
+		var side := -1.0 if post_side == 0 else 1.0
+		var post := MeshInstance3D.new()
+		post.name = "GateFramePostLeft" if post_side == 0 else "GateFramePostRight"
+		post.mesh = gate_post_mesh
+		post.position = Vector3(side * 6.65, 0.0, 0.0)
+		gate_body.add_child(post)
+		var foot_mesh := BoxMesh.new()
+		foot_mesh.size = Vector3(0.82, 0.24, 1.02)
+		foot_mesh.material = trim_material
+		var foot := MeshInstance3D.new()
+		foot.name = "GatePostFootLeft" if post_side == 0 else "GatePostFootRight"
+		foot.mesh = foot_mesh
+		foot.position = Vector3(side * 6.65, -2.52, 0.0)
+		gate_body.add_child(foot)
+
+	var gate_top_mesh := BoxMesh.new()
+	gate_top_mesh.size = Vector3(13.8, 0.48, 0.86)
+	gate_top_mesh.material = gate_material
+	var gate_top := MeshInstance3D.new()
+	gate_top.name = "GateTopBeam"
+	gate_top.mesh = gate_top_mesh
+	gate_top.position.y = 2.40
+	gate_body.add_child(gate_top)
+
+	var gate_trim_mesh := BoxMesh.new()
+	gate_trim_mesh.size = Vector3(13.7, 0.10, 0.90)
+	gate_trim_mesh.material = gold_material
+	var gate_trim := MeshInstance3D.new()
+	gate_trim.name = "GateTopTrim"
+	gate_trim.mesh = gate_trim_mesh
+	gate_trim.position.y = 2.70
+	gate_body.add_child(gate_trim)
+
+	gate_visual = Node3D.new()
 	gate_visual.name = "GateVisual"
-	gate_visual.mesh = gate_mesh
 	gate_body.add_child(gate_visual)
+	var slat_mesh := BoxMesh.new()
+	slat_mesh.size = Vector3(0.30, 4.45, 0.22)
+	slat_mesh.material = gate_material
+	for slat_index: int in range(13):
+		var slat := MeshInstance3D.new()
+		slat.name = "GateSlat_%02d" % slat_index
+		slat.mesh = slat_mesh
+		slat.position = Vector3(-5.95 + float(slat_index) * 0.99, 0.0, -0.18)
+		gate_visual.add_child(slat)
+	var leaf_rail_mesh := BoxMesh.new()
+	leaf_rail_mesh.size = Vector3(13.1, 0.20, 0.34)
+	leaf_rail_mesh.material = trim_material
+	for rail_index: int in range(2):
+		var leaf_rail := MeshInstance3D.new()
+		leaf_rail.name = "GateLeafRailTop" if rail_index == 0 else "GateLeafRailBottom"
+		leaf_rail.mesh = leaf_rail_mesh
+		leaf_rail.position = Vector3(0.0, 2.12 if rail_index == 0 else -2.12, -0.18)
+		gate_visual.add_child(leaf_rail)
+
 	gate_collision = CollisionShape3D.new()
+	gate_collision.name = "GateBarrierCollision"
 	var gate_shape := BoxShape3D.new()
-	gate_shape.size = gate_mesh.size
+	gate_shape.size = Vector3(13.9, 4.65, 0.58)
 	gate_collision.shape = gate_shape
 	gate_body.add_child(gate_collision)
-	_add_box(Vector3(0.0, 5.55, -16.5), Vector3(14.6, 0.28, 1.0), gold_material, false, "GateHeader")
+
+	_add_box(
+		Vector3(0.0, 5.62, -16.5),
+		Vector3(5.8, 0.82, 0.34),
+		gate_material,
+		false,
+		"GateHeader"
+	)
+	_add_label("PUERTA COOPERATIVA", Vector3(0.0, 5.73, -16.5), 0.42, Color("#ffe4aa"))
 
 	_add_box(Vector3(0.0, 0.22, -24.0), Vector3(3.2, 0.44, 2.2), stone_material, true, "LowStepA")
 	_add_box(Vector3(3.7, 0.48, -34.0), Vector3(2.4, 0.96, 2.6), stone_material, true, "JumpBlockA")
@@ -315,7 +383,7 @@ func _build_environment() -> void:
 	light.name = "Sun"
 	light.rotation_degrees = Vector3(-42.0, -28.0, 0.0)
 	light.light_color = Color("#fff1d9")
-	light.light_energy = 0.88
+	light.light_energy = 0.80
 	light.shadow_enabled = true
 	# Keep the two-cascade mobile path, but preserve more detail around the
 	# player and reduce shadow acne on the low-poly ground and character.
@@ -362,9 +430,9 @@ func _build_environment() -> void:
 	environment.sky = sky
 	# Sky illumination lifts shadows without flattening the direction of the sun.
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_energy = 0.36
-	environment.ambient_light_color = Color("#b8bbb2")
-	environment.ambient_light_sky_contribution = 0.42
+	environment.ambient_light_energy = 0.43
+	environment.ambient_light_color = Color("#bfc8bf")
+	environment.ambient_light_sky_contribution = 0.48
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	environment.tonemap_exposure = 0.78
 	environment.tonemap_white = 1.34
@@ -398,9 +466,9 @@ func _build_environment() -> void:
 	environment.fog_enabled = true
 	environment.fog_mode = Environment.FOG_MODE_DEPTH
 	environment.fog_light_color = sky_material.sky_horizon_color
-	environment.fog_density = 0.0008
-	environment.fog_depth_begin = 155.0
-	environment.fog_depth_end = 1080.0
+	environment.fog_density = 0.0010
+	environment.fog_depth_begin = 110.0
+	environment.fog_depth_end = 860.0
 	environment.fog_sky_affect = 0.06
 	world_environment.environment = environment
 	add_child(world_environment)
@@ -473,7 +541,7 @@ func _update_day_night() -> void:
 	var night := 1.0 - daylight
 	var dusk := 1.0 - _smooth_transition(0.04, 0.48, absf(sun_height))
 	_sun_light.light_color = Color("#fff1d9").lerp(Color("#ffad78"), dusk)
-	_sun_light.light_energy = 0.88 * daylight
+	_sun_light.light_energy = 0.80 * daylight
 	_sun_light.visible = daylight > 0.005
 	_moon_light.light_energy = 0.08 * night
 	_moon_light.visible = night > 0.08
@@ -487,8 +555,8 @@ func _update_day_night() -> void:
 	_sky_material.sky_horizon_color = sky_horizon.lerp(Color("#df875b"), dusk_mix)
 	_sky_material.ground_bottom_color = ground_bottom
 	_sky_material.ground_horizon_color = ground_horizon.lerp(Color("#765447"), dusk_mix)
-	_environment.ambient_light_color = Color("#52627a").lerp(Color("#b8bbb2"), daylight).lerp(Color("#d59a76"), dusk_mix)
-	_environment.ambient_light_energy = lerpf(0.18, 0.36, daylight)
+	_environment.ambient_light_color = Color("#52627a").lerp(Color("#bfc8bf"), daylight).lerp(Color("#d59a76"), dusk_mix)
+	_environment.ambient_light_energy = lerpf(0.21, 0.43, daylight)
 	_environment.fog_light_color = _sky_material.sky_horizon_color
 
 func _smooth_transition(edge_start: float, edge_end: float, value: float) -> float:
@@ -531,6 +599,24 @@ func _build_grass_banks() -> void:
 			grass_indices.append_array(PackedInt32Array([
 				base_vertex, base_vertex + 1, base_vertex + 2,
 				base_vertex + 2, base_vertex + 1, base_vertex + 3
+			]))
+			# Duplicate the back face with inverted normals. Cull-disabled
+			# geometry alone still lights its reverse side with the front normal,
+			# which made some blades appear almost black from the camera angle.
+			var back_vertex := grass_vertices.size()
+			grass_vertices.append(center0 + blade_side * blade_widths[segment])
+			grass_vertices.append(center0 - blade_side * blade_widths[segment])
+			grass_vertices.append(center1 + blade_side * blade_widths[segment + 1])
+			grass_vertices.append(center1 - blade_side * blade_widths[segment + 1])
+			for _back_vertex_index: int in range(4):
+				grass_normals.append(-blade_normal)
+			grass_uvs.append(Vector2(0.0, t0))
+			grass_uvs.append(Vector2(1.0, t0))
+			grass_uvs.append(Vector2(0.0, t1))
+			grass_uvs.append(Vector2(1.0, t1))
+			grass_indices.append_array(PackedInt32Array([
+				back_vertex, back_vertex + 1, back_vertex + 2,
+				back_vertex + 2, back_vertex + 1, back_vertex + 3
 			]))
 
 	var grass_mesh := ArrayMesh.new()
@@ -1001,12 +1087,13 @@ func _build_forest_edges() -> void:
 	broadleaf_material.vertex_color_use_as_albedo = true
 	broadleaf_mesh.material = broadleaf_material
 
-	var pine_mesh := CylinderMesh.new()
-	pine_mesh.top_radius = 0.0
-	pine_mesh.bottom_radius = 0.95
-	pine_mesh.height = 2.25
-	pine_mesh.radial_segments = 18
-	pine_mesh.rings = 4
+	# Soft, layered conifer crowns read more naturally than stacked sharp
+	# cones, while remaining one shared mesh and the same 42 MultiMesh tiers.
+	var pine_mesh := SphereMesh.new()
+	pine_mesh.radius = 1.0
+	pine_mesh.height = 1.9
+	pine_mesh.radial_segments = 24
+	pine_mesh.rings = 14
 	var pine_material := _material(Color.WHITE, 0.96)
 	pine_material.vertex_color_use_as_albedo = true
 	pine_mesh.material = pine_material
@@ -1092,7 +1179,7 @@ func _build_forest_edges() -> void:
 					var instance_index := species_index * 3 + tier_index
 					var tier_width := pine_widths[tier_index] * scale_value
 					var tier_height := scale_value * (1.0 if tier_index == 0 else 0.94)
-					var tier_basis := Basis().scaled(Vector3(tier_width, tier_height, tier_width))
+					var tier_basis := Basis(Vector3.UP, rng.randf_range(-0.18, 0.18)).scaled(Vector3(tier_width, tier_height, tier_width))
 					var tier_position := tree_position + Vector3(
 						rng.randf_range(-0.06, 0.06),
 						pine_heights[tier_index] * scale_value,

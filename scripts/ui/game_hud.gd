@@ -34,6 +34,8 @@ var _health_label: Label
 var _healing_button: Button
 var _objective_label: Label
 var _pause_panel: PanelContainer
+var _victory_panel: PanelContainer
+var _victory_details: Label
 var _root: Control
 var _joystick: Control
 var _native_move_joystick: VirtualJoystick
@@ -72,14 +74,20 @@ func _ready() -> void:
 	_objective_label.add_theme_color_override("font_color", Color("#b8d5d3"))
 	header_column.add_child(_objective_label)
 
+	var metrics_panel := PanelContainer.new()
+	metrics_panel.name = "PerformancePanel"
+	metrics_panel.position = Vector2(24.0, 130.0)
+	metrics_panel.custom_minimum_size = Vector2(690.0, 30.0)
+	metrics_panel.add_theme_stylebox_override("panel", _hud_panel_style())
+	metrics_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(metrics_panel)
 	_metrics_label = Label.new()
-	_metrics_label.custom_minimum_size = Vector2(680.0, 24.0)
-	_metrics_label.offset_left = 26.0
-	_metrics_label.offset_top = 132.0
-	_metrics_label.add_theme_font_size_override("font_size", 12)
+	_metrics_label.name = "PerformanceMetrics"
+	_metrics_label.custom_minimum_size = Vector2(670.0, 24.0)
+	_metrics_label.add_theme_font_size_override("font_size", 11)
 	_metrics_label.add_theme_color_override("font_color", Color("#d4e4e0"))
 	_metrics_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.add_child(_metrics_label)
+	metrics_panel.add_child(_metrics_label)
 
 	var inventory_panel := PanelContainer.new()
 	inventory_panel.name = "InventoryPanel"
@@ -216,6 +224,7 @@ func _ready() -> void:
 	_root.add_child(_sprint_button)
 
 	_build_pause_panel()
+	_build_victory_panel()
 
 func _process(_delta: float) -> void:
 	# VirtualJoystick drives four dedicated analog InputMap actions. Polling
@@ -542,8 +551,81 @@ func show_victory(
 ) -> void:
 	_status_label.text = "NIVEL COMPLETADO · RANGO %s" % rank
 	_objective_label.text = "¡Lo habéis conseguido! Recuerdos: %d/%d · Puntos: %d." % [collectibles_found, total_collectibles, maxi(score_points, 0)]
-	update_score(score_points)
-	update_run_status(elapsed_seconds, 2, collectibles_found, best_time_seconds)
+	update_run_status(elapsed_seconds, 2, collectibles_found, best_time_seconds, score_points)
+	if is_instance_valid(_victory_details):
+		var time_text := _format_run_time(elapsed_seconds)
+		var best_text := _format_run_time(best_time_seconds) if best_time_seconds > 0.0 else "--:--"
+		_victory_details.text = "Tiempo  %s     Récord  %s\nRecuerdos  %d/%d     Puntos  %d" % [
+			time_text, best_text, collectibles_found, total_collectibles, maxi(score_points, 0)
+		]
+	if is_instance_valid(_victory_panel):
+		_victory_panel.visible = true
+	# A finished run is a results screen, not a live control layout. Keep the
+	# pause button available, but remove movement controls so stray touches
+	# cannot move the player behind the result panel.
+	move_vector = Vector2.ZERO
+	sprint_active = false
+	jump_held = false
+	_jump_pending = false
+	if is_instance_valid(_native_move_joystick):
+		_native_move_joystick.visible = false
+	if is_instance_valid(_joystick):
+		_joystick.visible = false
+	if is_instance_valid(_jump_button):
+		_jump_button.visible = false
+	if is_instance_valid(_sprint_button):
+		_sprint_button.visible = false
+
+func _build_victory_panel() -> void:
+	_victory_panel = PanelContainer.new()
+	_victory_panel.name = "VictoryPanel"
+	_victory_panel.anchor_left = 0.5
+	_victory_panel.anchor_right = 0.5
+	_victory_panel.anchor_top = 0.5
+	_victory_panel.anchor_bottom = 0.5
+	_victory_panel.offset_left = -238.0
+	_victory_panel.offset_right = 238.0
+	_victory_panel.offset_top = -126.0
+	_victory_panel.offset_bottom = 126.0
+	_victory_panel.custom_minimum_size = Vector2(476.0, 252.0)
+	_victory_panel.add_theme_stylebox_override("panel", _hud_panel_style())
+	_victory_panel.visible = false
+	_root.add_child(_victory_panel)
+
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 12)
+	_victory_panel.add_child(column)
+	var title := Label.new()
+	title.name = "VictoryTitle"
+	title.text = "¡NIVEL COMPLETADO!"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 25)
+	title.add_theme_color_override("font_color", Color("#ffe0a2"))
+	column.add_child(title)
+	var subtitle := Label.new()
+	subtitle.name = "VictorySubtitle"
+	subtitle.text = "Habéis superado el recorrido cooperativo."
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	subtitle.add_theme_font_size_override("font_size", 13)
+	subtitle.add_theme_color_override("font_color", Color("#b8d5d3"))
+	column.add_child(subtitle)
+	_victory_details = Label.new()
+	_victory_details.name = "VictoryDetails"
+	_victory_details.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_victory_details.add_theme_font_size_override("font_size", 15)
+	_victory_details.add_theme_color_override("font_color", Color("#fff1d2"))
+	_victory_details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(_victory_details)
+	var return_button := Button.new()
+	return_button.name = "VictoryReturnButton"
+	return_button.text = "VOLVER AL MENÚ"
+	return_button.custom_minimum_size = Vector2(220.0, 42.0)
+	return_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	return_button.add_theme_font_size_override("font_size", 14)
+	return_button.add_theme_stylebox_override("normal", _hud_button_style())
+	return_button.add_theme_stylebox_override("hover", _hud_button_style(true))
+	return_button.pressed.connect(func() -> void: return_to_menu_requested.emit())
+	column.add_child(return_button)
 
 func _format_run_time(seconds: float) -> String:
 	var total_seconds := maxi(int(floor(maxf(seconds, 0.0))), 0)

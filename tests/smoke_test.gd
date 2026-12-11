@@ -261,9 +261,15 @@ func _run_tests() -> void:
 		_expect(absf(sun.directional_shadow_split_1 - 0.34) < 0.01, "La primera cascada debe priorizar el detalle de sombra cerca del jugador.")
 		_expect(sun.shadow_blur >= 0.80 and sun.shadow_blur <= 0.90, "Las sombras deben conservar bordes definidos con suavizado moderado.")
 		_expect(absf(sun.shadow_normal_bias - 1.35) < 0.02, "La luz solar debe usar el sesgo normal ajustado para reducir artefactos.")
-		_expect(sun.light_energy > 0.85 and sun.light_color.r > sun.light_color.b, "La luz principal debe conservar un tono cálido de exterior.")
+		_expect(sun.light_energy > 0.75 and sun.light_color.r > sun.light_color.b, "La luz principal debe conservar un tono cálido de exterior.")
 		_expect(sun.shadow_blur > 0.0, "Las sombras deben tener un borde suavizado.")
-	_expect(is_instance_valid(world.get("gate_body")), "La puerta cooperativa debe existir.")
+	var cooperative_gate := world.get("gate_body") as StaticBody3D
+	_expect(is_instance_valid(cooperative_gate), "La puerta cooperativa debe existir.")
+	var gate_leaf := cooperative_gate.get_node_or_null("GateVisual") as Node3D
+	var gate_barrier := cooperative_gate.get_node_or_null("GateBarrierCollision") as CollisionShape3D
+	_expect(is_instance_valid(gate_leaf) and gate_leaf.get_child_count() == 15, "La puerta debe usar una hoja de listones abiertos, no una plancha opaca gigante.")
+	_expect(is_instance_valid(gate_barrier) and gate_barrier.shape is BoxShape3D, "La puerta de listones debe mantener una barrera física sólida mientras está cerrada.")
+	_expect(cooperative_gate.get_node_or_null("GateFramePostLeft") is MeshInstance3D and cooperative_gate.get_node_or_null("GateFramePostRight") is MeshInstance3D, "La puerta debe conservar un marco visible a ambos lados.")
 	_expect(world.get_node_or_null("FinishTrigger") is Area3D, "La meta debe tener una zona física de llegada, no solo una línea decorativa.")
 	var item_pickups: Dictionary = world.get("item_pickups")
 	_expect(item_pickups.size() == 2, "El recorrido debe crear una hierba medicinal y una llave antigua.")
@@ -313,7 +319,11 @@ func _run_tests() -> void:
 		if is_instance_valid(grass_array_mesh) and grass_array_mesh.get_surface_count() == 1:
 			var grass_arrays := grass_array_mesh.surface_get_arrays(0)
 			var grass_vertices: PackedVector3Array = grass_arrays[Mesh.ARRAY_VERTEX]
-			_expect(grass_vertices.size() >= 36, "Cada mata de hierba debe conservar al menos tres hojas con forma de lámina.")
+			var grass_normals: PackedVector3Array = grass_arrays[Mesh.ARRAY_NORMAL]
+			_expect(grass_vertices.size() >= 72, "Cada mata de hierba debe conservar tres hojas con caras delanteras y traseras.")
+			_expect(grass_normals.size() == grass_vertices.size(), "Las caras traseras de la hierba deben tener normales propias.")
+			if grass_normals.size() >= 8:
+				_expect(grass_normals[0].dot(grass_normals[4]) < -0.98, "Las caras traseras de las hojas deben invertir las normales para evitar superficies negras.")
 	_expect(world.get_node_or_null("ForestBankLeft") != null and world.get_node_or_null("ForestBankRight") != null, "El camino debe integrarse visualmente con suelo de bosque a ambos lados.")
 	var natural_environment := world.get_node_or_null("WorldEnvironment") as WorldEnvironment
 	_expect(is_instance_valid(natural_environment) and natural_environment.environment.fog_enabled, "El entorno debe añadir profundidad atmosférica ligera.")
@@ -323,7 +333,7 @@ func _run_tests() -> void:
 	_expect(absf(natural_environment.environment.glow_intensity - 0.22) < 0.01, "El bloom debe ser sutil para evitar una imagen artificialmente brillante.")
 	_expect(natural_environment.environment.get_glow_level(2) <= 0.05, "El bloom debe mantener un halo muy contenido.")
 	_expect(natural_environment.environment.tonemap_exposure <= 0.80 and natural_environment.environment.tonemap_white > 1.3, "La exposición debe recuperar detalle en altas luces.")
-	_expect(natural_environment.environment.ambient_light_energy <= 0.37, "La luz ambiental debe conservar sombras con profundidad.")
+	_expect(natural_environment.environment.ambient_light_energy <= 0.44, "La luz ambiental debe conservar sombras con profundidad.")
 	_expect(natural_environment.environment.reflected_light_source == Environment.REFLECTION_SOURCE_SKY, "Los materiales deben reflejar el cielo dinámico del ciclo día/noche.")
 	_expect(int(ProjectSettings.get_setting("rendering/reflections/reflection_atlas/reflection_size.mobile", 0)) == 128, "El atlas de reflejos móvil debe limitarse a 128 píxeles para ahorrar memoria y coste de captura.")
 	var coast_probe := world.get_node_or_null("CoastReflectionProbe") as ReflectionProbe
@@ -345,7 +355,7 @@ func _run_tests() -> void:
 	_expect(is_instance_valid(moon_light) and not moon_light.shadow_enabled, "La luz lunar debe aportar relleno sin crear una segunda cascada de sombras.")
 	if is_instance_valid(quality_sun) and is_instance_valid(moon_light):
 		world.call("set_day_cycle_phase", 0.5)
-		_expect(quality_sun.light_energy > 0.85 and moon_light.light_energy < 0.01, "Al mediodía debe dominar el sol y apagarse el relleno lunar.")
+		_expect(quality_sun.light_energy > 0.75 and moon_light.light_energy < 0.01, "Al mediodía debe dominar el sol y apagarse el relleno lunar.")
 		var sun_direction := -quality_sun.global_basis.z
 		var moon_direction := -moon_light.global_basis.z
 		_expect(sun_direction.dot(moon_direction) < -0.98, "La luz lunar debe iluminar desde el lado opuesto al sol.")
@@ -358,6 +368,14 @@ func _run_tests() -> void:
 	var world_ground := world.get_node_or_null("WorldGround") as StaticBody3D
 	_expect(is_instance_valid(world_ground), "El mundo abierto debe disponer de un único suelo continuo con colisión.")
 	_expect(not (world.get_node("MainPath") is StaticBody3D), "El camino principal no debe duplicar el colisionador del suelo continuo.")
+	var main_path_mesh := world.get_node("MainPath").get_child(0) as MeshInstance3D
+	var main_path_box := main_path_mesh.mesh as BoxMesh if is_instance_valid(main_path_mesh) else null
+	var main_path_material := main_path_box.material as StandardMaterial3D if is_instance_valid(main_path_box) else null
+	_expect(is_instance_valid(main_path_material) and main_path_material.albedo_texture == world.get("_path_texture"), "El recorrido principal debe usar una textura de camino diferenciada del terreno exterior.")
+	var ground_top_mesh := world_ground.get_child(1) as MeshInstance3D if world_ground.get_child_count() > 1 else null
+	var ground_top_box := ground_top_mesh.mesh as BoxMesh if is_instance_valid(ground_top_mesh) else null
+	var ground_top_material := ground_top_box.material as StandardMaterial3D if is_instance_valid(ground_top_box) else null
+	_expect(is_instance_valid(ground_top_material) and ground_top_material.uv1_scale.x >= 140.0, "El terreno abierto debe usar un tiling de textura más fino para evitar manchas enormes y borrosas.")
 	_expect(not (world.get_node("StartPlaza") is StaticBody3D) and not (world.get_node("FinishPlaza") is StaticBody3D), "Las plazas sobre el suelo global deben ser overlays visuales, no colisionadores coplanares.")
 	if is_instance_valid(world_ground):
 		var ground_collision: CollisionShape3D = null
@@ -550,6 +568,8 @@ func _run_tests() -> void:
 
 	_expect(is_instance_valid(main.get("hud")), "El modo práctica debe crear el HUD.")
 	var gameplay_hud: GameHUD = main.get("hud") as GameHUD
+	_expect(gameplay_hud.find_child("PerformancePanel", true, false) is PanelContainer, "Las métricas de rendimiento deben aparecer en un panel discreto y legible.")
+	_expect(gameplay_hud.find_child("PerformanceMetrics", true, false) is Label, "El panel de rendimiento debe conservar FPS, tiempos de fotograma y draw calls.")
 	_expect(gameplay_hud.find_child("HealthBar", true, false) is ProgressBar, "El HUD debe mostrar la vida del personaje.")
 	_expect(gameplay_hud.find_child("UseHerbButton", true, false) is Button, "El inventario debe ofrecer el uso de hierbas medicinales cuando estén disponibles.")
 	_expect(gameplay_hud.find_child("ScoreDisplay", true, false) is Label, "El HUD debe mostrar los puntos recogidos durante la partida.")
@@ -564,7 +584,13 @@ func _run_tests() -> void:
 	_expect((gameplay_hud.get("_score_label") as Label).text.contains("50"), "El marcador del HUD debe actualizarse al recoger puntos.")
 	_expect(InventoryService.get_count(&"memory_fragment") == 0, "Una partida nueva debe empezar con el inventario vacío.")
 	_expect(ObjectiveTracker.get_active_objective().get("id") == &"collect_memories", "La práctica individual debe iniciar con el objetivo de recuperar recuerdos.")
-	var run_hud: GameHUD = main.get("hud") as GameHUD
+	# Use an isolated HUD for the victory layout regression. show_victory()
+	# deliberately hides gameplay controls, so it must not hide the live HUD
+	# that the touch-input regression tests exercise later in this same run.
+	var run_hud := GameHUD.new()
+	run_hud.name = "VictoryHUDRegression"
+	main.add_child(run_hud)
+	await get_tree().process_frame
 	run_hud.call("update_run_status", 65.0, 1, 2, 59.0, 40)
 	var run_status: Label = run_hud.get("_run_label") as Label
 	_expect(run_status.text.contains("01:05") and run_status.text.contains("00:59"), "El HUD debe mostrar el tiempo de la partida y el récord.")
@@ -573,6 +599,17 @@ func _run_tests() -> void:
 	_expect(run_hud.get("_status_label").text.contains("PLATA"), "La pantalla de resultado debe mostrar el rango obtenido.")
 	_expect(run_hud.get("_objective_label").text.contains("2/3"), "La pantalla de resultado debe mostrar cuántos coleccionables se consiguieron.")
 	_expect(run_hud.get("_objective_label").text.contains("40"), "La pantalla de resultado debe mostrar la puntuación final.")
+	_expect(run_hud.find_child("VictoryPanel", true, false) is PanelContainer and bool(run_hud.get("_victory_panel").visible), "La victoria debe mostrar un panel de resultados dedicado.")
+	_expect((run_hud.get("_score_label") as Label).text.contains("40"), "El resumen de victoria no debe restablecer la puntuación a cero.")
+	_expect(not bool(run_hud.get("_jump_button").visible) and not bool(run_hud.get("_sprint_button").visible), "Los controles de movimiento deben ocultarse al completar el nivel.")
+	_expect(run_hud.find_child("VictoryReturnButton", true, false) is Button, "El panel de resultados debe ofrecer una salida funcional al menú.")
+	var victory_objective_text := str(run_hud.get("_objective_label").text)
+	main.set("_victory_reached", true)
+	main.call("_update_objectives")
+	_expect(str(run_hud.get("_objective_label").text) == victory_objective_text, "El refresco de objetivos no debe sobrescribir el resumen después de completar el nivel.")
+	main.set("_victory_reached", false)
+	run_hud.queue_free()
+	await get_tree().process_frame
 
 	_expect(is_instance_valid(main.get("main_camera")), "La cámara de juego debe estar disponible.")
 	var camera_obstruction_cast := main.get("_camera_shapecast") as ShapeCast3D
@@ -612,6 +649,12 @@ func _run_tests() -> void:
 	_expect(absf(player.safe_margin - 0.030) < 0.001 and player.max_slides >= 12, "El cuerpo debe tener margen y pasos de resolución suficientes para no atravesar obstáculos.")
 	var physical_ground := world.get_node_or_null("WorldGround") as StaticBody3D
 	_expect(is_instance_valid(physical_ground) and physical_ground.collision_layer == PhysicsLayers.WORLD, "El suelo debe pertenecer a la capa física del mundo.")
+	var stone_block_mesh := world.get_node("LowStepA").get_child(1) as MeshInstance3D
+	var stone_block_box := stone_block_mesh.mesh as BoxMesh if is_instance_valid(stone_block_mesh) else null
+	var stone_block_material := stone_block_box.material as StandardMaterial3D if is_instance_valid(stone_block_box) else null
+	_expect(is_instance_valid(stone_block_material) and stone_block_material.albedo_texture != null, "Los obstáculos de piedra deben tener detalle de superficie y no un gris plano.")
+	if is_instance_valid(stone_block_material):
+		_expect(stone_block_material.uv1_scale.x >= 2.0, "La textura de piedra debe conservar un tiling legible a escala de obstáculo.")
 	var oak_trunk_body := world.get_node_or_null("ForestAncientOak/AncientOakTrunkCollision") as StaticBody3D
 	var oak_trunk_shape_node := oak_trunk_body.get_node_or_null("CylinderCollisionShape") as CollisionShape3D if is_instance_valid(oak_trunk_body) else null
 	var oak_trunk_shape := oak_trunk_shape_node.shape as CylinderShape3D if is_instance_valid(oak_trunk_shape_node) else null

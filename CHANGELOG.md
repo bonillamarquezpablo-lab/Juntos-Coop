@@ -1,5 +1,18 @@
 # Cambios
 
+## 0.8.28 Android — Terreno, vegetación, puerta cooperativa y resultados (build 47)
+- Diferencia el camino principal del terreno exterior: MainPath utiliza la textura propia del sendero, mientras que el suelo del mundo aumenta el tiling para mostrar detalle a una escala más natural.
+- Añade una textura procedural de piedra para los bloques y obstáculos del recorrido, con filtrado anisotrópico.
+- Corrige la iluminación de doble cara de las hojas de hierba: ahora cada mata conserva caras delanteras y traseras con normales invertidas, evitando los mechones casi negros vistos en móvil. Se mantienen las 2.800 instancias.
+- Suaviza las coníferas laterales con copas esféricas por capas y pequeñas variaciones de giro, manteniendo las mismas 42 instancias de copa.
+- Sustituye la gran plancha de la puerta cooperativa por un marco de madera y una hoja de listones abiertos que se eleva cuando los dos pulsadores están activos. La barrera física sigue bloqueando el paso mientras está cerrada.
+- Ajusta la iluminación solar y el relleno ambiental para reducir el contraste duro; refuerza la niebla de profundidad para separar mejor el primer plano del horizonte. Se mantienen HDR interno, dos cascadas de sombra, el ciclo día/noche y el bloom.
+- Ordena las métricas de rendimiento dentro de un panel translúcido discreto.
+- Al completar el nivel, muestra un panel de resultados con rango, tiempo, récord, recuerdos y puntos; oculta los controles de movimiento y bloquea la entrada hasta volver al menú.
+- Evita que la actualización periódica de objetivos sobrescriba el mensaje de victoria después de terminar.
+- Añade regresiones para textura del camino y piedra, normales de las hojas, diseño/colisión de la puerta, panel de victoria y conservación de la puntuación final.
+- No se cambia la apariencia del personaje ni se eliminan regiones, vegetación, obstáculos, controles o funciones cooperativas.
+
 ## 0.8.27 Android — Animación, colisión física y luz ambiental (build 46)
 - Convierte las vallas laterales en obstáculos físicos abiertos: quince postes y dos travesaños por lado comparten un solo cuerpo estático. Se desplazan ligeramente fuera del borde del carril para evitar que el jugador camine sobre la línea de la valla.
 - El jugador conserva la velocidad tangencial al tocar una pared, pero elimina la componente que empuja contra ella. Mejora el deslizamiento por vallas, troncos y rocas sin perder el sistema de escape y recuperación.
