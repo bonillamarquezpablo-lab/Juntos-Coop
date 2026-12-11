@@ -906,7 +906,7 @@ func _spawn_player(data: Variant) -> Node:
 	player.name = "Player_%d" % peer_id
 	player.set_multiplayer_authority(peer_id)
 	player.player_color = Color("#f08d78") if first_player else Color("#62c8ca")
-	player.position = Vector3(-2.2 if first_player else 2.2, 0.0, 2.0)
+	player.position = _current_checkpoint_position + Vector3(-2.2 if first_player else 2.2, 0.0, 0.0)
 	player.set_checkpoint(_current_checkpoint_position)
 	players[peer_id] = player
 	if peer_id == _get_local_peer_id():
