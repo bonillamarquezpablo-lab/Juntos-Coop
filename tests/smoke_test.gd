@@ -520,8 +520,8 @@ func _run_tests() -> void:
 	if is_instance_valid(quality_sun) and is_instance_valid(moon_light):
 		world.call("set_day_cycle_phase", 0.5)
 		var noon_sky := world.get("_sky_material") as ProceduralSkyMaterial
-		_expect(is_instance_valid(noon_sky) and noon_sky.sky_top_color.is_equal_approx(Color("#5b87a0")), "El cielo de mediodía debe conservar la paleta azul calibrada.")
-		_expect(is_instance_valid(noon_sky) and noon_sky.sky_horizon_color.is_equal_approx(Color("#b7d0d7")), "El horizonte diurno debe conservar el tono azul atmosférico nuevo.")
+		_expect(is_instance_valid(noon_sky) and noon_sky.sky_top_color.is_equal_approx(Color("#477fa5")), "El cielo de mediodía debe usar la nueva paleta azul más profunda.")
+		_expect(is_instance_valid(noon_sky) and noon_sky.sky_horizon_color.is_equal_approx(Color("#d1e4e3")), "El horizonte diurno debe usar el nuevo tono atmosférico.")
 		_expect(quality_sun.light_energy > 0.75 and moon_light.light_energy < 0.01, "Al mediodía debe dominar el sol y apagarse el relleno lunar.")
 		var sun_direction := -quality_sun.global_basis.z
 		var moon_direction := -moon_light.global_basis.z
