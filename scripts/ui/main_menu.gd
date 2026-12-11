@@ -64,8 +64,10 @@ func _build_background() -> void:
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(backdrop)
 
+	_add_menu_landscape()
 	_add_glow(Vector2(0.72, 0.18), 360.0, Color("#29b99d", 0.19))
 	_add_glow(Vector2(0.12, 0.88), 300.0, Color("#e6a759", 0.12))
+	_add_glow(Vector2(0.84, 0.55), 190.0, Color("#e8bc83", 0.08))
 
 	var top_line := ColorRect.new()
 	top_line.color = Color("#82d8c3")
@@ -73,6 +75,117 @@ func _build_background() -> void:
 	top_line.offset_bottom = 3.0
 	top_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(top_line)
+
+func _add_menu_landscape() -> void:
+	# The title screen needs a visual horizon rather than a blank gradient.
+	# Layered low-contrast ridges and small tree silhouettes add depth while
+	# remaining a tiny 2D background with no 3D scene, textures or runtime cost.
+	var viewport_size := get_viewport().get_visible_rect().size
+	var width := viewport_size.x
+	var height := viewport_size.y
+	if width < 2.0 or height < 2.0:
+		return
+
+	var landscape := Node2D.new()
+	landscape.name = "MenuLandscape"
+	landscape.z_index = 0
+	# Node2D has no input handling; it is purely decorative.
+	add_child(landscape)
+
+	var far_ridge := Polygon2D.new()
+	far_ridge.name = "FarMountainRidge"
+	far_ridge.color = Color("#193643")
+	far_ridge.polygon = PackedVector2Array([
+		Vector2(0.0, height * 0.70),
+		Vector2(width * 0.12, height * 0.56),
+		Vector2(width * 0.22, height * 0.67),
+		Vector2(width * 0.36, height * 0.49),
+		Vector2(width * 0.49, height * 0.68),
+		Vector2(width * 0.64, height * 0.53),
+		Vector2(width * 0.78, height * 0.69),
+		Vector2(width * 0.90, height * 0.54),
+		Vector2(width, height * 0.66),
+		Vector2(width, height),
+		Vector2(0.0, height)
+	])
+	landscape.add_child(far_ridge)
+
+	var middle_ridge := Polygon2D.new()
+	middle_ridge.name = "MiddleForestRidge"
+	middle_ridge.color = Color("#102b37")
+	middle_ridge.polygon = PackedVector2Array([
+		Vector2(0.0, height * 0.79),
+		Vector2(width * 0.14, height * 0.70),
+		Vector2(width * 0.29, height * 0.76),
+		Vector2(width * 0.45, height * 0.68),
+		Vector2(width * 0.61, height * 0.78),
+		Vector2(width * 0.77, height * 0.69),
+		Vector2(width * 0.91, height * 0.76),
+		Vector2(width, height * 0.71),
+		Vector2(width, height),
+		Vector2(0.0, height)
+	])
+	landscape.add_child(middle_ridge)
+
+	var foreground := Polygon2D.new()
+	foreground.name = "ForegroundHills"
+	foreground.color = Color("#0a202b")
+	foreground.polygon = PackedVector2Array([
+		Vector2(0.0, height * 0.88),
+		Vector2(width * 0.16, height * 0.83),
+		Vector2(width * 0.31, height * 0.89),
+		Vector2(width * 0.50, height * 0.81),
+		Vector2(width * 0.68, height * 0.88),
+		Vector2(width * 0.84, height * 0.82),
+		Vector2(width, height * 0.87),
+		Vector2(width, height),
+		Vector2(0.0, height)
+	])
+	landscape.add_child(foreground)
+
+	for tree_index in range(9):
+		var tree_root := Node2D.new()
+		tree_root.name = "MenuPine_%02d" % tree_index
+		var x_position := width * (0.055 + float(tree_index) * 0.112)
+		var base_y := height * (0.91 + float(tree_index % 3) * 0.018)
+		var tree_height := height * (0.105 + float((tree_index * 3) % 4) * 0.012)
+		tree_root.position = Vector2(x_position, base_y)
+		landscape.add_child(tree_root)
+
+		var trunk := Polygon2D.new()
+		trunk.color = Color("#102a31")
+		trunk.polygon = PackedVector2Array([
+			Vector2(-2.2, 0.0),
+			Vector2(2.2, 0.0),
+			Vector2(1.7, -tree_height * 0.52),
+			Vector2(-1.7, -tree_height * 0.52)
+		])
+		tree_root.add_child(trunk)
+
+		for tier in range(3):
+			var crown := Polygon2D.new()
+			crown.name = "Crown_%d" % tier
+			crown.color = Color("#163a3c").darkened(float(tier) * 0.08)
+			var tip_y := -tree_height * (0.50 + float(tier) * 0.23)
+			var half_width := tree_height * (0.24 - float(tier) * 0.035)
+			crown.polygon = PackedVector2Array([
+				Vector2(0.0, tip_y - tree_height * 0.30),
+				Vector2(-half_width, tip_y + tree_height * 0.16),
+				Vector2(half_width, tip_y + tree_height * 0.16)
+			])
+			tree_root.add_child(crown)
+
+	var trail := Line2D.new()
+	trail.name = "DistantTrail"
+	trail.width = maxf(2.0, height * 0.004)
+	trail.default_color = Color("#b99a70", 0.22)
+	trail.points = PackedVector2Array([
+		Vector2(width * 0.78, height),
+		Vector2(width * 0.74, height * 0.94),
+		Vector2(width * 0.77, height * 0.88),
+		Vector2(width * 0.72, height * 0.82)
+	])
+	landscape.add_child(trail)
 
 func _add_glow(anchor: Vector2, diameter: float, glow_color: Color) -> void:
 	var glow_gradient := Gradient.new()
@@ -165,6 +278,14 @@ func _build_interface() -> void:
 	brand_note.add_theme_color_override("font_color", COLOR_MUTED)
 	brand.add_child(brand_note)
 
+	var world_note := Label.new()
+	world_note.name = "WorldOverview"
+	world_note.text = "CINCO REGIONES · QUINCE DESCUBRIMIENTOS"
+	world_note.add_theme_font_size_override("font_size", 9)
+	world_note.add_theme_color_override("font_color", Color("#8ab2b0"))
+	world_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	brand.add_child(world_note)
+
 	var card := PanelContainer.new()
 	card.name = "MenuCard"
 	card.custom_minimum_size = Vector2(0.0, 0.0) if compact_vertical else Vector2(390.0, 0.0)
@@ -228,7 +349,7 @@ func _show_home() -> void:
 	_active_page = "home"
 	_clear_page()
 	_add_page_heading("TU AVENTURA", "")
-	var saved_run := GameProfile.has_saved_run(GameProfile.DEFAULT_LEVEL_ID)
+	var saved_run := GameProfile.has_resumable_run()
 	if saved_run:
 		_add_action_button(_page, "CONTINUAR", _emit_continue_solo, "primary", "ContinueAdventureButton", 58.0, 17)
 	else:
@@ -251,7 +372,7 @@ func _show_play_options() -> void:
 	_active_page = "play"
 	_clear_page()
 	_add_page_heading("AVENTURA", "Continúa donde lo dejaste o empieza de nuevo.")
-	if GameProfile.has_saved_run(GameProfile.DEFAULT_LEVEL_ID):
+	if GameProfile.has_resumable_run():
 		_add_action_button(_page, "CONTINUAR AVENTURA", _emit_continue_solo, "primary", "ContinueAdventureButton")
 	_add_action_button(_page, "NUEVA PARTIDA", _emit_play_solo, "secondary", "NewGameButton")
 	_add_action_button(_page, "VOLVER", _show_home, "quiet", "BackButton")

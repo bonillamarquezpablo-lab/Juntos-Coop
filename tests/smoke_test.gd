@@ -24,6 +24,19 @@ func _run_tests() -> void:
 	_expect(is_instance_valid(disk_cached_texture), "La textura debe poder recuperarse desde la caché del dispositivo tras limpiar la memoria.")
 	_expect(int(WorldAssetCache.get_cache_report().get("disk_cache_hits", 0)) >= 1, "La segunda carga debe reutilizar la textura persistida en disco.")
 	WorldAssetCache.clear_memory_cache()
+	# The four biome surfaces are separate bundled assets, not a single beige
+	# ground texture tinted differently. Validate each full-resolution import.
+	for surface_key: String in ["forest_floor", "mountain_rock", "shore_sand", "cave_rock"]:
+		var surface_texture: Texture2D = WorldAssetCache.get_surface_texture(
+			surface_key,
+			Color("#808080"),
+			20261220,
+			0.4
+		)
+		_expect(is_instance_valid(surface_texture), "Debe incluirse la textura propia del bioma %s." % surface_key)
+		if is_instance_valid(surface_texture):
+			_expect(surface_texture.get_width() == 512 and surface_texture.get_height() == 512, "La textura del bioma %s debe conservar 512 × 512." % surface_key)
+	WorldAssetCache.clear_memory_cache()
 
 	# Inventory and objective services must support real session updates.
 	InventoryService.clear()
@@ -45,9 +58,14 @@ func _run_tests() -> void:
 	var zone_catalog: Array[Dictionary] = ZONE_LEVEL_CATALOG_SCRIPT.get_zones()
 	_expect(zone_catalog.size() == 5, "La progresión debe organizar el mundo en cinco zonas.")
 	_expect(ZONE_LEVEL_CATALOG_SCRIPT.get_total_level_slots() == 15, "Cada zona debe reservar tres espacios de nivel para futuras expediciones.")
-	_expect(ZONE_LEVEL_CATALOG_SCRIPT.get_planned_level_count() == 14, "Solo el nivel inicial debe figurar como disponible hasta implementar los demás.")
+	_expect(ZONE_LEVEL_CATALOG_SCRIPT.get_planned_level_count() == 12, "El catálogo debe conservar los doce niveles que todavía están en preparación.")
+	_expect(ZONE_LEVEL_CATALOG_SCRIPT.get_available_levels().size() == 3, "El catálogo debe ofrecer el recorrido inicial, el puente de raíces y el paso del viento.")
 	var initial_zone_level: Dictionary = ZONE_LEVEL_CATALOG_SCRIPT.get_level("camp", "forest_trial_01")
 	_expect(String(initial_zone_level.get("status", "")) == "available" and String(initial_zone_level.get("scene", "")) == "res://scenes/main.tscn", "El catálogo debe conservar el nivel inicial realmente jugable.")
+	var root_bridge_level: Dictionary = ZONE_LEVEL_CATALOG_SCRIPT.get_level("forest", "forest_root_bridge")
+	_expect(String(root_bridge_level.get("status", "")) == "available" and String(root_bridge_level.get("scene", "")) == "res://scenes/main.tscn", "El puente de raíces debe figurar disponible solo cuando apunta a la escena jugable.")
+	var mountain_level: Dictionary = ZONE_LEVEL_CATALOG_SCRIPT.get_level("mountains", "mountain_wind_pass")
+	_expect(String(mountain_level.get("status", "")) == "available" and String(mountain_level.get("scene", "")) == "res://scenes/main.tscn", "El paso del viento debe figurar disponible en el catálogo de montaña.")
 	var all_level_ids: Dictionary = {}
 	for zone_entry: Dictionary in zone_catalog:
 		var zone_levels: Array[Dictionary] = ZONE_LEVEL_CATALOG_SCRIPT.get_levels(String(zone_entry.get("id", "")))
@@ -61,6 +79,13 @@ func _run_tests() -> void:
 	# completion record and bounded settings must all survive ConfigFile saves.
 	# Keep the menu regression deterministic even when a developer's profile
 	# contains a previously saved run.
+	GameProfile.clear_level_progress("forest_root_bridge")
+	GameProfile.clear_level_progress(GameProfile.DEFAULT_LEVEL_ID)
+	GameProfile.begin_new_run("forest_root_bridge")
+	_expect(GameProfile.get_resumable_level_id() == "forest_root_bridge", "El perfil debe permitir continuar el nuevo nivel si es la última expedición pendiente.")
+	GameProfile.begin_new_run(GameProfile.DEFAULT_LEVEL_ID)
+	_expect(GameProfile.get_resumable_level_id() == GameProfile.DEFAULT_LEVEL_ID, "El perfil debe actualizar el botón Continuar al último nivel iniciado.")
+	GameProfile.clear_level_progress("forest_root_bridge")
 	GameProfile.clear_level_progress(GameProfile.DEFAULT_LEVEL_ID)
 	var profile_test_id := "ci_profile_lifecycle"
 	GameProfile.clear_level_progress(profile_test_id)
@@ -102,6 +127,8 @@ func _run_tests() -> void:
 	_expect(absf(float(completion.get("best_time_seconds", 0.0)) - 38.0) < 0.01, "El perfil debe conservar el mejor tiempo del nivel.")
 	_expect(not GameProfile.has_saved_run(profile_test_id), "Una partida completada no debe ofrecerse como partida pendiente.")
 	GameProfile.clear_level_progress(profile_test_id)
+	GameProfile.clear_level_progress("forest_root_bridge")
+	GameProfile.clear_level_progress(GameProfile.DEFAULT_LEVEL_ID)
 	GameProfile.set_setting("movement_sensitivity", 2.0)
 	GameProfile.set_setting("camera_response", 20.0)
 	_expect(absf(float(GameProfile.get_setting("movement_sensitivity")) - 1.25) < 0.001, "La sensibilidad debe limitarse a un intervalo seguro.")
@@ -275,6 +302,25 @@ func _run_tests() -> void:
 	world.call("set_heart_collected", 0)
 	world.call("reset_collectibles")
 	_expect(int(world.call("get_visible_hearts")) == 3, "Restablecer una sesión debe recuperar todos los coleccionables.")
+	world.set_active_level("forest_root_bridge")
+	await get_tree().process_frame
+	_expect(world.get_active_level_id() == "forest_root_bridge", "El mundo debe poder activar el nivel del puente de raíces.")
+	_expect(world.get_level_spawn_position("forest_root_bridge") == Vector3(-230.0, 0.0, -176.0), "El nuevo nivel debe comenzar en el sendero de entrada del bosque.")
+	var forest_level_hearts: Array = world.get("heart_nodes")
+	_expect(forest_level_hearts.size() == 3, "El nuevo nivel debe conservar los tres recuerdos.")
+	if forest_level_hearts.size() == 3:
+		_expect((forest_level_hearts[0] as MeshInstance3D).position == Vector3(-220.0, 1.05, -235.0), "El primer recuerdo debe estar en el sendero del bosque.")
+		_expect((forest_level_hearts[1] as MeshInstance3D).position == Vector3(-205.0, 1.05, -300.0), "El segundo recuerdo debe estar sobre el puente de raíces.")
+		_expect((forest_level_hearts[2] as MeshInstance3D).position == Vector3(-286.0, 1.05, -222.0), "El tercer recuerdo debe guiar hacia el manantial.")
+	var active_finish := world.get_node_or_null("FinishTrigger") as Area3D
+	_expect(is_instance_valid(active_finish) and active_finish.position == Vector3(-338.0, 1.25, -270.0), "La meta del nuevo nivel debe estar en el manantial oculto.")
+	var forest_checkpoint := world.get_node_or_null("ForestBridgeCheckpointTrigger") as Area3D
+	_expect(is_instance_valid(forest_checkpoint) and forest_checkpoint.monitoring, "El puente debe activar su punto de control en este nivel.")
+	world.set_active_level("forest_trial_01")
+	await get_tree().process_frame
+	_expect(world.get_active_level_id() == "forest_trial_01", "El mundo debe poder restaurar el recorrido inicial.")
+	_expect(is_instance_valid(active_finish) and active_finish.position == Vector3(0.0, 1.25, -54.0), "El recorrido inicial debe recuperar su meta original.")
+	_expect(is_instance_valid(forest_checkpoint) and not forest_checkpoint.monitoring, "El punto de control del bosque no debe interferir en el nivel inicial.")
 	var camp_station_catalog: Array[Dictionary] = world.get_camp_station_catalog()
 	_expect(camp_station_catalog.size() == 4, "El campamento debe ofrecer expediciones, recuerdos, mercado y taller como servicios interactivos.")
 	_expect(world.get_node_or_null("CampStation_expedition_board/InteractionArea") is Area3D, "El tablón del campamento debe tener un sensor de proximidad real.")
@@ -284,7 +330,15 @@ func _run_tests() -> void:
 	_expect(world.get_node_or_null("CampMissionLodge/BuildingCollision") is StaticBody3D, "La casa de expediciones debe ser una estructura física.")
 	_expect(world.get_node_or_null("CampWorkshop/BuildingCollision") is StaticBody3D, "El taller debe tener paredes con colisión.")
 	_expect(world.get_node_or_null("CampMarketStall/MarketCollision") is StaticBody3D, "El puesto de mercado debe bloquear sus postes físicos.")
-	_expect(world.get_node_or_null("CampMissionLodge/BuildingSignText") is Label3D, "La casa de expediciones debe tener un rótulo legible.")
+	var lodge_sign := world.get_node_or_null("CampMissionLodge/BuildingSignText") as Label3D
+	_expect(is_instance_valid(lodge_sign), "La casa de expediciones debe tener un rótulo legible.")
+	if is_instance_valid(lodge_sign):
+		_expect(lodge_sign.position.z > 3.89, "El texto de la casa debe estar delante de la tabla y no oculto por ella.")
+		_expect(lodge_sign.text.contains("\n"), "El rótulo largo de la casa debe distribuirse en dos líneas.")
+	var expedition_sign := world.get_node_or_null("CampStation_expedition_board/StationTitle") as Label3D
+	_expect(is_instance_valid(expedition_sign), "El tablón de expediciones debe tener un rótulo visible.")
+	if is_instance_valid(expedition_sign):
+		_expect(expedition_sign.font_size <= 24, "Los rótulos largos de estaciones deben adaptar el tamaño de letra al panel.")
 	_expect(world.get_node_or_null("CampMarketStall/MarketSign") is Label3D, "El mercado debe estar identificado visualmente.")
 	_expect(world.get_node_or_null("CampPathToLodge") != null and world.get_node_or_null("CampPathToWorkshop") != null and world.get_node_or_null("CampPathToMarket") != null, "Los servicios del campamento deben conectarse mediante senderos visibles.")
 	_expect(world.get_node_or_null("ForestRootBridge/BridgeDeckCollision") is CollisionShape3D, "El puente de raíces debe ser transitable y tener colisión en su tablero.")
@@ -361,7 +415,25 @@ func _run_tests() -> void:
 	world.call("reset_score_pickups")
 	_expect((score_pickups[0] as Area3D).visible, "Una partida nueva debe reponer las fichas de puntuación.")
 	var checkpoint_areas: Array = world.get("checkpoint_areas")
-	_expect(checkpoint_areas.size() == 2, "El recorrido debe crear dos puntos de control físicos.")
+	var initial_checkpoint_count := 0
+	var forest_checkpoint_count := 0
+	for checkpoint_value: Variant in checkpoint_areas:
+		var checkpoint_area := checkpoint_value as Area3D
+		if not is_instance_valid(checkpoint_area):
+			continue
+		var checkpoint_level_id := String(checkpoint_area.get_meta("level_id", "forest_trial_01"))
+		if checkpoint_level_id == "forest_root_bridge":
+			forest_checkpoint_count += 1
+		elif checkpoint_level_id == "forest_trial_01":
+			initial_checkpoint_count += 1
+	_expect(initial_checkpoint_count == 2, "El recorrido inicial debe conservar sus dos puntos de control físicos.")
+	_expect(forest_checkpoint_count == 1, "La expedición del puente debe aportar un punto de control físico independiente.")
+	var mountain_checkpoint_count := 0
+	for checkpoint_value: Variant in checkpoint_areas:
+		var checkpoint_area := checkpoint_value as Area3D
+		if is_instance_valid(checkpoint_area) and String(checkpoint_area.get_meta("level_id", "")) == "mountain_wind_pass":
+			mountain_checkpoint_count += 1
+	_expect(mountain_checkpoint_count == 1, "El paso del viento debe tener su propio punto de control en la rampa.")
 	world.call("set_active_checkpoint", 2)
 	_expect(int(world.call("get_active_checkpoint_id")) == 2, "El mundo debe activar el último punto de control alcanzado.")
 	world.call("set_active_checkpoint", 0)
@@ -423,6 +495,12 @@ func _run_tests() -> void:
 		_expect(not coast_probe.enable_shadows, "El probe del agua no debe duplicar el coste de las sombras.")
 	var ocean_surface := world.find_child("OceanSurface", true, false) as MeshInstance3D
 	_expect(is_instance_valid(ocean_surface) and ocean_surface.layers == 2, "La superficie del océano debe recibir el reflejo local sin alterar el resto de la escena.")
+	if is_instance_valid(ocean_surface):
+		_expect(ocean_surface.rotation_degrees.is_zero_approx(), "El PlaneMesh del océano debe permanecer horizontal sobre los ejes X/Z.")
+		var ocean_material := ocean_surface.material_override as ShaderMaterial
+		_expect(is_instance_valid(ocean_material) and ocean_material.shader.code.contains("VERTEX.y +="), "Las olas deben desplazar la superficie en altura y no empujarla lateralmente.")
+		if is_instance_valid(ocean_material):
+			_expect(ocean_material.shader.code.contains("VERTEX.z"), "El patrón de olas debe usar los dos ejes horizontales de la superficie.")
 	_expect(natural_environment.environment.ambient_light_sky_contribution < 0.65, "La luz ambiental debe conservar contraste y no aplanar las sombras.")
 	_expect(natural_environment.environment.ambient_light_energy <= 0.65, "La luz ambiente debe conservar detalle en luces y sombras.")
 	_expect(natural_environment.environment.tonemap_mode == Environment.TONE_MAPPER_FILMIC, "La escena debe usar tonemapping filmic para comprimir altas luces.")
@@ -434,6 +512,9 @@ func _run_tests() -> void:
 	_expect(is_instance_valid(moon_light) and not moon_light.shadow_enabled, "La luz lunar debe aportar relleno sin crear una segunda cascada de sombras.")
 	if is_instance_valid(quality_sun) and is_instance_valid(moon_light):
 		world.call("set_day_cycle_phase", 0.5)
+		var noon_sky := world.get("_sky_material") as ProceduralSkyMaterial
+		_expect(is_instance_valid(noon_sky) and noon_sky.sky_top_color.is_equal_approx(Color("#638ba4")), "El cielo de mediodía debe conservar la paleta azul calibrada.")
+		_expect(is_instance_valid(noon_sky) and noon_sky.sky_horizon_color.is_equal_approx(Color("#dfcba9")), "El horizonte diurno debe conservar el nuevo tono cálido natural.")
 		_expect(quality_sun.light_energy > 0.75 and moon_light.light_energy < 0.01, "Al mediodía debe dominar el sol y apagarse el relleno lunar.")
 		var sun_direction := -quality_sun.global_basis.z
 		var moon_direction := -moon_light.global_basis.z
@@ -465,6 +546,15 @@ func _run_tests() -> void:
 		var ground_shape := ground_collision.shape as BoxShape3D if is_instance_valid(ground_collision) else null
 		_expect(is_instance_valid(ground_shape) and ground_shape.size.x >= 1200.0 and ground_shape.size.z >= 1200.0, "El suelo continuo debe abarcar al menos 1.200 metros en ambos ejes.")
 	_expect(absf(float(world.call("get_map_world_size")) - 1200.0) < 0.01, "El mapa debe conservar la nueva escala abierta de 1.200 metros.")
+	var world_ground_mesh := ground_top_mesh
+	_expect(is_instance_valid(world_ground_mesh), "El suelo físico continuo debe contener una malla visual.")
+	var ground_surface_material := ground_top_material
+	_expect(is_instance_valid(ground_surface_material) and is_instance_valid(ground_surface_material.albedo_texture), "El terreno general debe usar una textura real de superficie.")
+	var forest_region := world.get_node_or_null("ForestRegion")
+	var forest_floor_mesh := forest_region.get_child(0) as MeshInstance3D if is_instance_valid(forest_region) and forest_region.get_child_count() > 0 else null
+	if is_instance_valid(forest_floor_mesh) and is_instance_valid(world_ground_mesh):
+		var forest_surface_material := forest_floor_mesh.get_active_material(0) as StandardMaterial3D
+		_expect(is_instance_valid(forest_surface_material) and forest_surface_material.albedo_texture != ground_surface_material.albedo_texture, "El bosque debe tener una textura propia, no limitarse a teñir el suelo general.")
 	for region_name in ["CampClearing", "ForestRegion", "MountainRegion", "CoastRegion", "DepthsRegion"]:
 		_expect(world.get_node_or_null(region_name) != null, "Debe existir la zona del mundo: " + region_name)
 	for route_name in ["RouteToForest", "RouteToMountains", "RouteToCoast", "RouteToDepths"]:
@@ -606,6 +696,8 @@ func _run_tests() -> void:
 	_expect(is_instance_valid(quick_actions) and quick_actions.get_child_count() == 2, "La pantalla inicial debe agrupar cooperativo y ajustes en una única fila secundaria.")
 	_expect(initial_menu.find_child("SettingsButton", true, false).text == "⚙", "Los ajustes deben ocupar un acceso compacto, no otro botón principal.")
 	_expect(initial_menu.find_child("HostGameButton", true, false) == null and initial_menu.find_child("JoinLocalButton", true, false) == null, "Las opciones de red no deben saturar la pantalla inicial.")
+	_expect(initial_menu.find_child("MenuLandscape", true, false) is Node2D, "La portada debe incorporar un horizonte visual en lugar de dejar toda la pantalla como un degradado vacío.")
+	_expect(initial_menu.find_child("WorldOverview", true, false) is Label, "La portada debe resumir las cinco regiones y los descubrimientos del mundo.")
 	initial_menu.call("_show_play_options")
 	_expect(initial_menu.find_child("NewGameButton", true, false) is Button, "La pantalla de aventura debe ofrecer nueva partida.")
 	initial_menu.call("_show_multiplayer_options")
@@ -622,6 +714,30 @@ func _run_tests() -> void:
 	main.call("_start_solo")
 	_expect(bool(main.get("_game_started")), "El modo práctica debe iniciar la partida.")
 	_expect(is_instance_valid(main.get("local_player")), "El modo práctica debe crear el jugador local.")
+	main.call("apply_level_transition", "forest_root_bridge")
+	_expect(String(main.get("_active_level_id")) == "forest_root_bridge", "El selector debe cambiar el identificador de nivel activo.")
+	_expect(world.get_active_level_id() == "forest_root_bridge", "El gestor debe activar el mundo y la meta de la expedición seleccionada.")
+	main.call("apply_level_transition", "mountain_wind_pass")
+	_expect(String(main.get("_active_level_id")) == "mountain_wind_pass", "El selector debe activar la tercera expedición.")
+	_expect(world.get_active_level_id() == "mountain_wind_pass", "El mundo debe activar el recorrido de montaña y su meta.")
+	var mountain_finish := world.get_node_or_null("FinishTrigger") as Area3D
+	_expect(is_instance_valid(mountain_finish) and mountain_finish.global_position.distance_to(Vector3(270.0, 50.2, -520.0)) < 0.1, "La meta del paso del viento debe situarse en la plataforma de la cumbre.")
+	var mountain_finish_shape := mountain_finish.get_child(0) as CollisionShape3D if is_instance_valid(mountain_finish) else null
+	var mountain_finish_box := mountain_finish_shape.shape as BoxShape3D if is_instance_valid(mountain_finish_shape) else null
+	_expect(is_instance_valid(mountain_finish_box) and mountain_finish_box.size.x >= 20.0 and mountain_finish_box.size.z >= 20.0, "La zona de llegada debe cubrir la plataforma de la cumbre.")
+	var mountain_checkpoint_marker := world.get_node_or_null("MountainPassCheckpointMarker") as Node3D
+	_expect(is_instance_valid(mountain_checkpoint_marker) and mountain_checkpoint_marker.visible, "El punto de control intermedio debe mostrarse al jugar la expedición de montaña.")
+	var mountain_level_player := main.get("local_player") as PlayerAvatar
+	if is_instance_valid(mountain_level_player):
+		_expect(mountain_level_player.global_position.distance_to(Vector3(270.0, 1.2, -305.0)) < 2.0, "El jugador debe aparecer al pie de la rampa de montaña.")
+	_expect(ObjectiveTracker.get_objective(&"collect_memories").get("title") == "Recupera las señales del viento", "La tercera expedición debe presentar su objetivo de recuerdos.")
+	main.call("apply_level_transition", "forest_root_bridge")
+	var forest_level_player := main.get("local_player") as PlayerAvatar
+	if is_instance_valid(forest_level_player):
+		_expect(forest_level_player.global_position.distance_to(Vector3(-230.0, 0.0, -176.0)) < 2.0, "El jugador debe aparecer en el punto de entrada del puente de raíces.")
+	_expect(ObjectiveTracker.get_objective(&"collect_memories").get("title") == "Reúne los recuerdos", "El segundo nivel debe tener su objetivo propio de recuerdos.")
+	main.call("apply_level_transition", "forest_trial_01")
+	_expect(String(main.get("_active_level_id")) == "forest_trial_01" and world.get_active_level_id() == "forest_trial_01", "El selector debe poder volver al recorrido inicial sin recargar la escena.")
 	var adaptive_quality: Node = main.get("adaptive_render_quality") as Node
 	_expect(is_instance_valid(adaptive_quality), "La partida debe crear el regulador adaptativo de resolución 3D.")
 	if is_instance_valid(adaptive_quality):
@@ -647,8 +763,30 @@ func _run_tests() -> void:
 
 	_expect(is_instance_valid(main.get("hud")), "El modo práctica debe crear el HUD.")
 	var gameplay_hud: GameHUD = main.get("hud") as GameHUD
+	gameplay_hud.show_expedition_catalog(zone_catalog)
+	_expect(gameplay_hud.find_child("ExpeditionButton_forest_trial_01", true, false) is Button, "El tablón debe permitir iniciar el recorrido inicial.")
+	_expect(gameplay_hud.find_child("ExpeditionButton_forest_root_bridge", true, false) is Button, "El tablón debe ofrecer un botón para el puente de raíces.")
+	gameplay_hud.close_camp_panel()
 	_expect(gameplay_hud.find_child("PerformancePanel", true, false) is PanelContainer, "Las métricas de rendimiento deben aparecer en un panel discreto y legible.")
-	_expect(gameplay_hud.find_child("PerformanceMetrics", true, false) is Label, "El panel de rendimiento debe conservar FPS, tiempos de fotograma y draw calls.")
+	var metrics_label := gameplay_hud.find_child("PerformanceMetrics", true, false) as Label
+	_expect(is_instance_valid(metrics_label), "El panel de rendimiento debe conservar FPS, tiempos de fotograma y draw calls.")
+	var metrics_panel := gameplay_hud.find_child("PerformancePanel", true, false) as PanelContainer
+	if is_instance_valid(metrics_panel):
+		_expect(metrics_panel.custom_minimum_size.x <= 440.0, "El panel técnico debe ocupar menos espacio horizontal durante la partida.")
+	gameplay_hud.update_metrics({
+		"fps": 60,
+		"frame_ms_avg": 16.7,
+		"frame_ms_p95": 17.1,
+		"frame_ms_p99": 18.2,
+		"frame_ms_max": 21.0,
+		"draw_calls": 189,
+		"render_objects": 210,
+		"render_primitives": 84000,
+		"static_memory_mb": 117.0
+	}, 1, 0)
+	if is_instance_valid(metrics_label):
+		_expect(metrics_label.text.length() < 55, "La línea de rendimiento debe ser compacta para no tapar el escenario.")
+		_expect(metrics_label.tooltip_text.contains("P99"), "El detalle de P99 debe seguir disponible sin ocupar permanentemente el HUD.")
 	_expect(gameplay_hud.find_child("HealthBar", true, false) is ProgressBar, "El HUD debe mostrar la vida del personaje.")
 	_expect(gameplay_hud.find_child("UseHerbButton", true, false) is Button, "El inventario debe ofrecer el uso de hierbas medicinales cuando estén disponibles.")
 	_expect(gameplay_hud.find_child("ScoreDisplay", true, false) is Label, "El HUD debe mostrar los puntos recogidos durante la partida.")

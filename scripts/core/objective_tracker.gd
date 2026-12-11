@@ -39,6 +39,16 @@ func begin_level(cooperative: bool, collectible_target: int) -> void:
 	}
 	_emit_changed()
 
+func set_objective_copy(objective_id: StringName, title: String, description: String) -> void:
+	var key := String(objective_id)
+	if not _objectives.has(key):
+		return
+	var state: Dictionary = _objectives[key]
+	state["title"] = title
+	state["description"] = description
+	_objectives[key] = state
+	_emit_changed()
+
 func reset() -> void:
 	_objectives.clear()
 	_objective_order.clear()

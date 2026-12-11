@@ -1,5 +1,39 @@
 # Cambios
 
+## Expedición jugable 03 — El paso del viento
+- Abre como tercera expedición la ascensión por la rampa física existente hasta el faro de señales en la cumbre.
+- Sitúa tres recuerdos sobre el recorrido de subida, con punto de control propio en la zona intermedia y meta independiente en la plataforma de la cumbre.
+- Integra el nivel en el catálogo, el selector, los objetivos, el cronómetro y el guardado individual/cooperativo.
+- Mantiene las otras expediciones en preparación hasta que dispongan de recorrido y objetivos conectados.
+- No cambia el modelo, la geometría ni el rig del personaje.
+
+## Expedición jugable 02 — El puente de raíces
+- Abre como segundo nivel disponible la ruta del Bosque Antiguo: comienza en el sendero de entrada, incluye tres recuerdos y termina en el manantial oculto.
+- Reutiliza el puente transitable, el arco de piedra y los senderos existentes; añade un punto de control físico propio del puente y una salida física en el manantial.
+- La selección del tablón cambia el nivel activo para uno o dos jugadores y sincroniza región, salida, coleccionables, objetivos y punto de reaparición desde el anfitrión.
+- Cada expedición mantiene su propio guardado, cronómetro, recuerdos, puntuación, inventario y progreso de continuación.
+- El menú ofrece continuar la última expedición pendiente; el catálogo deja trece espacios restantes en preparación.
+- Añade regresiones para la disponibilidad del catálogo, el selector, la ubicación de los recuerdos, el checkpoint y la meta.
+- No toca el modelo, la geometría ni el rig del personaje.
+
+## Pasada visual del mundo — Texturas de bioma, luz y movimiento ambiental
+- Sustituye el único acabado arenoso compartido por texturas procedurales independientes de terreno, camino, suelo del bosque, roca de montaña, arena de costa y roca de cueva; todas se empaquetan en el APK y usan caché persistente con esquema nuevo.
+- Ajusta escalas UV y rugosidad por material para que el detalle se lea a escala de cada región, sin multiplicar materiales por instancia.
+- Recalibra el cielo, la luz solar, el relleno ambiental, la exposición y la niebla para recuperar contraste y profundidad entre regiones.
+- Añade movimiento ambiental GPU a las copas, el sotobosque y la hierba manteniendo las instancias y la densidad.
+- Rehace el agua de costa con tres ondas suaves, variación cromática y fresnel; la espuma adquiere un movimiento lento por shader.
+- Anima la llama y el parpadeo de la luz del campamento y da una pulsación discreta al faro, sin crear luces con sombras adicionales.
+- Añade regresiones para la importación de texturas de bioma y la independencia del material del bosque.
+- No toca el modelo, la geometría ni el rig del personaje; no reduce densidad, resolución, contenido ni calidad visual.
+
+## Primera pasada de presentación — Portada, carteles y HUD
+- La portada incorpora un horizonte de montañas y bosque en capas, con siluetas de pinos y un camino discreto, sin crear una escena 3D adicional.
+- La portada resume de forma visible las cinco regiones y los quince descubrimientos.
+- Los rótulos largos de los edificios pasan a dos líneas y se colocan delante de sus paneles; los tableros de servicios amplían el área de lectura y adaptan la tipografía.
+- Se añaden remates arquitectónicos ligeros a las casas del campamento, sin crear cuerpos físicos nuevos.
+- El HUD reduce el ancho de la línea técnica y conserva los percentiles, draw calls, primitivas y memoria en el detalle del propio indicador.
+- No se cambian objetivos, controles, inventario, puntuación, colisiones, densidad de vegetación ni contenido de juego.
+
 ## 0.8.31 Android — Campamento habitable y primeros hitos del bosque (build 50)
 - Amplía el Campamento Central con una casa de expediciones, un taller de herramientas y un puesto de mercado, conservando las tiendas, el refugio, la hoguera, los tablones y el mapa de recuerdos existentes.
 - Los edificios tienen paredes físicas separadas y una entrada abierta; techos, rótulos, ventanas y toldos son visuales para mantener el coste de física contenido.

@@ -14,15 +14,45 @@ func _initialize() -> void:
 	var generated := [
 		{
 			"key": "ground",
-			"color": Color("#e0dbc9"),
+			"color": Color("#d4c9ad"),
 			"seed": 20261209,
-			"contrast": 0.30
+			"contrast": 0.42
 		},
 		{
 			"key": "path",
-			"color": Color("#ead8bd"),
+			"color": Color("#c9ac7e"),
 			"seed": 20261211,
-			"contrast": 0.25
+			"contrast": 0.36
+		},
+		{
+			"key": "forest_floor",
+			"color": Color("#5c764c"),
+			"seed": 20261220,
+			"contrast": 0.48
+		},
+		{
+			"key": "mountain_rock",
+			"color": Color("#8b8e88"),
+			"seed": 20261221,
+			"contrast": 0.48
+		},
+		{
+			"key": "shore_sand",
+			"color": Color("#d8c49b"),
+			"seed": 20261222,
+			"contrast": 0.34
+		},
+		{
+			"key": "cave_rock",
+			"color": Color("#414e4e"),
+			"seed": 20261223,
+			"contrast": 0.52
+		},
+		{
+			"key": "stone",
+			"color": Color("#9aa3a3"),
+			"seed": 20261219,
+			"contrast": 0.42
 		}
 	]
 	for surface: Dictionary in generated:

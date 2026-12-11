@@ -42,6 +42,14 @@ No se intentará permitir cualquier modelo 3D arbitrario desde el primer prototi
 - Ambos ven las mismas posiciones, puertas, interruptores, objetos y resultado.
 - Al completar el nivel, aparece una pantalla de victoria conjunta y opción de repetir.
 
+## Primeras expediciones jugables
+
+1. **El primer encuentro:** recorrido inicial para aprender el movimiento y la cooperación, con pulsadores, puerta, obstáculo, recuerdos y meta.
+2. **El puente de raíces:** expedición por el Bosque Antiguo. El grupo parte del sendero, cruza el puente natural, recupera tres recuerdos y llega al manantial oculto. Incluye un checkpoint en el puente y una salida propia.
+3. **El paso del viento:** ascensión por la rampa de montaña hasta el faro de señales. El grupo recupera tres recuerdos durante la subida, activa un checkpoint intermedio y termina en la plataforma de la cumbre.
+
+El catálogo reserva quince expediciones en cinco regiones. Tres ya son jugables; las demás permanecen como espacios de diseño hasta que tengan geometría, objetivos, progresión, guardado y pruebas conectadas.
+
 ## Plataformas
 
 - Prioridad inicial: Android, dos teléfonos y controles táctiles.

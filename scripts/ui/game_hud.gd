@@ -7,6 +7,7 @@ signal return_to_menu_requested
 signal use_healing_item_requested
 signal camera_look_changed(delta: Vector2)
 signal camp_interaction_requested
+signal expedition_selected(level_id: String)
 
 const JOYSTICK_SCRIPT = preload("res://scripts/ui/virtual_joystick.gd")
 const NATIVE_JOYSTICK_SIZE := 210.0
@@ -92,13 +93,13 @@ func _ready() -> void:
 	var metrics_panel := PanelContainer.new()
 	metrics_panel.name = "PerformancePanel"
 	metrics_panel.position = Vector2(24.0, 130.0)
-	metrics_panel.custom_minimum_size = Vector2(690.0, 30.0)
+	metrics_panel.custom_minimum_size = Vector2(430.0, 30.0)
 	metrics_panel.add_theme_stylebox_override("panel", _hud_panel_style())
 	metrics_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(metrics_panel)
 	_metrics_label = Label.new()
 	_metrics_label.name = "PerformanceMetrics"
-	_metrics_label.custom_minimum_size = Vector2(670.0, 24.0)
+	_metrics_label.custom_minimum_size = Vector2(405.0, 24.0)
 	_metrics_label.add_theme_font_size_override("font_size", 11)
 	_metrics_label.add_theme_color_override("font_color", Color("#d4e4e0"))
 	_metrics_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -506,10 +507,26 @@ func update_metrics(snapshot: Dictionary, player_count: int, hearts_collected: i
 	var p95_ms := float(snapshot.get("frame_ms_p95", 0.0))
 	var p99_ms := float(snapshot.get("frame_ms_p99", 0.0))
 	var max_ms := float(snapshot.get("frame_ms_max", 0.0))
-	var render_objects := int(snapshot.get("render_objects", 0))
 	var draw_calls := int(snapshot.get("draw_calls", 0))
 	var memory_mb := float(snapshot.get("static_memory_mb", 0.0))
-	_metrics_label.text = "%d FPS · %.1f ms media · P95 %.1f · P99 %.1f · Pico %.1f · Draw %d · %.0f MB" % [fps, average_ms, p95_ms, p99_ms, max_ms, draw_calls, memory_mb]
+	# Keep the persistent HUD informative without laying a long diagnostics
+	# sentence over the world. The complete sample remains available on demand
+	# through the label tooltip and the Inspector report.
+	_metrics_label.text = "%d FPS · %.1f ms · P95 %.1f · Draw %d" % [fps, average_ms, p95_ms, draw_calls]
+	_metrics_label.tooltip_text = (
+		"Rendimiento\nFPS: %d\nMedia: %.2f ms\nP95: %.2f ms\nP99: %.2f ms\nPico: %.2f ms\n"
+		+ "Objetos: %d\nDraw calls: %d\nPrimitivas: %d\nMemoria estática: %.1f MB"
+	) % [
+		fps,
+		average_ms,
+		p95_ms,
+		p99_ms,
+		max_ms,
+		int(snapshot.get("render_objects", 0)),
+		draw_calls,
+		int(snapshot.get("render_primitives", 0)),
+		memory_mb
+	]
 
 func update_exploration(found: int, total: int) -> void:
 	if is_instance_valid(_exploration_label):
@@ -679,6 +696,13 @@ func _add_camp_panel_label(text_value: String, font_size: int = 13, color: Color
 	_camp_panel_content.add_child(label)
 	return label
 
+func set_level_title(title_text: String) -> void:
+	if is_instance_valid(_status_label):
+		_status_label.text = "JUNTOS · " + title_text.to_upper()
+
+func _emit_expedition_selected(level_id: String) -> void:
+	expedition_selected.emit(level_id)
+
 func show_expedition_catalog(zones: Array[Dictionary]) -> void:
 	var total_slots := 0
 	var planned_slots := 0
@@ -706,8 +730,22 @@ func show_expedition_catalog(zones: Array[Dictionary]) -> void:
 			var status := String(level.get("status", "planned"))
 			var status_text := "DISPONIBLE" if status == "available" else "EN PREPARACIÓN"
 			var status_color := Color("#9fe1ba") if status == "available" else Color("#abb8bb")
-			_add_camp_panel_label("%s  ·  %s" % [String(level.get("title", "Expedición")), status_text], 13, status_color, true)
+			var level_title := String(level.get("title", "Expedición"))
+			_add_camp_panel_label("%s  ·  %s" % [level_title, status_text], 13, status_color, true)
 			_add_camp_panel_label(String(level.get("description", "")), 11, Color("#b8c9c7"))
+			if status == "available":
+				var level_id := String(level.get("id", ""))
+				if not level_id.is_empty():
+					var play_button := Button.new()
+					play_button.name = "ExpeditionButton_%s" % level_id
+					play_button.text = "JUGAR · %s" % level_title.to_upper()
+					play_button.custom_minimum_size.y = 42.0
+					play_button.add_theme_font_size_override("font_size", 11)
+					play_button.add_theme_color_override("font_color", Color("#fff1d2"))
+					play_button.add_theme_stylebox_override("normal", _hud_button_style())
+					play_button.add_theme_stylebox_override("hover", _hud_button_style(true))
+					play_button.pressed.connect(_emit_expedition_selected.bind(level_id))
+					_camp_panel_content.add_child(play_button)
 
 
 func show_camp_service(title_text: String, description: String, service_lines: Array[String]) -> void:

@@ -1,8 +1,8 @@
 extends RefCounted
 class_name ZoneLevelCatalog
 
-# Campaign structure for the continuous world. Only the existing opening trial
-# is playable today; the remaining entries are planned slots for later zone levels.
+# Campaign structure for the continuous world. The opening trial, forest
+# root-bridge and mountain wind-pass expeditions are playable; other slots remain planned.
 const ZONES: Array[Dictionary] = [
 	{
 		"id": "camp",
@@ -21,7 +21,7 @@ const ZONES: Array[Dictionary] = [
 		"description": "Un bosque vivo que esconde recuerdos, senderos de raíces y un santuario olvidado.",
 		"discoveries": 3,
 		"levels": [
-			{"id": "forest_root_bridge", "title": "El puente de raíces", "description": "Reconstruid un paso natural entre los árboles.", "status": "planned", "scene": "", "players_min": 1, "players_max": 2},
+			{"id": "forest_root_bridge", "title": "El puente de raíces", "description": "Atravesad el bosque, recuperad tres recuerdos sobre las raíces y llegad al manantial oculto.", "status": "available", "scene": "res://scenes/main.tscn", "players_min": 1, "players_max": 2},
 			{"id": "forest_ancient_oak", "title": "El secreto del roble", "description": "Descubrid qué protege el árbol más antiguo.", "status": "planned", "scene": "", "players_min": 1, "players_max": 2},
 			{"id": "forest_lost_shrine", "title": "El santuario cubierto", "description": "Resolved mecanismos ocultos bajo las raíces.", "status": "planned", "scene": "", "players_min": 2, "players_max": 2}
 		]
@@ -32,7 +32,7 @@ const ZONES: Array[Dictionary] = [
 		"description": "Alturas, cascadas, senderos estrechos y estructuras expuestas al viento.",
 		"discoveries": 3,
 		"levels": [
-			{"id": "mountain_wind_pass", "title": "El paso del viento", "description": "Atravesad plataformas y pasarelas suspendidas.", "status": "planned", "scene": "", "players_min": 1, "players_max": 2},
+			{"id": "mountain_wind_pass", "title": "El paso del viento", "description": "Ascended por la rampa de montaña, recuperad tres recuerdos y alcanzad el faro de señales en la cumbre.", "status": "available", "scene": "res://scenes/main.tscn", "players_min": 1, "players_max": 2},
 			{"id": "mountain_waterfall", "title": "La cascada escondida", "description": "Usad corrientes de agua y saltos coordinados.", "status": "planned", "scene": "", "players_min": 1, "players_max": 2},
 			{"id": "mountain_watchtower", "title": "El mirador de señales", "description": "Activad señales desde distintos puntos de la cumbre.", "status": "planned", "scene": "", "players_min": 2, "players_max": 2}
 		]

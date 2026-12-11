@@ -12,6 +12,7 @@ const DEFAULT_SETTINGS: Dictionary = {
 
 var _settings: Dictionary = DEFAULT_SETTINGS.duplicate(true)
 var _levels: Dictionary = {}
+var _last_played_level_id: String = DEFAULT_LEVEL_ID
 var _world_discoveries: Array[String] = []
 
 func _ready() -> void:
@@ -28,6 +29,7 @@ func load_profile() -> void:
 		var loaded_levels: Variant = config.get_value("profile", "levels", {})
 		if typeof(loaded_levels) == TYPE_DICTIONARY:
 			_levels = loaded_levels
+		_last_played_level_id = String(config.get_value("profile", "last_played_level_id", DEFAULT_LEVEL_ID))
 		var loaded_discoveries: Variant = config.get_value("world", "discoveries", [])
 		_world_discoveries.clear()
 		if typeof(loaded_discoveries) == TYPE_ARRAY:
@@ -45,6 +47,7 @@ func save_profile() -> Error:
 	config.set_value("profile", "schema_version", SCHEMA_VERSION)
 	config.set_value("profile", "settings", _settings)
 	config.set_value("profile", "levels", _levels)
+	config.set_value("profile", "last_played_level_id", _last_played_level_id)
 	config.set_value("world", "discoveries", _world_discoveries)
 	var error: Error = config.save(SAVE_PATH)
 	if error != OK:
@@ -121,7 +124,22 @@ func has_saved_run(level_id: String = DEFAULT_LEVEL_ID) -> bool:
 	var state := _level_state(level_id)
 	return bool(state.get("started", false)) and not bool(state.get("completed", false))
 
+func get_resumable_level_id() -> String:
+	if has_saved_run(_last_played_level_id):
+		return _last_played_level_id
+	if has_saved_run(DEFAULT_LEVEL_ID):
+		return DEFAULT_LEVEL_ID
+	for level_value: Variant in _levels.keys():
+		var candidate_id := String(level_value)
+		if has_saved_run(candidate_id):
+			return candidate_id
+	return ""
+
+func has_resumable_run() -> bool:
+	return not get_resumable_level_id().is_empty()
+
 func begin_new_run(level_id: String = DEFAULT_LEVEL_ID) -> void:
+	_last_played_level_id = level_id
 	var state := _level_state(level_id)
 	state["started"] = true
 	state["completed"] = false
@@ -280,4 +298,6 @@ func complete_level(
 
 func clear_level_progress(level_id: String = DEFAULT_LEVEL_ID) -> void:
 	_levels.erase(level_id)
+	if _last_played_level_id == level_id:
+		_last_played_level_id = DEFAULT_LEVEL_ID
 	save_profile()

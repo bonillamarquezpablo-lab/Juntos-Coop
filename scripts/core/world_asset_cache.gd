@@ -3,7 +3,7 @@ extends Node
 # Persistent cache for deterministic procedural textures. The cache lives in
 # the app's private user:// directory and survives normal app restarts/updates.
 const CACHE_ROOT: String = "user://cache/world"
-const CACHE_SCHEMA: int = 2
+const CACHE_SCHEMA: int = 3
 const TEXTURE_SIZE: int = 512
 
 var _textures: Dictionary = {}
