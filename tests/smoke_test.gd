@@ -411,7 +411,19 @@ func _run_tests() -> void:
 	world.call("reset_score_pickups")
 	_expect((score_pickups[0] as Area3D).visible, "Una partida nueva debe reponer las fichas de puntuación.")
 	var checkpoint_areas: Array = world.get("checkpoint_areas")
-	_expect(checkpoint_areas.size() == 2, "El recorrido debe crear dos puntos de control físicos.")
+	var initial_checkpoint_count := 0
+	var forest_checkpoint_count := 0
+	for checkpoint_value: Variant in checkpoint_areas:
+		var checkpoint_area := checkpoint_value as Area3D
+		if not is_instance_valid(checkpoint_area):
+			continue
+		var checkpoint_level_id := String(checkpoint_area.get_meta("level_id", "forest_trial_01"))
+		if checkpoint_level_id == "forest_root_bridge":
+			forest_checkpoint_count += 1
+		else:
+			initial_checkpoint_count += 1
+	_expect(initial_checkpoint_count == 2, "El recorrido inicial debe conservar sus dos puntos de control físicos.")
+	_expect(forest_checkpoint_count == 1, "La expedición del puente debe aportar un punto de control físico independiente.")
 	world.call("set_active_checkpoint", 2)
 	_expect(int(world.call("get_active_checkpoint_id")) == 2, "El mundo debe activar el último punto de control alcanzado.")
 	world.call("set_active_checkpoint", 0)
