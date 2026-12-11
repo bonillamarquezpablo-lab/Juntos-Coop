@@ -1455,15 +1455,25 @@ func _build_forest_edges() -> void:
 			if (row + side_index) % 2 == 0:
 				for cluster_index: int in range(5):
 					var instance_index := species_index * 5 + cluster_index
-					var crown_scale: Vector3 = broadleaf_scales[cluster_index] * scale_value
-					var crown_basis := Basis().scaled(crown_scale)
-					var crown_position := tree_position + broadleaf_offsets[cluster_index] * scale_value
+					var crown_scale: Vector3 = broadleaf_scales[cluster_index] * scale_value * rng.randf_range(0.88, 1.14)
+					var crown_shape := crown_scale * Vector3(
+						rng.randf_range(0.86, 1.12),
+						rng.randf_range(0.90, 1.12),
+						rng.randf_range(0.86, 1.12)
+					)
+					var crown_basis := Basis(Vector3.UP, rng.randf_range(-0.55, 0.55)).scaled(crown_shape)
+					var crown_offset := broadleaf_offsets[cluster_index] + Vector3(
+						rng.randf_range(-0.22, 0.22),
+						rng.randf_range(-0.15, 0.15),
+						rng.randf_range(-0.22, 0.22)
+					)
+					var crown_position := tree_position + crown_offset * scale_value
 					var crown_transform := Transform3D(crown_basis, crown_position)
 					broadleaf_crowns.set_instance_transform(instance_index, crown_transform)
 					# Foliage remains visual-only: solid canopy hulls can trap
 					# a jumping CharacterBody inside the crown. Trunks still collide.
 					var foliage_tint := rng.randf_range(0.88, 1.12)
-					var base_green := Color(0.31, 0.49, 0.29, 1.0)
+					var base_green := Color(0.23, 0.40, 0.24, 1.0)
 					broadleaf_crowns.set_instance_color(instance_index, base_green * foliage_tint)
 			else:
 				for tier_index: int in range(3):
