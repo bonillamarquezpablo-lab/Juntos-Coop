@@ -58,12 +58,14 @@ func _run_tests() -> void:
 	var zone_catalog: Array[Dictionary] = ZONE_LEVEL_CATALOG_SCRIPT.get_zones()
 	_expect(zone_catalog.size() == 5, "La progresión debe organizar el mundo en cinco zonas.")
 	_expect(ZONE_LEVEL_CATALOG_SCRIPT.get_total_level_slots() == 15, "Cada zona debe reservar tres espacios de nivel para futuras expediciones.")
-	_expect(ZONE_LEVEL_CATALOG_SCRIPT.get_planned_level_count() == 13, "El catálogo debe conservar los trece niveles que todavía están en preparación.")
-	_expect(ZONE_LEVEL_CATALOG_SCRIPT.get_available_levels().size() == 2, "El catálogo debe ofrecer el recorrido inicial y la expedición del puente de raíces.")
+	_expect(ZONE_LEVEL_CATALOG_SCRIPT.get_planned_level_count() == 12, "El catálogo debe conservar los doce niveles que todavía están en preparación.")
+	_expect(ZONE_LEVEL_CATALOG_SCRIPT.get_available_levels().size() == 3, "El catálogo debe ofrecer el recorrido inicial, el puente de raíces y el paso del viento.")
 	var initial_zone_level: Dictionary = ZONE_LEVEL_CATALOG_SCRIPT.get_level("camp", "forest_trial_01")
 	_expect(String(initial_zone_level.get("status", "")) == "available" and String(initial_zone_level.get("scene", "")) == "res://scenes/main.tscn", "El catálogo debe conservar el nivel inicial realmente jugable.")
 	var root_bridge_level: Dictionary = ZONE_LEVEL_CATALOG_SCRIPT.get_level("forest", "forest_root_bridge")
 	_expect(String(root_bridge_level.get("status", "")) == "available" and String(root_bridge_level.get("scene", "")) == "res://scenes/main.tscn", "El puente de raíces debe figurar disponible solo cuando apunta a la escena jugable.")
+	var mountain_level: Dictionary = ZONE_LEVEL_CATALOG_SCRIPT.get_level("mountains", "mountain_wind_pass")
+	_expect(String(mountain_level.get("status", "")) == "available" and String(mountain_level.get("scene", "")) == "res://scenes/main.tscn", "El paso del viento debe figurar disponible en el catálogo de montaña.")
 	var all_level_ids: Dictionary = {}
 	for zone_entry: Dictionary in zone_catalog:
 		var zone_levels: Array[Dictionary] = ZONE_LEVEL_CATALOG_SCRIPT.get_levels(String(zone_entry.get("id", "")))
@@ -301,6 +303,7 @@ func _run_tests() -> void:
 	world.call("reset_collectibles")
 	_expect(int(world.call("get_visible_hearts")) == 3, "Restablecer una sesión debe recuperar todos los coleccionables.")
 	world.set_active_level("forest_root_bridge")
+	await get_tree().process_frame
 	_expect(world.get_active_level_id() == "forest_root_bridge", "El mundo debe poder activar el nivel del puente de raíces.")
 	_expect(world.get_level_spawn_position("forest_root_bridge") == Vector3(-230.0, 0.0, -176.0), "El nuevo nivel debe comenzar en el sendero de entrada del bosque.")
 	var forest_level_hearts: Array = world.get("heart_nodes")
@@ -314,6 +317,7 @@ func _run_tests() -> void:
 	var forest_checkpoint := world.get_node_or_null("ForestBridgeCheckpointTrigger") as Area3D
 	_expect(is_instance_valid(forest_checkpoint) and forest_checkpoint.monitoring, "El puente debe activar su punto de control en este nivel.")
 	world.set_active_level("forest_trial_01")
+	await get_tree().process_frame
 	_expect(world.get_active_level_id() == "forest_trial_01", "El mundo debe poder restaurar el recorrido inicial.")
 	_expect(is_instance_valid(active_finish) and active_finish.position == Vector3(0.0, 1.25, -54.0), "El recorrido inicial debe recuperar su meta original.")
 	_expect(is_instance_valid(forest_checkpoint) and not forest_checkpoint.monitoring, "El punto de control del bosque no debe interferir en el nivel inicial.")
@@ -420,7 +424,7 @@ func _run_tests() -> void:
 		var checkpoint_level_id := String(checkpoint_area.get_meta("level_id", "forest_trial_01"))
 		if checkpoint_level_id == "forest_root_bridge":
 			forest_checkpoint_count += 1
-		else:
+		elif checkpoint_level_id == "forest_trial_01":
 			initial_checkpoint_count += 1
 	_expect(initial_checkpoint_count == 2, "El recorrido inicial debe conservar sus dos puntos de control físicos.")
 	_expect(forest_checkpoint_count == 1, "La expedición del puente debe aportar un punto de control físico independiente.")
