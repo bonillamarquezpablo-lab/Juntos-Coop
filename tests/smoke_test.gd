@@ -492,15 +492,14 @@ func _run_tests() -> void:
 		var ground_shape := ground_collision.shape as BoxShape3D if is_instance_valid(ground_collision) else null
 		_expect(is_instance_valid(ground_shape) and ground_shape.size.x >= 1200.0 and ground_shape.size.z >= 1200.0, "El suelo continuo debe abarcar al menos 1.200 metros en ambos ejes.")
 	_expect(absf(float(world.call("get_map_world_size")) - 1200.0) < 0.01, "El mapa debe conservar la nueva escala abierta de 1.200 metros.")
-	var world_ground_mesh := world.get_node_or_null("WorldGround/MeshInstance3D") as MeshInstance3D
-	_expect(is_instance_valid(world_ground_mesh), "El mundo debe conservar un único suelo físico continuo.")
-	if is_instance_valid(world_ground_mesh):
-		var ground_surface_material := world_ground_mesh.get_active_material(0) as StandardMaterial3D
-		_expect(is_instance_valid(ground_surface_material) and is_instance_valid(ground_surface_material.albedo_texture), "El terreno general debe usar una textura real de superficie.")
-	var forest_floor_mesh := world.get_node_or_null("ForestRegion/MeshInstance3D") as MeshInstance3D
+	var world_ground_mesh := ground_top_mesh
+	_expect(is_instance_valid(world_ground_mesh), "El suelo físico continuo debe contener una malla visual.")
+	var ground_surface_material := ground_top_material
+	_expect(is_instance_valid(ground_surface_material) and is_instance_valid(ground_surface_material.albedo_texture), "El terreno general debe usar una textura real de superficie.")
+	var forest_region := world.get_node_or_null("ForestRegion")
+	var forest_floor_mesh := forest_region.get_child(0) as MeshInstance3D if is_instance_valid(forest_region) and forest_region.get_child_count() > 0 else null
 	if is_instance_valid(forest_floor_mesh) and is_instance_valid(world_ground_mesh):
 		var forest_surface_material := forest_floor_mesh.get_active_material(0) as StandardMaterial3D
-		var ground_surface_material := world_ground_mesh.get_active_material(0) as StandardMaterial3D
 		_expect(is_instance_valid(forest_surface_material) and forest_surface_material.albedo_texture != ground_surface_material.albedo_texture, "El bosque debe tener una textura propia, no limitarse a teñir el suelo general.")
 	for region_name in ["CampClearing", "ForestRegion", "MountainRegion", "CoastRegion", "DepthsRegion"]:
 		_expect(world.get_node_or_null(region_name) != null, "Debe existir la zona del mundo: " + region_name)
