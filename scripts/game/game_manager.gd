@@ -545,7 +545,7 @@ func apply_game_snapshot(
 	active_level_id: String = DEFAULT_LEVEL_ID
 ) -> void:
 	var requested_level := String(active_level_id)
-	_active_level_id = requested_level if requested_level in [DEFAULT_LEVEL_ID, "forest_root_bridge"] else DEFAULT_LEVEL_ID
+	_active_level_id = requested_level if requested_level in [DEFAULT_LEVEL_ID, "forest_root_bridge", "mountain_wind_pass"] else DEFAULT_LEVEL_ID
 	world.set_active_level(_active_level_id)
 	if not _dedicated_server and GameProfile.get_resumable_level_id() != _active_level_id:
 		GameProfile.begin_new_run(_active_level_id)
