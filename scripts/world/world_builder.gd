@@ -1154,14 +1154,16 @@ func set_score_pickup_collected(pickup_id: int) -> void:
 		return
 	var area := score_pickups[pickup_id] as Area3D
 	if is_instance_valid(area):
-		area.monitoring = false
+		# Collection can originate inside body_entered. Physics monitoring
+		# must be changed after the in/out signal has finished dispatching.
+		area.set_deferred("monitoring", false)
 		area.visible = false
 
 func reset_score_pickups() -> void:
 	for pickup_value: Variant in score_pickups.values():
 		var area := pickup_value as Area3D
 		if is_instance_valid(area):
-			area.monitoring = true
+			area.set_deferred("monitoring", true)
 			area.visible = true
 
 func get_visible_score_pickups() -> int:
@@ -1177,14 +1179,14 @@ func set_item_collected(pickup_id: int) -> void:
 		return
 	var area: Area3D = item_pickups[pickup_id]
 	if is_instance_valid(area):
-		area.monitoring = false
+		area.set_deferred("monitoring", false)
 		area.visible = false
 
 func reset_item_pickups() -> void:
 	for pickup_id: Variant in item_pickups.keys():
 		var area: Area3D = item_pickups[pickup_id]
 		if is_instance_valid(area):
-			area.monitoring = true
+			area.set_deferred("monitoring", true)
 			area.visible = true
 
 func _build_finish_area() -> void:
