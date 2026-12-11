@@ -593,10 +593,18 @@ func apply_game_snapshot(
 		for item_key: Variant in InventoryService.get_inventory().keys():
 			GameProfile.set_inventory_item_count(StringName(String(item_key)), InventoryService.get_count(StringName(String(item_key))), _active_level_id)
 	ObjectiveTracker.restore_progress(_collected_hearts.size(), gate_is_open, victory_reached)
-	for player_value in players.values():
-		if is_instance_valid(player_value):
-			(player_value as PlayerAvatar).set_checkpoint(checkpoint_position)
+	var snapshot_peer_ids: Array = players.keys()
+	snapshot_peer_ids.sort()
+	for player_index: int in range(snapshot_peer_ids.size()):
+		var player := players[snapshot_peer_ids[player_index]] as PlayerAvatar
+		if not is_instance_valid(player):
+			continue
+		var side := -1.6 if player_index == 0 else 1.6
+		player.velocity = Vector3.ZERO
+		player.global_position = _current_checkpoint_position + Vector3(side, 0.0, 0.0)
+		player.set_checkpoint(_current_checkpoint_position)
 	if is_instance_valid(hud):
+		hud.set_level_title(_active_level_title())
 		if victory_reached:
 			var progress: Dictionary = GameProfile.get_level_progress(_active_level_id)
 			var best_time := float(progress.get("best_time_seconds", _run_elapsed_seconds))
