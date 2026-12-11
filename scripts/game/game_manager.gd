@@ -848,7 +848,7 @@ func _on_camp_station_entered(body: Node3D, station_id: String) -> void:
 	if not is_instance_valid(local_player) or body != local_player:
 		return
 	_nearby_camp_station_id = station_id
-	var station := world.get_camp_station_data(station_id)
+	var station: Dictionary = world.get_camp_station_data(station_id)
 	if not station.is_empty() and is_instance_valid(hud):
 		var prompt_by_station: Dictionary = {
 			"expedition_board": "VER EXPEDICIONES",
@@ -908,7 +908,7 @@ func _on_world_location_discovered(body: Node3D, discovery_id: String) -> void:
 func apply_world_discovery(discovery_id: String) -> void:
 	if _discovered_locations.has(discovery_id):
 		return
-	var discovery := world.get_discovery_data(discovery_id)
+	var discovery: Dictionary = world.get_discovery_data(discovery_id)
 	if discovery.is_empty():
 		return
 	_discovered_locations[discovery_id] = true
