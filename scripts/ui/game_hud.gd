@@ -29,6 +29,13 @@ var _run_label: Label
 var _metrics_label: Label
 var _inventory_label: Label
 var _score_label: Label
+var _exploration_label: Label
+var _discovery_panel: PanelContainer
+var _discovery_zone_label: Label
+var _discovery_title_label: Label
+var _discovery_description_label: Label
+var _discovery_progress_label: Label
+var _discovery_timer: float = 0.0
 var _health_bar: ProgressBar
 var _health_label: Label
 var _healing_button: Button
@@ -108,6 +115,12 @@ func _ready() -> void:
 	_score_label.add_theme_font_size_override("font_size", 15)
 	_score_label.add_theme_color_override("font_color", Color("#f0c878"))
 	inventory_column.add_child(_score_label)
+	_exploration_label = Label.new()
+	_exploration_label.name = "ExplorationStatus"
+	_exploration_label.text = "DESCUBRIMIENTOS 0/15"
+	_exploration_label.add_theme_font_size_override("font_size", 10)
+	_exploration_label.add_theme_color_override("font_color", Color("#9ed9c1"))
+	inventory_column.add_child(_exploration_label)
 	_health_label = Label.new()
 	_health_label.text = "VIDA 100%"
 	_health_label.add_theme_font_size_override("font_size", 10)
@@ -152,6 +165,7 @@ func _ready() -> void:
 	pause_button.add_theme_stylebox_override("hover", _hud_button_style(true))
 	pause_button.pressed.connect(_toggle_pause)
 	_root.add_child(pause_button)
+	_build_discovery_toast()
 
 	# Godot 4.7 ships a native VirtualJoystick. On phones it accepts a
 	# movement touch anywhere in the left 48% of the screen and places the
@@ -226,7 +240,11 @@ func _ready() -> void:
 	_build_pause_panel()
 	_build_victory_panel()
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if _discovery_timer > 0.0:
+		_discovery_timer = maxf(_discovery_timer - delta, 0.0)
+		if _discovery_timer <= 0.0 and is_instance_valid(_discovery_panel):
+			_discovery_panel.visible = false
 	# VirtualJoystick drives four dedicated analog InputMap actions. Polling
 	# them here feeds the exact Vector2 consumed by GameManager and keeps the
 	# touch stick independent from keyboard/gamepad actions.
@@ -483,6 +501,59 @@ func update_metrics(snapshot: Dictionary, player_count: int, hearts_collected: i
 	var draw_calls := int(snapshot.get("draw_calls", 0))
 	var memory_mb := float(snapshot.get("static_memory_mb", 0.0))
 	_metrics_label.text = "%d FPS · %.1f ms media · P95 %.1f · P99 %.1f · Pico %.1f · Draw %d · %.0f MB" % [fps, average_ms, p95_ms, p99_ms, max_ms, draw_calls, memory_mb]
+
+func update_exploration(found: int, total: int) -> void:
+	if is_instance_valid(_exploration_label):
+		_exploration_label.text = "DESCUBRIMIENTOS %d/%d" % [clampi(found, 0, maxi(total, 0)), maxi(total, 0)]
+
+func show_discovery(zone_name: String, title: String, description: String, found: int, total: int) -> void:
+	if not is_instance_valid(_discovery_panel):
+		return
+	_discovery_zone_label.text = "NUEVO DESCUBRIMIENTO · %s" % zone_name.to_upper()
+	_discovery_title_label.text = title
+	_discovery_description_label.text = description
+	_discovery_progress_label.text = "Exploración %d/%d" % [clampi(found, 0, maxi(total, 0)), maxi(total, 0)]
+	update_exploration(found, total)
+	_discovery_timer = 5.2
+	_discovery_panel.visible = true
+
+func _build_discovery_toast() -> void:
+	_discovery_panel = PanelContainer.new()
+	_discovery_panel.name = "DiscoveryToast"
+	_discovery_panel.anchor_left = 0.5
+	_discovery_panel.anchor_right = 0.5
+	_discovery_panel.offset_left = -228.0
+	_discovery_panel.offset_right = 228.0
+	_discovery_panel.offset_top = 18.0
+	_discovery_panel.offset_bottom = 132.0
+	_discovery_panel.add_theme_stylebox_override("panel", _hud_panel_style())
+	_discovery_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_discovery_panel.visible = false
+	_root.add_child(_discovery_panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 3)
+	_discovery_panel.add_child(column)
+	_discovery_zone_label = Label.new()
+	_discovery_zone_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_discovery_zone_label.add_theme_font_size_override("font_size", 10)
+	_discovery_zone_label.add_theme_color_override("font_color", Color("#8ed7ca"))
+	column.add_child(_discovery_zone_label)
+	_discovery_title_label = Label.new()
+	_discovery_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_discovery_title_label.add_theme_font_size_override("font_size", 19)
+	_discovery_title_label.add_theme_color_override("font_color", Color("#ffe1a3"))
+	column.add_child(_discovery_title_label)
+	_discovery_description_label = Label.new()
+	_discovery_description_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_discovery_description_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_discovery_description_label.add_theme_font_size_override("font_size", 12)
+	_discovery_description_label.add_theme_color_override("font_color", Color("#d4e4e0"))
+	column.add_child(_discovery_description_label)
+	_discovery_progress_label = Label.new()
+	_discovery_progress_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_discovery_progress_label.add_theme_font_size_override("font_size", 10)
+	_discovery_progress_label.add_theme_color_override("font_color", Color("#b8d5d3"))
+	column.add_child(_discovery_progress_label)
 
 func set_network_status(message: String) -> void:
 	if is_instance_valid(_objective_label):
