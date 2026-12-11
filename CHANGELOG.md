@@ -5,6 +5,8 @@
 - Refuerza las pruebas de humo para verificar que los pickups desaparecen, desactivan sus sensores y se restauran correctamente tras un paso de física.
 - Sincroniza los dos clientes de la prueba online mediante una barrera compartida: ambos terminan la validación de movimiento y animación antes de desconectarse.
 - El servidor consulta el estado de cada WebSocket antes de enviar el estado de recuperación individual, evitando emitir RPC a sockets que ya iniciaron el cierre.
+- La prueba de desconexión cooperativa ahora hace salir primero a un cliente y mantiene al otro conectado para verificar la recuperación individual y el aviso de avatar retirado; evita cerrar ambos WebSockets en el mismo instante.
+- Las instantáneas de partida aplazadas comprueban que el WebSocket de destino siga abierto antes de enviar datos.
 - Aumenta el margen de la prueba multijugador para cubrir la construcción completa del mundo en dos procesos simultáneos y detecta desconexiones remotas sin provocar lecturas de nodos liberados.
 - La CI ahora falla explícitamente ante errores de scripts o cambios de monitorización dentro de señales físicas en la prueba de humo.
 
