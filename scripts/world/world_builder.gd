@@ -99,6 +99,9 @@ var _moon_light: DirectionalLight3D
 var _sky_material: ProceduralSkyMaterial
 var _environment: Environment
 var _coast_reflection_probe: ReflectionProbe
+var _campfire_flame: MeshInstance3D
+var _campfire_light: OmniLight3D
+var _coast_beacon_light: OmniLight3D
 var _reflection_refresh_remaining: float = 120.0
 var _world_ready: bool = false
 var _world_build_progress: float = 0.0
@@ -143,6 +146,18 @@ func _process(delta: float) -> void:
 			if is_instance_valid(visual):
 				visual.rotate_y(delta * 1.35)
 	_pickup_animation_clock += delta
+	# The campfire is a shared visual effect. Animate one flame and one
+	# non-shadowing light instead of spawning particles or lights every frame.
+	if is_instance_valid(_campfire_flame):
+		var flame_wave := 0.90 + sin(_pickup_animation_clock * 8.2) * 0.075 + sin(_pickup_animation_clock * 13.7) * 0.035
+		_campfire_flame.scale = Vector3(0.64 * flame_wave, flame_wave, 0.64 * flame_wave)
+		_campfire_flame.rotation.z = sin(_pickup_animation_clock * 4.6) * 0.075
+		_campfire_flame.position.y = 0.78 + sin(_pickup_animation_clock * 7.3) * 0.045
+	if is_instance_valid(_campfire_light):
+		_campfire_light.light_energy = 0.70 + sin(_pickup_animation_clock * 7.1) * 0.12 + sin(_pickup_animation_clock * 11.3) * 0.05
+	if is_instance_valid(_coast_beacon_light):
+		_coast_beacon_light.light_energy = 0.74 + sin(_pickup_animation_clock * 1.15) * 0.08
+
 	for pickup_id: Variant in score_pickups.keys():
 		var score_pickup := score_pickups[pickup_id] as Area3D
 		if is_instance_valid(score_pickup) and score_pickup.visible:
@@ -192,20 +207,20 @@ func _swing_pose_for_phase(phase: float) -> Vector3:
 func _build_level() -> void:
 	_report_build_progress("Preparando los recursos del mundo…", 0.03)
 	await get_tree().process_frame
-	var ground_material := _material(Color("#b2c5a5"), 0.94)
+	var ground_material := _material(Color.WHITE, 0.98)
 	ground_material.albedo_texture = _build_ground_texture()
 	ground_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	ground_material.uv1_scale = Vector3(144.0, 144.0, 1.0)
-	var path_material := _material(Color("#b8a987"), 0.88)
+	var path_material := _material(Color.WHITE, 0.94)
 	path_material.albedo_texture = _build_path_texture()
 	path_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	path_material.uv1_scale = Vector3(24.0, 24.0, 1.0)
-	var forest_floor_material := _material(Color("#718b5b"), 0.95)
-	forest_floor_material.albedo_texture = ground_material.albedo_texture
+	var forest_floor_material := _material(Color.WHITE, 0.98)
+	forest_floor_material.albedo_texture = WorldAssetCache.get_surface_texture("forest_floor", Color("#5c764c"), 20261220, 0.48)
 	forest_floor_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	forest_floor_material.uv1_scale = Vector3(58.0, 42.0, 1.0)
-	var stone_material := _material(Color("#d0d3ce"), 0.88)
-	stone_material.albedo_texture = WorldAssetCache.get_surface_texture("stone", Color("#9aa3a3"), 20261219, 0.38)
+	forest_floor_material.uv1_scale = Vector3(64.0, 52.0, 1.0)
+	var stone_material := _material(Color.WHITE, 0.96)
+	stone_material.albedo_texture = WorldAssetCache.get_surface_texture("stone", Color("#9aa3a3"), 20261219, 0.42)
 	stone_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	stone_material.uv1_scale = Vector3(2.4, 2.4, 1.0)
 	var gold_material := _material(Color("#edbd55"), 0.34, 0.58)
@@ -450,8 +465,8 @@ func _build_environment() -> void:
 	var light := DirectionalLight3D.new()
 	light.name = "Sun"
 	light.rotation_degrees = Vector3(-42.0, -28.0, 0.0)
-	light.light_color = Color("#fff1d9")
-	light.light_energy = 0.80
+	light.light_color = Color("#fff0d6")
+	light.light_energy = 0.90
 	light.shadow_enabled = true
 	# Keep the two-cascade mobile path, but preserve more detail around the
 	# player and reduce shadow acne on the low-poly ground and character.
@@ -488,22 +503,22 @@ func _build_environment() -> void:
 	environment.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color("#527d91")
-	sky_material.sky_horizon_color = Color("#d7c8aa")
-	sky_material.ground_bottom_color = Color("#303c32")
-	sky_material.ground_horizon_color = Color("#899a78")
+	sky_material.sky_top_color = Color("#638ba4")
+	sky_material.sky_horizon_color = Color("#dfcba9")
+	sky_material.ground_bottom_color = Color("#26362f")
+	sky_material.ground_horizon_color = Color("#82936f")
 	sky_material.sun_angle_max = 16.0
 	sky_material.sun_curve = 0.18
 	sky.sky_material = sky_material
 	environment.sky = sky
 	# Sky illumination lifts shadows without flattening the direction of the sun.
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_energy = 0.43
-	environment.ambient_light_color = Color("#bfc8bf")
-	environment.ambient_light_sky_contribution = 0.48
+	environment.ambient_light_energy = 0.35
+	environment.ambient_light_color = Color("#c1c9bd")
+	environment.ambient_light_sky_contribution = 0.52
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	environment.tonemap_exposure = 0.78
-	environment.tonemap_white = 1.34
+	environment.tonemap_exposure = 0.82
+	environment.tonemap_white = 1.28
 	# HDR output to Android displays is not exposed by Godot 4.7 yet. HDR 2D
 	# upgrades the Mobile renderer's internal color buffer to RGBA16F; glow
 	# then uses only restrained highlights, while the final Android image
@@ -527,16 +542,16 @@ func _build_environment() -> void:
 	# Low-cost color grading restores definition between sunlit and shaded areas.
 	environment.adjustment_enabled = true
 	environment.adjustment_brightness = 0.97
-	environment.adjustment_contrast = 1.06
-	environment.adjustment_saturation = 0.94
+	environment.adjustment_contrast = 1.09
+	environment.adjustment_saturation = 0.99
 	# Depth fog gives the forest a clearer foreground and a softer distant layer.
 	# Volumetric fog is intentionally avoided on the Android mobile renderer.
 	environment.fog_enabled = true
 	environment.fog_mode = Environment.FOG_MODE_DEPTH
 	environment.fog_light_color = sky_material.sky_horizon_color
-	environment.fog_density = 0.0010
-	environment.fog_depth_begin = 110.0
-	environment.fog_depth_end = 860.0
+	environment.fog_density = 0.0012
+	environment.fog_depth_begin = 92.0
+	environment.fog_depth_end = 760.0
 	environment.fog_sky_affect = 0.06
 	world_environment.environment = environment
 	add_child(world_environment)
@@ -608,8 +623,8 @@ func _update_day_night() -> void:
 	var daylight := _smooth_transition(-0.16, 0.20, sun_height)
 	var night := 1.0 - daylight
 	var dusk := 1.0 - _smooth_transition(0.04, 0.48, absf(sun_height))
-	_sun_light.light_color = Color("#fff1d9").lerp(Color("#ffad78"), dusk)
-	_sun_light.light_energy = 0.80 * daylight
+	_sun_light.light_color = Color("#fff0d6").lerp(Color("#ffad78"), dusk)
+	_sun_light.light_energy = 0.90 * daylight
 	_sun_light.visible = daylight > 0.005
 	_moon_light.light_energy = 0.08 * night
 	_moon_light.visible = night > 0.08
@@ -623,8 +638,8 @@ func _update_day_night() -> void:
 	_sky_material.sky_horizon_color = sky_horizon.lerp(Color("#df875b"), dusk_mix)
 	_sky_material.ground_bottom_color = ground_bottom
 	_sky_material.ground_horizon_color = ground_horizon.lerp(Color("#765447"), dusk_mix)
-	_environment.ambient_light_color = Color("#52627a").lerp(Color("#bfc8bf"), daylight).lerp(Color("#d59a76"), dusk_mix)
-	_environment.ambient_light_energy = lerpf(0.21, 0.43, daylight)
+	_environment.ambient_light_color = Color("#465b71").lerp(Color("#c1c9bd"), daylight).lerp(Color("#d59a76"), dusk_mix)
+	_environment.ambient_light_energy = lerpf(0.17, 0.35, daylight)
 	_environment.fog_light_color = _sky_material.sky_horizon_color
 
 func _smooth_transition(edge_start: float, edge_end: float, value: float) -> float:
@@ -702,10 +717,11 @@ shader_type spatial;
 render_mode cull_disabled;
 void vertex() {
 	float height_mask = clamp(VERTEX.y / 0.44, 0.0, 1.0);
-	float phase = TIME * 0.92 + float(INSTANCE_ID) * 0.31;
+	float phase = TIME * 0.78 + float(INSTANCE_ID) * 0.31;
+	float gust = 0.68 + 0.32 * sin(TIME * 0.16 + float(INSTANCE_ID) * 0.025);
 	float wind_wave = sin(phase + VERTEX.y * 2.8 + UV.x * 0.7);
-	VERTEX.x += wind_wave * 0.043 * height_mask;
-	VERTEX.z += cos(phase * 0.81 + VERTEX.y * 2.1) * 0.026 * height_mask;
+	VERTEX.x += wind_wave * 0.050 * gust * height_mask;
+	VERTEX.z += cos(phase * 0.73 + VERTEX.y * 2.1) * 0.030 * gust * height_mask;
 }
 void fragment() {
 	float height_mask = clamp(UV.y, 0.0, 1.0);
@@ -1127,10 +1143,11 @@ func _create_foliage_wind_material() -> ShaderMaterial:
 shader_type spatial;
 render_mode cull_back;
 void vertex() {
-	float height_mask = clamp(VERTEX.y * 0.55 + 0.45, 0.0, 1.0);
-	float phase = TIME * 0.52 + float(INSTANCE_ID) * 0.37;
-	float broad_sway = sin(phase + VERTEX.z * 0.28) * 0.028;
-	float cross_sway = cos(phase * 0.73 + VERTEX.x * 0.31) * 0.018;
+	float height_mask = clamp(VERTEX.y * 0.48 + 0.52, 0.0, 1.0);
+	float phase = TIME * 0.43 + float(INSTANCE_ID) * 1.71;
+	float gust = 0.62 + 0.38 * sin(TIME * 0.19 + float(INSTANCE_ID) * 0.07);
+	float broad_sway = sin(phase + VERTEX.z * 0.24) * 0.046 * gust;
+	float cross_sway = cos(phase * 0.71 + VERTEX.x * 0.29) * 0.025 * gust;
 	VERTEX.x += broad_sway * height_mask;
 	VERTEX.z += cross_sway * height_mask;
 }
@@ -1376,9 +1393,18 @@ func _build_open_world(ground_material: StandardMaterial3D, path_material: Stand
 	camp_material.albedo_texture = _build_path_texture()
 	camp_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	camp_material.uv1_scale = Vector3(58.0, 58.0, 1.0)
-	var mountain_floor := _material(Color("#85847c"), 0.92)
-	var shore_material := _material(Color("#d7c49b"), 0.94)
-	var depths_floor := _material(Color("#4b5553"), 0.94)
+	var mountain_floor := _material(Color.WHITE, 0.98)
+	mountain_floor.albedo_texture = WorldAssetCache.get_surface_texture("mountain_rock", Color("#8b8e88"), 20261221, 0.48)
+	mountain_floor.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	mountain_floor.uv1_scale = Vector3(44.0, 38.0, 1.0)
+	var shore_material := _material(Color.WHITE, 0.98)
+	shore_material.albedo_texture = WorldAssetCache.get_surface_texture("shore_sand", Color("#d8c49b"), 20261222, 0.34)
+	shore_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	shore_material.uv1_scale = Vector3(56.0, 48.0, 1.0)
+	var depths_floor := _material(Color.WHITE, 0.99)
+	depths_floor.albedo_texture = WorldAssetCache.get_surface_texture("cave_rock", Color("#414e4e"), 20261223, 0.52)
+	depths_floor.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	depths_floor.uv1_scale = Vector3(34.0, 30.0, 1.0)
 
 	_add_box(Vector3(0.0, -0.038, 0.0), Vector3(104.0, 0.024, 100.0), camp_material, false, "CampClearing")
 	_add_box(Vector3(FOREST_CENTER.x, -0.038, FOREST_CENTER.y), Vector3(310.0, 0.024, 320.0), forest_material, false, "ForestRegion")
@@ -1689,15 +1715,17 @@ func _build_central_camp() -> void:
 	flame.scale = Vector3(0.64, 1.0, 0.64)
 	flame.position.y = 0.78
 	fire_root.add_child(flame)
+	_campfire_flame = flame
 
 	var fire_light := OmniLight3D.new()
 	fire_light.name = "CampfireLight"
 	fire_light.position = Vector3(0.0, 2.0, 0.0)
 	fire_light.light_color = Color("#ffad68")
-	fire_light.light_energy = 0.88
+	fire_light.light_energy = 0.70
 	fire_light.omni_range = 18.0
 	fire_light.shadow_enabled = false
 	fire_root.add_child(fire_light)
+	_campfire_light = fire_light
 
 	# The hub now reads as a small lived-in settlement around the original
 	# tents and fire. Buildings use a handful of static wall colliders; roofs,
@@ -2587,24 +2615,35 @@ func _build_coastline() -> void:
 shader_type spatial;
 render_mode cull_disabled;
 void vertex() {
-	float swell = sin(VERTEX.x * 0.075 + TIME * 0.82) * 0.055;
-	swell += cos(VERTEX.y * 0.092 - TIME * 0.61) * 0.035;
-	VERTEX.z += swell;
+	float wave_a = sin((VERTEX.x + VERTEX.y * 0.42) * 0.035 + TIME * 0.66) * 0.115;
+	float wave_b = cos((VERTEX.y - VERTEX.x * 0.31) * 0.052 - TIME * 0.48) * 0.070;
+	float wave_c = sin(VERTEX.x * 0.12 + VERTEX.y * 0.085 + TIME * 1.05) * 0.018;
+	VERTEX.z += wave_a + wave_b + wave_c;
 }
 void fragment() {
-	float ripple = sin(UV.x * 92.0 + TIME * 0.9) * 0.025;
-	ALBEDO = vec3(0.075, 0.34, 0.39) + vec3(ripple, ripple * 1.4, ripple * 1.7);
-	ROUGHNESS = 0.18;
-	METALLIC = 0.16;
-	SPECULAR = 0.78;
+	vec2 surface = UV * vec2(270.0, 300.0);
+	float swell_a = sin(dot(surface, vec2(0.090, 0.062)) + TIME * 0.72);
+	float swell_b = cos(dot(surface, vec2(-0.048, 0.115)) - TIME * 0.51);
+	float ripple = sin(surface.x * 0.42 + surface.y * 0.31 + TIME * 1.18) * 0.5 + 0.5;
+	float fresnel = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 3.2);
+	vec3 deep_water = vec3(0.035, 0.18, 0.23);
+	vec3 shallow_water = vec3(0.105, 0.39, 0.42);
+	float color_mix = clamp(0.34 + swell_a * 0.075 + swell_b * 0.055, 0.12, 0.62);
+	vec3 water_color = mix(deep_water, shallow_water, color_mix);
+	water_color += vec3(0.025, 0.050, 0.055) * ripple;
+	water_color += vec3(0.08, 0.15, 0.16) * fresnel;
+	ALBEDO = water_color;
+	ROUGHNESS = mix(0.28, 0.12, fresnel);
+	METALLIC = 0.08;
+	SPECULAR = 0.82;
 }
 """
 	var water_material := ShaderMaterial.new()
 	water_material.shader = water_shader
 	var water_mesh := PlaneMesh.new()
 	water_mesh.size = Vector2(270.0, 300.0)
-	water_mesh.subdivide_width = 56
-	water_mesh.subdivide_depth = 56
+	water_mesh.subdivide_width = 72
+	water_mesh.subdivide_depth = 72
 	var water := MeshInstance3D.new()
 	water.name = "OceanSurface"
 	water.mesh = water_mesh
@@ -2691,10 +2730,11 @@ void fragment() {
 	beacon.name = "CoastBeacon"
 	beacon.position.y = 19.0
 	beacon.light_color = Color("#ffd08a")
-	beacon.light_energy = 0.82
+	beacon.light_energy = 0.74
 	beacon.omni_range = 70.0
 	beacon.shadow_enabled = false
 	lighthouse.add_child(beacon)
+	_coast_beacon_light = beacon
 
 func _build_depths_entrance(stone_material: Material) -> void:
 	var wall_material := _material(Color("#303b3d"), 0.96)
@@ -2776,8 +2816,7 @@ func _build_forest_understory() -> void:
 	shrub_mesh.height = 1.2
 	shrub_mesh.radial_segments = 16
 	shrub_mesh.rings = 10
-	var shrub_material := _material(Color.WHITE, 0.98)
-	shrub_material.vertex_color_use_as_albedo = true
+	var shrub_material := _create_foliage_wind_material()
 	shrub_mesh.material = shrub_material
 
 	var shrubs := MultiMesh.new()
@@ -2917,10 +2956,24 @@ func _build_coast_foam() -> void:
 	foam_mesh.height = 1.15
 	foam_mesh.radial_segments = 8
 	foam_mesh.rings = 5
-	var foam_material := _material(Color.WHITE, 0.58)
-	foam_material.vertex_color_use_as_albedo = true
-	foam_material.emission_enabled = true
-	foam_material.emission = Color("#d4e7e5") * 0.12
+	var foam_shader := Shader.new()
+	foam_shader.code = """
+shader_type spatial;
+render_mode cull_back;
+void vertex() {
+	float phase = TIME * 0.72 + float(INSTANCE_ID) * 0.91;
+	VERTEX.y += sin(phase + VERTEX.x * 0.35) * 0.34;
+	VERTEX.x += cos(phase * 0.74 + VERTEX.z * 0.4) * 0.045;
+}
+void fragment() {
+	float pulse = 0.88 + 0.12 * sin(TIME * 1.1 + UV.x * 14.0 + UV.y * 9.0);
+	ALBEDO = COLOR.rgb * pulse;
+	ROUGHNESS = 0.48;
+	EMISSION = COLOR.rgb * 0.035;
+}
+"""
+	var foam_material := ShaderMaterial.new()
+	foam_material.shader = foam_shader
 	foam_mesh.material = foam_material
 
 	var foam := MultiMesh.new()
