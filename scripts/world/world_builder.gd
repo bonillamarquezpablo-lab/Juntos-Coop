@@ -207,7 +207,7 @@ func _swing_pose_for_phase(phase: float) -> Vector3:
 func _build_level() -> void:
 	_report_build_progress("Preparando los recursos del mundo…", 0.03)
 	await get_tree().process_frame
-	var ground_material := _material(Color.WHITE, 0.98)
+	var ground_material := _material(Color.WHITE, 0.99)
 	ground_material.albedo_texture = _build_ground_texture()
 	ground_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	ground_material.uv1_scale = Vector3(144.0, 144.0, 1.0)
@@ -219,7 +219,7 @@ func _build_level() -> void:
 	forest_floor_material.albedo_texture = WorldAssetCache.get_surface_texture("forest_floor", Color("#5c764c"), 20261220, 0.48)
 	forest_floor_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	forest_floor_material.uv1_scale = Vector3(64.0, 52.0, 1.0)
-	var stone_material := _material(Color.WHITE, 0.96)
+	var stone_material := _material(Color.WHITE, 0.97)
 	stone_material.albedo_texture = WorldAssetCache.get_surface_texture("stone", Color("#9aa3a3"), 20261219, 0.42)
 	stone_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	stone_material.uv1_scale = Vector3(2.4, 2.4, 1.0)
@@ -1393,15 +1393,15 @@ func _build_open_world(ground_material: StandardMaterial3D, path_material: Stand
 	camp_material.albedo_texture = _build_path_texture()
 	camp_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	camp_material.uv1_scale = Vector3(58.0, 58.0, 1.0)
-	var mountain_floor := _material(Color.WHITE, 0.98)
+	var mountain_floor := _material(Color.WHITE, 0.96)
 	mountain_floor.albedo_texture = WorldAssetCache.get_surface_texture("mountain_rock", Color("#8b8e88"), 20261221, 0.48)
 	mountain_floor.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	mountain_floor.uv1_scale = Vector3(44.0, 38.0, 1.0)
-	var shore_material := _material(Color.WHITE, 0.98)
+	var shore_material := _material(Color.WHITE, 0.95)
 	shore_material.albedo_texture = WorldAssetCache.get_surface_texture("shore_sand", Color("#d8c49b"), 20261222, 0.34)
 	shore_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	shore_material.uv1_scale = Vector3(56.0, 48.0, 1.0)
-	var depths_floor := _material(Color.WHITE, 0.99)
+	var depths_floor := _material(Color.WHITE, 0.94)
 	depths_floor.albedo_texture = WorldAssetCache.get_surface_texture("cave_rock", Color("#414e4e"), 20261223, 0.52)
 	depths_floor.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	depths_floor.uv1_scale = Vector3(34.0, 30.0, 1.0)
