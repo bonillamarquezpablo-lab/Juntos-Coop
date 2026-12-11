@@ -970,7 +970,8 @@ func set_active_level(level_id: String) -> void:
 	for index: int in range(mini(heart_nodes.size(), target_heart_positions.size())):
 		heart_nodes[index].position = target_heart_positions[index]
 	if is_instance_valid(finish_area):
-		finish_area.position = target_finish_position
+		var finish_trigger_y := target_finish_position.y if _active_level_id == MOUNTAIN_WIND_PASS_LEVEL_ID else 1.25
+		finish_area.position = Vector3(target_finish_position.x, finish_trigger_y, target_finish_position.z)
 		var finish_shape := finish_area.get_child(0) as CollisionShape3D
 		var finish_box := finish_shape.shape as BoxShape3D if is_instance_valid(finish_shape) else null
 		if is_instance_valid(finish_box):
