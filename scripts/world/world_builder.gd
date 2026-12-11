@@ -1406,6 +1406,9 @@ func _build_open_world(ground_material: StandardMaterial3D, path_material: Stand
 	await _build_forest_grove()
 	_report_build_progress("Añadiendo vegetación del bosque…", 0.42)
 	await _build_forest_understory()
+	_report_build_progress("Descubriendo ruinas y senderos del bosque…", 0.49)
+	_build_forest_landmarks()
+	await get_tree().process_frame
 	_report_build_progress("Levantando las montañas…", 0.53)
 	await _build_mountain_range(stone_material)
 	_report_build_progress("Preparando las laderas…", 0.64)
@@ -2051,6 +2054,113 @@ func _create_camp_tent(node_name: String, world_position: Vector3, tint: Color) 
 		5
 	)
 	root.add_child(_create_batched_static_collision(node_name + "Collision", tent_faces))
+
+func _build_forest_landmarks() -> void:
+	var path_material := _material(Color("#a69a78"), 0.94)
+	path_material.albedo_texture = _build_path_texture()
+	path_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	path_material.uv1_scale = Vector3(3.2, 3.2, 1.0)
+	_add_world_route(Vector3(-230.0, 0.0, -170.0), Vector3(-205.0, 0.0, -300.0), 8.0, path_material, "ForestPathToRootBridge")
+	_add_world_route(Vector3(-230.0, 0.0, -170.0), Vector3(-338.0, 0.0, -270.0), 7.0, path_material, "ForestPathToHiddenSpring")
+
+	# A short raised timber crossing turns the root-bridge discovery into a
+	# traversable landmark. Its deck has one simple collider; rails are visual.
+	var bridge := StaticBody3D.new()
+	bridge.name = "ForestRootBridge"
+	bridge.position = Vector3(-205.0, 0.0, -300.0)
+	bridge.collision_layer = PhysicsLayers.WORLD
+	bridge.collision_mask = PhysicsLayers.PLAYER
+	add_child(bridge)
+	var timber := _material(Color("#76533a"), 0.90)
+	var rope := _material(Color("#b69a70"), 0.92)
+	var deck_mesh := BoxMesh.new()
+	deck_mesh.size = Vector3(12.0, 0.28, 4.2)
+	deck_mesh.material = timber
+	var deck := MeshInstance3D.new()
+	deck.name = "BridgeDeck"
+	deck.mesh = deck_mesh
+	deck.position.y = 0.18
+	bridge.add_child(deck)
+	var deck_shape := BoxShape3D.new()
+	deck_shape.size = Vector3(12.0, 0.30, 4.2)
+	var deck_collision := CollisionShape3D.new()
+	deck_collision.name = "BridgeDeckCollision"
+	deck_collision.shape = deck_shape
+	deck_collision.position.y = 0.18
+	bridge.add_child(deck_collision)
+	for side_index: int in range(2):
+		var side := -1.0 if side_index == 0 else 1.0
+		var rail_mesh := BoxMesh.new()
+		rail_mesh.size = Vector3(12.0, 0.14, 0.16)
+		rail_mesh.material = rope
+		var rail := MeshInstance3D.new()
+		rail.name = "BridgeRail_%d" % side_index
+		rail.mesh = rail_mesh
+		trail.position = Vector3(0.0, 1.15, side * 1.95)
+		bridge.add_child(rail)
+		for post_index: int in range(5):
+			var post_mesh := CylinderMesh.new()
+			post_mesh.top_radius = 0.07
+			post_mesh.bottom_radius = 0.09
+			post_mesh.height = 1.15
+			post_mesh.material = timber
+			var post := MeshInstance3D.new()
+			post.name = "BridgePost_%d_%d" % [side_index, post_index]
+			post.mesh = post_mesh
+			post.position = Vector3(-5.4 + float(post_index) * 2.7, 0.72, side * 1.95)
+			bridge.add_child(post)
+
+	# An old stone arch frames the hidden spring and gives the forest route a
+	# visible destination. Two low-cost box colliders keep its pillars solid.
+	var shrine := Node3D.new()
+	shrine.name = "ForestRuinedArch"
+	shrine.position = Vector3(-338.0, 0.0, -270.0)
+	add_child(shrine)
+	var stone := _material(Color("#777d70"), 0.96)
+	var arch_body := StaticBody3D.new()
+	arch_body.name = "ArchCollision"
+	arch_body.collision_layer = PhysicsLayers.WORLD
+	arch_body.collision_mask = PhysicsLayers.PLAYER
+	shrine.add_child(arch_body)
+	for side_index: int in range(2):
+		var side := -1.0 if side_index == 0 else 1.0
+		var pillar_mesh := BoxMesh.new()
+		pillar_mesh.size = Vector3(1.05, 4.8, 1.15)
+		pillar_mesh.material = stone
+		var pillar := MeshInstance3D.new()
+		pillar.name = "ArchPillar_%d" % side_index
+		pillar.mesh = pillar_mesh
+		pillar.position = Vector3(side * 3.3, 2.4, 0.0)
+		shrine.add_child(pillar)
+		var pillar_shape := BoxShape3D.new()
+		pillar_shape.size = pillar_mesh.size
+		var pillar_collision := CollisionShape3D.new()
+		pillar_collision.name = "ArchPillarCollision_%d" % side_index
+		pillar_collision.shape = pillar_shape
+		pillar_collision.position = pillar.position
+		arch_body.add_child(pillar_collision)
+	var lintel_mesh := BoxMesh.new()
+	lintel_mesh.size = Vector3(7.7, 1.0, 1.25)
+	lintel_mesh.material = stone
+	var lintel := MeshInstance3D.new()
+	lintel.name = "ArchLintel"
+	lintel.mesh = lintel_mesh
+	lintel.position.y = 4.8
+	shrine.add_child(lintel)
+	var rune_material := _material(Color("#9bc9a0"), 0.34, 0.28)
+	rune_material.emission_enabled = true
+	rune_material.emission = Color("#83d59d") * 0.34
+	var rune_mesh := TorusMesh.new()
+	rune_mesh.inner_radius = 0.40
+	rune_mesh.outer_radius = 0.52
+	var rune := MeshInstance3D.new()
+	rune.name = "SpringRune"
+	rune.mesh = rune_mesh
+	rune.material_override = rune_material
+	rune.position = Vector3(0.0, 3.0, 0.68)
+	shrine.add_child(rune)
+	_add_label("MANANTIAL OCULTO", Vector3(-338.0, 6.1, -270.0), 0.55, Color("#d9ead0"))
+
 
 func _build_forest_grove() -> void:
 	var rng := RandomNumberGenerator.new()
