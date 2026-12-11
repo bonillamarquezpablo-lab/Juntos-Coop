@@ -424,6 +424,12 @@ func _run_tests() -> void:
 			initial_checkpoint_count += 1
 	_expect(initial_checkpoint_count == 2, "El recorrido inicial debe conservar sus dos puntos de control físicos.")
 	_expect(forest_checkpoint_count == 1, "La expedición del puente debe aportar un punto de control físico independiente.")
+	var mountain_checkpoint_count := 0
+	for checkpoint_value: Variant in checkpoint_areas:
+		var checkpoint_area := checkpoint_value as Area3D
+		if is_instance_valid(checkpoint_area) and String(checkpoint_area.get_meta("level_id", "")) == "mountain_wind_pass":
+			mountain_checkpoint_count += 1
+	_expect(mountain_checkpoint_count == 1, "El paso del viento debe tener su propio punto de control en la rampa.")
 	world.call("set_active_checkpoint", 2)
 	_expect(int(world.call("get_active_checkpoint_id")) == 2, "El mundo debe activar el último punto de control alcanzado.")
 	world.call("set_active_checkpoint", 0)
@@ -704,6 +710,14 @@ func _run_tests() -> void:
 	main.call("apply_level_transition", "forest_root_bridge")
 	_expect(String(main.get("_active_level_id")) == "forest_root_bridge", "El selector debe cambiar el identificador de nivel activo.")
 	_expect(world.get_active_level_id() == "forest_root_bridge", "El gestor debe activar el mundo y la meta de la expedición seleccionada.")
+	main.call("apply_level_transition", "mountain_wind_pass")
+	_expect(String(main.get("_active_level_id")) == "mountain_wind_pass", "El selector debe activar la tercera expedición.")
+	_expect(world.get_active_level_id() == "mountain_wind_pass", "El mundo debe activar el recorrido de montaña y su meta.")
+	var mountain_level_player := main.get("local_player") as PlayerAvatar
+	if is_instance_valid(mountain_level_player):
+		_expect(mountain_level_player.global_position.distance_to(Vector3(270.0, 1.2, -305.0)) < 2.0, "El jugador debe aparecer al pie de la rampa de montaña.")
+	_expect(ObjectiveTracker.get_objective(&"collect_memories").get("title") == "Recupera las señales del viento", "La tercera expedición debe presentar su objetivo de recuerdos.")
+	main.call("apply_level_transition", "forest_root_bridge")
 	var forest_level_player := main.get("local_player") as PlayerAvatar
 	if is_instance_valid(forest_level_player):
 		_expect(forest_level_player.global_position.distance_to(Vector3(-230.0, 0.0, -176.0)) < 2.0, "El jugador debe aparecer en el punto de entrada del puente de raíces.")
