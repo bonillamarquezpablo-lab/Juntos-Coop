@@ -713,6 +713,13 @@ func _run_tests() -> void:
 	main.call("apply_level_transition", "mountain_wind_pass")
 	_expect(String(main.get("_active_level_id")) == "mountain_wind_pass", "El selector debe activar la tercera expedición.")
 	_expect(world.get_active_level_id() == "mountain_wind_pass", "El mundo debe activar el recorrido de montaña y su meta.")
+	var mountain_finish := world.get_node_or_null("FinishTrigger") as Area3D
+	_expect(is_instance_valid(mountain_finish) and mountain_finish.global_position.distance_to(Vector3(270.0, 50.2, -520.0)) < 0.1, "La meta del paso del viento debe situarse en la plataforma de la cumbre.")
+	var mountain_finish_shape := mountain_finish.get_child(0) as CollisionShape3D if is_instance_valid(mountain_finish) else null
+	var mountain_finish_box := mountain_finish_shape.shape as BoxShape3D if is_instance_valid(mountain_finish_shape) else null
+	_expect(is_instance_valid(mountain_finish_box) and mountain_finish_box.size.x >= 20.0 and mountain_finish_box.size.z >= 20.0, "La zona de llegada debe cubrir la plataforma de la cumbre.")
+	var mountain_checkpoint_marker := world.get_node_or_null("MountainPassCheckpointMarker") as Node3D
+	_expect(is_instance_valid(mountain_checkpoint_marker) and mountain_checkpoint_marker.visible, "El punto de control intermedio debe mostrarse al jugar la expedición de montaña.")
 	var mountain_level_player := main.get("local_player") as PlayerAvatar
 	if is_instance_valid(mountain_level_player):
 		_expect(mountain_level_player.global_position.distance_to(Vector3(270.0, 1.2, -305.0)) < 2.0, "El jugador debe aparecer al pie de la rampa de montaña.")
