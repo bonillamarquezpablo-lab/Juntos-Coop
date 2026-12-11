@@ -444,6 +444,12 @@ func _run_tests() -> void:
 		_expect(not coast_probe.enable_shadows, "El probe del agua no debe duplicar el coste de las sombras.")
 	var ocean_surface := world.find_child("OceanSurface", true, false) as MeshInstance3D
 	_expect(is_instance_valid(ocean_surface) and ocean_surface.layers == 2, "La superficie del océano debe recibir el reflejo local sin alterar el resto de la escena.")
+	if is_instance_valid(ocean_surface):
+		_expect(ocean_surface.rotation_degrees.is_zero_approx(), "El PlaneMesh del océano debe permanecer horizontal sobre los ejes X/Z.")
+		var ocean_material := ocean_surface.material_override as ShaderMaterial
+		_expect(is_instance_valid(ocean_material) and ocean_material.shader.code.contains("VERTEX.y +="), "Las olas deben desplazar la superficie en altura y no empujarla lateralmente.")
+		if is_instance_valid(ocean_material):
+			_expect(ocean_material.shader.code.contains("VERTEX.z"), "El patrón de olas debe usar los dos ejes horizontales de la superficie.")
 	_expect(natural_environment.environment.ambient_light_sky_contribution < 0.65, "La luz ambiental debe conservar contraste y no aplanar las sombras.")
 	_expect(natural_environment.environment.ambient_light_energy <= 0.65, "La luz ambiente debe conservar detalle en luces y sombras.")
 	_expect(natural_environment.environment.tonemap_mode == Environment.TONE_MAPPER_FILMIC, "La escena debe usar tonemapping filmic para comprimir altas luces.")
