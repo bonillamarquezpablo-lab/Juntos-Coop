@@ -1227,7 +1227,10 @@ func _add_spatial_multimesh_batches(
 		"batch_count": batch_count,
 		"instance_count": source.instance_count
 	}
-	print("JUNTOS_SPATIAL_MULTI_BUILD: %s instances=%d batches=%d cells=%s" % [source_name, source.instance_count, batch_count, str(cells)])
+	var sample_first := source.get_instance_transform(0).origin
+	var sample_last := source.get_instance_transform(source.instance_count - 1).origin
+	var source_bounds := source.get_aabb()
+	print("JUNTOS_SPATIAL_MULTI_BUILD: %s instances=%d batches=%d cells=%s first=%s last=%s aabb=%s format=%d" % [source_name, source.instance_count, batch_count, str(cells), str(sample_first), str(sample_last), str(source_bounds), source.transform_format])
 	return batch_count
 
 
