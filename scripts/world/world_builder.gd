@@ -983,7 +983,12 @@ func set_active_level(level_id: String) -> void:
 	_players_at_finish.clear()
 	for checkpoint_area: Area3D in checkpoint_areas:
 		if is_instance_valid(checkpoint_area):
-			checkpoint_area.monitoring = String(checkpoint_area.get_meta("level_id", DEFAULT_LEVEL_ID)) == _active_level_id
+			var should_monitor := String(checkpoint_area.get_meta("level_id", DEFAULT_LEVEL_ID)) == _active_level_id
+			if checkpoint_area.monitoring != should_monitor:
+				# Level changes can be requested while an Area3D body_entered
+				# callback is still dispatching. Monitoring changes must be
+				# deferred until the physics server is outside that signal.
+				checkpoint_area.set_deferred("monitoring", should_monitor)
 	var bridge_marker := get_node_or_null("ForestBridgeCheckpointMarker") as Node3D
 	if is_instance_valid(bridge_marker):
 		bridge_marker.visible = _active_level_id == FOREST_ROOT_BRIDGE_LEVEL_ID
