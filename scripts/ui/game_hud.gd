@@ -92,13 +92,13 @@ func _ready() -> void:
 	var metrics_panel := PanelContainer.new()
 	metrics_panel.name = "PerformancePanel"
 	metrics_panel.position = Vector2(24.0, 130.0)
-	metrics_panel.custom_minimum_size = Vector2(690.0, 30.0)
+	metrics_panel.custom_minimum_size = Vector2(430.0, 30.0)
 	metrics_panel.add_theme_stylebox_override("panel", _hud_panel_style())
 	metrics_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(metrics_panel)
 	_metrics_label = Label.new()
 	_metrics_label.name = "PerformanceMetrics"
-	_metrics_label.custom_minimum_size = Vector2(670.0, 24.0)
+	_metrics_label.custom_minimum_size = Vector2(405.0, 24.0)
 	_metrics_label.add_theme_font_size_override("font_size", 11)
 	_metrics_label.add_theme_color_override("font_color", Color("#d4e4e0"))
 	_metrics_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -509,7 +509,24 @@ func update_metrics(snapshot: Dictionary, player_count: int, hearts_collected: i
 	var render_objects := int(snapshot.get("render_objects", 0))
 	var draw_calls := int(snapshot.get("draw_calls", 0))
 	var memory_mb := float(snapshot.get("static_memory_mb", 0.0))
-	_metrics_label.text = "%d FPS · %.1f ms media · P95 %.1f · P99 %.1f · Pico %.1f · Draw %d · %.0f MB" % [fps, average_ms, p95_ms, p99_ms, max_ms, draw_calls, memory_mb]
+	# Keep the persistent HUD informative without laying a long diagnostics
+	# sentence over the world. The complete sample remains available on demand
+	# through the label tooltip and the Inspector report.
+	_metrics_label.text = "%d FPS · %.1f ms · P95 %.1f · Draw %d" % [fps, average_ms, p95_ms, draw_calls]
+	_metrics_label.tooltip_text = (
+		"Rendimiento\nFPS: %d\nMedia: %.2f ms\nP95: %.2f ms\nP99: %.2f ms\nPico: %.2f ms\n"
+		+ "Objetos: %d\nDraw calls: %d\nPrimitivas: %d\nMemoria estática: %.1f MB"
+	) % [
+		fps,
+		average_ms,
+		p95_ms,
+		p99_ms,
+		max_ms,
+		int(snapshot.get("render_objects", 0)),
+		draw_calls,
+		int(snapshot.get("render_primitives", 0)),
+		memory_mb
+	]
 
 func update_exploration(found: int, total: int) -> void:
 	if is_instance_valid(_exploration_label):
