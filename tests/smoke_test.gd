@@ -520,8 +520,8 @@ func _run_tests() -> void:
 	if is_instance_valid(quality_sun) and is_instance_valid(moon_light):
 		world.call("set_day_cycle_phase", 0.5)
 		var noon_sky := world.get("_sky_material") as ProceduralSkyMaterial
-		_expect(is_instance_valid(noon_sky) and noon_sky.sky_top_color.is_equal_approx(Color("#638ba4")), "El cielo de mediodía debe conservar la paleta azul calibrada.")
-		_expect(is_instance_valid(noon_sky) and noon_sky.sky_horizon_color.is_equal_approx(Color("#dfcba9")), "El horizonte diurno debe conservar el nuevo tono cálido natural.")
+		_expect(is_instance_valid(noon_sky) and noon_sky.sky_top_color.is_equal_approx(Color("#5b87a0")), "El cielo de mediodía debe conservar la paleta azul calibrada.")
+		_expect(is_instance_valid(noon_sky) and noon_sky.sky_horizon_color.is_equal_approx(Color("#b7d0d7")), "El horizonte diurno debe conservar el tono azul atmosférico nuevo.")
 		_expect(quality_sun.light_energy > 0.75 and moon_light.light_energy < 0.01, "Al mediodía debe dominar el sol y apagarse el relleno lunar.")
 		var sun_direction := -quality_sun.global_basis.z
 		var moon_direction := -moon_light.global_basis.z
@@ -585,6 +585,8 @@ func _run_tests() -> void:
 			var fence_rails := world_child.get_node_or_null("FenceRails") as MultiMeshInstance3D
 			_expect(is_instance_valid(fence_posts) and fence_posts.multimesh.instance_count == 15, "Cada valla debe tener postes de madera espaciados.")
 			_expect(is_instance_valid(fence_rails) and fence_rails.multimesh.instance_count == 2, "Cada valla debe conservar dos travesaños abiertos.")
+			var fence_braces := world_child.get_node_or_null("FenceDiagonalBraces") as MultiMeshInstance3D
+			_expect(is_instance_valid(fence_braces) and fence_braces.multimesh.instance_count == 14, "Las vallas deben añadir refuerzos diagonales agrupados sin alterar sus colisiones.")
 			var post_collision_count := 0
 			var rail_collision_count := 0
 			for fence_child in world_child.get_children():
@@ -603,8 +605,15 @@ func _run_tests() -> void:
 	_expect(is_instance_valid(canopy_clusters) and canopy_clusters.multimesh.instance_count >= 1900, "Los árboles deben usar copas compuestas para evitar siluetas uniformes.")
 	_expect(canopy_clusters.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "Las copas decorativas deben evitar duplicar el coste de sombras de los troncos.")
 	var distant_ridge := world.get_node_or_null("DistantRidgeline") as MultiMeshInstance3D
-	_expect(is_instance_valid(distant_ridge) and distant_ridge.multimesh.instance_count >= 30, "El horizonte debe incorporar una línea montañosa de fondo agrupada.")
+	_expect(is_instance_valid(distant_ridge) and distant_ridge.multimesh.instance_count >= 40, "El horizonte debe incorporar una línea montañosa de fondo agrupada.")
 	_expect(is_instance_valid(distant_ridge) and distant_ridge.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "La línea de horizonte debe evitar sombras adicionales.")
+	var trial_cover := world.get_node_or_null("TrialGroundCover") as MultiMeshInstance3D
+	_expect(is_instance_valid(trial_cover) and trial_cover.multimesh.instance_count >= 2400, "El entorno debe rellenar el terreno con vegetación agrupada fuera del carril.")
+	_expect(is_instance_valid(trial_cover) and trial_cover.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "La nueva cobertura debe evitar miles de sombras pequeñas.")
+	var trial_pebbles := world.get_node_or_null("TrialPebbles") as MultiMeshInstance3D
+	_expect(is_instance_valid(trial_pebbles) and trial_pebbles.multimesh.instance_count >= 600, "El terreno debe incluir fragmentos de grava agrupados.")
+	var lantern_glass := world.get_node_or_null("LanternGlass") as MultiMeshInstance3D
+	_expect(is_instance_valid(lantern_glass) and lantern_glass.multimesh.instance_count == 8, "Los faroles deben incluir un núcleo cálido y dejar de parecer bloques dorados.")
 	var forest_tree_collision := world.get_node_or_null("ForestTreeCollision") as StaticBody3D
 	var forest_tree_collision_node := forest_tree_collision.get_node_or_null("TreeTrunk_000") as CollisionShape3D if is_instance_valid(forest_tree_collision) else null
 	var forest_tree_collision_shape := forest_tree_collision_node.shape as CylinderShape3D if is_instance_valid(forest_tree_collision_node) else null
