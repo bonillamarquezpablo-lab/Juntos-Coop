@@ -1,5 +1,12 @@
 # Cambios
 
+## Expedición jugable 03 — El paso del viento
+- Abre como tercera expedición la ascensión por la rampa física existente hasta el faro de señales en la cumbre.
+- Sitúa tres recuerdos sobre el recorrido de subida, con punto de control propio en la zona intermedia y meta independiente en la plataforma de la cumbre.
+- Integra el nivel en el catálogo, el selector, los objetivos, el cronómetro y el guardado individual/cooperativo.
+- Mantiene las otras expediciones en preparación hasta que dispongan de recorrido y objetivos conectados.
+- No cambia el modelo, la geometría ni el rig del personaje.
+
 ## Expedición jugable 02 — El puente de raíces
 - Abre como segundo nivel disponible la ruta del Bosque Antiguo: comienza en el sendero de entrada, incluye tres recuerdos y termina en el manantial oculto.
 - Reutiliza el puente transitable, el arco de piedra y los senderos existentes; añade un punto de control físico propio del puente y una salida física en el manantial.
