@@ -296,6 +296,10 @@ func _run_tests() -> void:
 	_expect(is_instance_valid(discovered_hint) and discovered_hint.text == "✓", "Un lugar recuperado del perfil debe mostrarse como descubierto.")
 	_expect(is_instance_valid(world.get("moving_bar")), "El obstáculo móvil debe existir.")
 	var moving_bar_body := world.get("moving_bar") as AnimatableBody3D
+	var world_physics_was_enabled := world.is_physics_processing()
+	# Prevent the live physics tick from replacing this deterministic sample
+	# between the explicit phase update and the transform assertion.
+	world.set_physics_process(false)
 	world.set("_obstacle_phase", 0.0)
 	var expected_swing_pose: Vector3 = world.call("_advance_swing_obstacle", 0.5)
 	var actual_swing_pose := moving_bar_body.rotation
@@ -305,6 +309,7 @@ func _run_tests() -> void:
 		"La barra física debe aplicar la trayectoria vertical calculada. Esperada: %s · aplicada: %s."
 		% [str(expected_swing_pose), str(actual_swing_pose)]
 	)
+	world.set_physics_process(world_physics_was_enabled)
 	var sun := world.get_node_or_null("Sun") as DirectionalLight3D
 	_expect(is_instance_valid(sun), "El mundo debe tener luz direccional.")
 	_expect(absf(float(world.call("get_environment_refresh_interval")) - 0.5) < 0.001, "El cielo y el ambiente deben refrescarse dos veces por segundo durante el ciclo día/noche.")
