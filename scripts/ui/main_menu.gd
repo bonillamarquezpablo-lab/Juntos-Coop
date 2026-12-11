@@ -88,8 +88,8 @@ func _add_menu_landscape() -> void:
 
 	var landscape := Node2D.new()
 	landscape.name = "MenuLandscape"
-	landscape.z_index = 1
-	landscape.mouse_filter = Control.MOUSE_FILTER_IGNORE if landscape is Control else 0
+	landscape.z_index = 0
+	# Node2D has no input handling; it is purely decorative.
 	add_child(landscape)
 
 	var far_ridge := Polygon2D.new()
