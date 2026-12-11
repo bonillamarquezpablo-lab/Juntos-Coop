@@ -24,6 +24,19 @@ func _run_tests() -> void:
 	_expect(is_instance_valid(disk_cached_texture), "La textura debe poder recuperarse desde la caché del dispositivo tras limpiar la memoria.")
 	_expect(int(WorldAssetCache.get_cache_report().get("disk_cache_hits", 0)) >= 1, "La segunda carga debe reutilizar la textura persistida en disco.")
 	WorldAssetCache.clear_memory_cache()
+	# The four biome surfaces are separate bundled assets, not a single beige
+	# ground texture tinted differently. Validate each full-resolution import.
+	for surface_key: String in ["forest_floor", "mountain_rock", "shore_sand", "cave_rock"]:
+		var surface_texture: Texture2D = WorldAssetCache.get_surface_texture(
+			surface_key,
+			Color("#808080"),
+			20261220,
+			0.4
+		)
+		_expect(is_instance_valid(surface_texture), "Debe incluirse la textura propia del bioma %s." % surface_key)
+		if is_instance_valid(surface_texture):
+			_expect(surface_texture.get_width() == 512 and surface_texture.get_height() == 512, "La textura del bioma %s debe conservar 512 × 512." % surface_key)
+	WorldAssetCache.clear_memory_cache()
 
 	# Inventory and objective services must support real session updates.
 	InventoryService.clear()
@@ -473,6 +486,16 @@ func _run_tests() -> void:
 		var ground_shape := ground_collision.shape as BoxShape3D if is_instance_valid(ground_collision) else null
 		_expect(is_instance_valid(ground_shape) and ground_shape.size.x >= 1200.0 and ground_shape.size.z >= 1200.0, "El suelo continuo debe abarcar al menos 1.200 metros en ambos ejes.")
 	_expect(absf(float(world.call("get_map_world_size")) - 1200.0) < 0.01, "El mapa debe conservar la nueva escala abierta de 1.200 metros.")
+	var world_ground_mesh := world.get_node_or_null("WorldGround/MeshInstance3D") as MeshInstance3D
+	_expect(is_instance_valid(world_ground_mesh), "El mundo debe conservar un único suelo físico continuo.")
+	if is_instance_valid(world_ground_mesh):
+		var ground_surface_material := world_ground_mesh.get_active_material(0) as StandardMaterial3D
+		_expect(is_instance_valid(ground_surface_material) and is_instance_valid(ground_surface_material.albedo_texture), "El terreno general debe usar una textura real de superficie.")
+	var forest_floor_mesh := world.get_node_or_null("ForestRegion/MeshInstance3D") as MeshInstance3D
+	if is_instance_valid(forest_floor_mesh) and is_instance_valid(world_ground_mesh):
+		var forest_surface_material := forest_floor_mesh.get_active_material(0) as StandardMaterial3D
+		var ground_surface_material := world_ground_mesh.get_active_material(0) as StandardMaterial3D
+		_expect(is_instance_valid(forest_surface_material) and forest_surface_material.albedo_texture != ground_surface_material.albedo_texture, "El bosque debe tener una textura propia, no limitarse a teñir el suelo general.")
 	for region_name in ["CampClearing", "ForestRegion", "MountainRegion", "CoastRegion", "DepthsRegion"]:
 		_expect(world.get_node_or_null(region_name) != null, "Debe existir la zona del mundo: " + region_name)
 	for route_name in ["RouteToForest", "RouteToMountains", "RouteToCoast", "RouteToDepths"]:
