@@ -230,7 +230,7 @@ func _build_level() -> void:
 	var ground_material := _unique_material(Color.WHITE, 0.99)
 	ground_material.albedo_texture = _build_ground_texture()
 	ground_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	ground_material.uv1_scale = Vector3(144.0, 144.0, 1.0)
+	ground_material.uv1_scale = Vector3(208.0, 208.0, 1.0)
 	var path_material := _unique_material(Color.WHITE, 0.94)
 	path_material.albedo_texture = _build_path_texture()
 	path_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
@@ -1540,13 +1540,13 @@ func _build_forest_edges() -> void:
 func _build_ground_texture() -> Texture2D:
 	if is_instance_valid(_ground_texture):
 		return _ground_texture
-	_ground_texture = WorldAssetCache.get_surface_texture("ground", Color("#d4c9ad"), 20261209, 0.42)
+	_ground_texture = WorldAssetCache.get_surface_texture("ground", Color("#977b56"), 20261230, 0.68)
 	return _ground_texture
 
 func _build_path_texture() -> Texture2D:
 	if is_instance_valid(_path_texture):
 		return _path_texture
-	_path_texture = WorldAssetCache.get_surface_texture("path", Color("#c9ac7e"), 20261211, 0.36)
+	_path_texture = WorldAssetCache.get_surface_texture("path", Color("#b49a70"), 20261231, 0.52)
 	return _path_texture
 
 
@@ -1572,6 +1572,7 @@ func _build_open_world(ground_material: StandardMaterial3D, path_material: Stand
 		true,
 		"WorldGround"
 	)
+	_build_distant_ridgeline()
 
 	var camp_material := _material(Color("#bba98a"), 0.92)
 	camp_material.albedo_texture = _build_path_texture()
@@ -1634,6 +1635,46 @@ func _build_open_world(ground_material: StandardMaterial3D, path_material: Stand
 	_build_depths_details(stone_material)
 	_report_build_progress("Marcando lugares por descubrir…", 0.92)
 	_build_discovery_sites()
+
+func _build_distant_ridgeline() -> void:
+	# A distant, low-contrast ridge gives the world a readable horizon instead
+	# of letting the continuous ground plane dissolve into an empty beige void.
+	# Every hill is a visual-only instance in one MultiMesh: no new colliders,
+	# per-object nodes, animated work or shadow-map submissions are introduced.
+	var ridge_mesh := SphereMesh.new()
+	ridge_mesh.radius = 1.0
+	ridge_mesh.height = 2.0
+	ridge_mesh.radial_segments = 18
+	ridge_mesh.rings = 10
+	var ridge_material := _unique_material(Color.WHITE, 0.99)
+	ridge_material.vertex_color_use_as_albedo = true
+	ridge_mesh.material = ridge_material
+
+	var ridges := MultiMesh.new()
+	ridges.transform_format = MultiMesh.TRANSFORM_3D
+	ridges.use_colors = true
+	ridges.mesh = ridge_mesh
+	ridges.instance_count = 32
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261232
+	for index: int in range(ridges.instance_count):
+		var angle := TAU * float(index) / float(ridges.instance_count) + rng.randf_range(-0.045, 0.045)
+		var distance := rng.randf_range(655.0, 690.0)
+		var width := rng.randf_range(108.0, 154.0)
+		var height := rng.randf_range(15.0, 24.0)
+		var depth := rng.randf_range(58.0, 86.0)
+		var hill_basis := Basis(Vector3.UP, angle + PI * 0.5).scaled(Vector3(width, height, depth))
+		var hill_position := Vector3(cos(angle) * distance, -12.0 + rng.randf_range(-4.0, 2.0), sin(angle) * distance)
+		ridges.set_instance_transform(index, Transform3D(hill_basis, hill_position))
+		var shade := rng.randf_range(0.88, 1.08)
+		ridges.set_instance_color(index, Color(0.64, 0.73, 0.66, 1.0) * shade)
+
+	var ridge_instance := MultiMeshInstance3D.new()
+	ridge_instance.name = "DistantRidgeline"
+	ridge_instance.multimesh = ridges
+	ridge_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(ridge_instance)
 
 func _build_discovery_sites() -> void:
 	var zone_colors: Dictionary = {
@@ -2203,13 +2244,13 @@ func _create_camp_station(
 	heading.name = "StationTitle"
 	heading.text = board_text
 	heading.position = Vector3(0.0, 1.93, -0.155)
-	heading.font_size = 22 if board_text.length() > 10 else 28
-	heading.pixel_size = 0.0052
+	heading.font_size = 32 if board_text.length() > 10 else 38
+	heading.pixel_size = 0.0078
 	heading.modulate = Color("#fff0cf")
-	heading.outline_size = 6
+	heading.outline_size = 8
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	heading.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	heading.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	station_root.add_child(heading)
 
 	var marker_mesh := SphereMesh.new()
@@ -2430,8 +2471,8 @@ func _build_forest_grove() -> void:
 	var crown_mesh := SphereMesh.new()
 	crown_mesh.radius = 1.0
 	crown_mesh.height = 1.9
-	crown_mesh.radial_segments = 20
-	crown_mesh.rings = 12
+	crown_mesh.radial_segments = 24
+	crown_mesh.rings = 16
 	var crown_material := _create_foliage_wind_material()
 	crown_mesh.material = crown_material
 
@@ -2459,7 +2500,7 @@ func _build_forest_grove() -> void:
 	crown_clusters.transform_format = MultiMesh.TRANSFORM_3D
 	crown_clusters.use_colors = true
 	crown_clusters.mesh = crown_mesh
-	crown_clusters.instance_count = tree_count * 2
+	crown_clusters.instance_count = tree_count * 4
 
 	var route_start := Vector2(-38.0, -24.0)
 	var route_end := Vector2(-230.0, -170.0)
@@ -2500,29 +2541,38 @@ func _build_forest_grove() -> void:
 		crowns.set_instance_transform(
 			index,
 			Transform3D(
-				Basis(Vector3.UP, crown_rotation).scaled(Vector3(3.7, 2.9, 3.7) * scale_value * tree_shape_variation),
+				Basis(Vector3.UP, crown_rotation).scaled(Vector3(
+					rng.randf_range(3.25, 4.05),
+					rng.randf_range(2.55, 3.25),
+					rng.randf_range(3.35, 4.25)
+				) * scale_value * tree_shape_variation),
 				tree_position + Vector3(0.0, 4.85 * scale_value, 0.0)
 			)
 		)
-		# Two offset foliage lobes break the repeated single-sphere silhouette.
-		for cluster_index: int in range(2):
-			var cluster_side := -1.0 if cluster_index == 0 else 1.0
-			var cluster_scale := rng.randf_range(0.84, 1.12)
-			var cluster_basis := Basis(Vector3.UP, rng.randf_range(-0.5, 0.5)).scaled(
-				Vector3(2.05, 1.78, 2.05) * scale_value * cluster_scale * tree_shape_variation
+		# Four overlapping, irregular foliage lobes make the silhouette read as
+		# layered branches instead of a sphere with two side bumps. They share
+		# one MultiMesh submission, so the extra shape detail adds no draw calls.
+		for cluster_index: int in range(4):
+			var cluster_angle := TAU * float(cluster_index) / 4.0 + rng.randf_range(-0.34, 0.34)
+			var cluster_scale := rng.randf_range(0.84, 1.16)
+			var cluster_width := rng.randf_range(1.55, 2.05)
+			var cluster_height := rng.randf_range(1.30, 1.78)
+			var cluster_depth := rng.randf_range(1.52, 2.02)
+			var cluster_basis := Basis(Vector3.UP, rng.randf_range(-0.65, 0.65)).scaled(
+				Vector3(cluster_width, cluster_height, cluster_depth) * scale_value * cluster_scale * tree_shape_variation
 			)
 			var cluster_position := tree_position + Vector3(
-				cluster_side * rng.randf_range(1.48, 1.88) * scale_value,
-				rng.randf_range(4.52, 4.82) * scale_value,
-				rng.randf_range(-0.82, 0.82) * scale_value
+				cos(cluster_angle) * rng.randf_range(1.22, 1.62) * scale_value,
+				rng.randf_range(4.10, 5.18) * scale_value,
+				sin(cluster_angle) * rng.randf_range(1.22, 1.62) * scale_value
 			)
-			var cluster_id := index * 2 + cluster_index
+			var cluster_id := index * 4 + cluster_index
 			crown_clusters.set_instance_transform(cluster_id, Transform3D(cluster_basis, cluster_position))
-			crown_clusters.set_instance_color(cluster_id, Color(0.28, 0.47, 0.26, 1.0) * rng.randf_range(0.82, 1.15))
+			crown_clusters.set_instance_color(cluster_id, Color(0.19, 0.36, 0.21, 1.0) * rng.randf_range(0.84, 1.16))
 		var bark_tint := rng.randf_range(0.84, 1.10)
 		trunks.set_instance_color(index, Color(0.78, 0.63, 0.46, 1.0) * bark_tint)
 		var leaf_tint := rng.randf_range(0.80, 1.16)
-		crowns.set_instance_color(index, Color(0.28, 0.47, 0.26, 1.0) * leaf_tint)
+		crowns.set_instance_color(index, Color(0.22, 0.40, 0.23, 1.0) * leaf_tint)
 		index += 1
 
 	var trunk_instance := MultiMeshInstance3D.new()
