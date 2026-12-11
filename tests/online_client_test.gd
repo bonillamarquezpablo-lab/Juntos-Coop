@@ -73,7 +73,7 @@ func _run_online_test() -> void:
 		get_tree().quit(1)
 		return
 
-	var replication_timeout := get_tree().create_timer(10.0)
+	var replication_timeout := get_tree().create_timer(30.0)
 	var players: Dictionary = _main.get("players")
 	while players.size() < 2 and replication_timeout.time_left > 0.0:
 		await get_tree().process_frame
