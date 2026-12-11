@@ -234,7 +234,7 @@ func _build_level() -> void:
 	var path_material := _unique_material(Color.WHITE, 0.94)
 	path_material.albedo_texture = _build_path_texture()
 	path_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	path_material.uv1_scale = Vector3(24.0, 24.0, 1.0)
+	path_material.uv1_scale = Vector3(38.0, 38.0, 1.0)
 	var forest_floor_material := _unique_material(Color.WHITE, 0.98)
 	forest_floor_material.albedo_texture = WorldAssetCache.get_surface_texture("forest_floor", Color("#5c764c"), 20261220, 0.48)
 	forest_floor_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
@@ -461,8 +461,11 @@ func _build_level() -> void:
 	world_build_completed.emit()
 
 func _build_lantern_caps(material: Material) -> void:
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.55, 0.55, 0.55)
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = 0.19
+	mesh.bottom_radius = 0.31
+	mesh.height = 0.52
+	mesh.radial_segments = 8
 	mesh.material = material
 
 	var instances := MultiMesh.new()
@@ -479,7 +482,32 @@ func _build_lantern_caps(material: Material) -> void:
 	var lanterns := MultiMeshInstance3D.new()
 	lanterns.name = "LanternCaps"
 	lanterns.multimesh = instances
+	lanterns.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(lanterns)
+
+	var glass_mesh := SphereMesh.new()
+	glass_mesh.radius = 0.15
+	glass_mesh.height = 0.30
+	glass_mesh.radial_segments = 10
+	glass_mesh.rings = 6
+	var glass_material := _material(Color("#ffd98b"), 0.30, 0.08)
+	glass_material.emission_enabled = true
+	glass_material.emission = Color("#ffb84f") * 0.52
+	glass_mesh.material = glass_material
+	var glass_instances := MultiMesh.new()
+	glass_instances.transform_format = MultiMesh.TRANSFORM_3D
+	glass_instances.mesh = glass_mesh
+	glass_instances.instance_count = 8
+	var glass_index := 0
+	for side: float in [-1.0, 1.0]:
+		for z_position: float in [-4.0, -20.0, -36.0, -49.0]:
+			glass_instances.set_instance_transform(glass_index, Transform3D(Basis.IDENTITY, Vector3(side * 7.05, 2.3, z_position)))
+			glass_index += 1
+	var lantern_glass := MultiMeshInstance3D.new()
+	lantern_glass.name = "LanternGlass"
+	lantern_glass.multimesh = glass_instances
+	lantern_glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(lantern_glass)
 
 func _build_environment() -> void:
 	var light := DirectionalLight3D.new()
@@ -523,10 +551,10 @@ func _build_environment() -> void:
 	environment.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color("#638ba4")
-	sky_material.sky_horizon_color = Color("#dfcba9")
-	sky_material.ground_bottom_color = Color("#26362f")
-	sky_material.ground_horizon_color = Color("#82936f")
+	sky_material.sky_top_color = Color("#5b87a0")
+	sky_material.sky_horizon_color = Color("#b7d0d7")
+	sky_material.ground_bottom_color = Color("#202f27")
+	sky_material.ground_horizon_color = Color("#657d5d")
 	sky_material.sun_angle_max = 16.0
 	sky_material.sun_curve = 0.18
 	sky.sky_material = sky_material
@@ -602,6 +630,8 @@ func _build_environment() -> void:
 	_build_forest_edges()
 	_report_build_progress("Generando hierba y viento…", 0.98)
 	await _build_grass_banks()
+	_report_build_progress("Dando vida al terreno…", 0.995)
+	_build_trial_ground_cover()
 
 func get_day_cycle_phase() -> float:
 	return fposmod(_day_cycle_elapsed / DAY_CYCLE_SECONDS + INITIAL_DAY_PHASE, 1.0)
@@ -649,10 +679,10 @@ func _update_day_night() -> void:
 	_moon_light.light_energy = 0.08 * night
 	_moon_light.visible = night > 0.08
 
-	var sky_top := Color("#101d33").lerp(Color("#638ba4"), daylight)
-	var sky_horizon := Color("#101a2b").lerp(Color("#dfcba9"), daylight)
-	var ground_bottom := Color("#090f19").lerp(Color("#26362f"), daylight)
-	var ground_horizon := Color("#202d3b").lerp(Color("#82936f"), daylight)
+	var sky_top := Color("#101d33").lerp(Color("#5b87a0"), daylight)
+	var sky_horizon := Color("#101a2b").lerp(Color("#b7d0d7"), daylight)
+	var ground_bottom := Color("#090f19").lerp(Color("#202f27"), daylight)
+	var ground_horizon := Color("#202d3b").lerp(Color("#657d5d"), daylight)
 	var dusk_mix := dusk * 0.72
 	_sky_material.sky_top_color = sky_top.lerp(Color("#46546d"), dusk_mix)
 	_sky_material.sky_horizon_color = sky_horizon.lerp(Color("#df875b"), dusk_mix)
@@ -786,6 +816,163 @@ void fragment() {
 	grass_instance.multimesh = grass_multimesh
 	grass_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(grass_instance)
+
+func _create_trial_ground_cover_mesh() -> ArrayMesh:
+	# Five curved, tapered leaves form a clump of meadow grass/low plants.
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var indices := PackedInt32Array()
+	for leaf_index: int in range(5):
+		var angle := TAU * float(leaf_index) / 5.0 + float(leaf_index % 2) * 0.28
+		var direction := Vector3(cos(angle), 0.0, sin(angle))
+		var side := Vector3(-direction.z, 0.0, direction.x)
+		var leaf_height := 0.38 + float((leaf_index * 3) % 4) * 0.095
+		var leaf_width := 0.075 + float(leaf_index % 3) * 0.012
+		var leaf_normal := side.cross(Vector3.UP).normalized()
+		for segment: int in range(2):
+			var t0 := float(segment) * 0.5
+			var t1 := float(segment + 1) * 0.5
+			var center0 := direction * (leaf_height * t0 * 0.42) + Vector3.UP * leaf_height * t0
+			var center1 := direction * (leaf_height * t1 * 0.42) + Vector3.UP * leaf_height * t1
+			var width0 := leaf_width * (1.0 - t0 * 0.72)
+			var width1 := maxf(0.002, leaf_width * (1.0 - t1))
+			var base_vertex := vertices.size()
+			vertices.append(center0 - side * width0)
+			vertices.append(center0 + side * width0)
+			vertices.append(center1 - side * width1)
+			vertices.append(center1 + side * width1)
+			for _vertex_index: int in range(4):
+				normals.append(leaf_normal)
+			uvs.append(Vector2(0.0, t0))
+			uvs.append(Vector2(1.0, t0))
+			uvs.append(Vector2(0.0, t1))
+			uvs.append(Vector2(1.0, t1))
+			indices.append_array(PackedInt32Array([
+				base_vertex, base_vertex + 1, base_vertex + 2,
+				base_vertex + 2, base_vertex + 1, base_vertex + 3
+			]))
+			var back_vertex := vertices.size()
+			vertices.append(center0 + side * width0)
+			vertices.append(center0 - side * width0)
+			vertices.append(center1 + side * width1)
+			vertices.append(center1 - side * width1)
+			for _back_index: int in range(4):
+				normals.append(-leaf_normal)
+			uvs.append(Vector2(0.0, t0))
+			uvs.append(Vector2(1.0, t0))
+			uvs.append(Vector2(0.0, t1))
+			uvs.append(Vector2(1.0, t1))
+			indices.append_array(PackedInt32Array([
+				back_vertex, back_vertex + 1, back_vertex + 2,
+				back_vertex + 2, back_vertex + 1, back_vertex + 3
+			]))
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+func _build_trial_ground_cover() -> void:
+	# The old scene left nearly all terrain beyond the fence bare. Add a meadow
+	# layer to the track shoulders and nearby clearings, using two MultiMeshes.
+	var leaf_mesh := _create_trial_ground_cover_mesh()
+	var leaf_shader := Shader.new()
+	leaf_shader.code = """
+shader_type spatial;
+render_mode cull_disabled;
+void vertex() {
+	float height_mask = clamp(VERTEX.y / 0.74, 0.0, 1.0);
+	float phase = TIME * 0.72 + float(INSTANCE_ID) * 0.47;
+	float gust = 0.70 + 0.30 * sin(TIME * 0.17 + float(INSTANCE_ID) * 0.021);
+	VERTEX.x += sin(phase + VERTEX.y * 2.6) * 0.070 * height_mask * gust;
+	VERTEX.z += cos(phase * 0.79 + VERTEX.y * 2.1) * 0.050 * height_mask * gust;
+}
+void fragment() {
+	vec3 lower = vec3(0.12, 0.21, 0.10);
+	vec3 upper = vec3(0.34, 0.48, 0.21);
+	ALBEDO = mix(lower, upper, clamp(UV.y, 0.0, 1.0)) * COLOR.rgb;
+	ROUGHNESS = 0.97;
+}
+"""
+	var leaf_material := ShaderMaterial.new()
+	leaf_material.shader = leaf_shader
+	leaf_mesh.surface_set_material(0, leaf_material)
+	var plants := MultiMesh.new()
+	plants.transform_format = MultiMesh.TRANSFORM_3D
+	plants.use_colors = true
+	plants.mesh = leaf_mesh
+	plants.instance_count = 2500
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261248
+	var index := 0
+	var attempts := 0
+	while index < plants.instance_count and attempts < plants.instance_count * 30:
+		attempts += 1
+		var x_position: float
+		var z_position: float
+		if index < 1150:
+			var side := -1.0 if index % 2 == 0 else 1.0
+			x_position = side * rng.randf_range(9.4, 25.0)
+			z_position = rng.randf_range(-70.0, 18.0)
+		else:
+			x_position = rng.randf_range(-138.0, 138.0)
+			z_position = rng.randf_range(-145.0, 140.0)
+			var meadow_point := Vector2(x_position, z_position)
+			if meadow_point.length() < 28.0:
+				continue
+			if absf(x_position) < 14.0 and z_position > -64.0 and z_position < 15.0:
+				continue
+		var scale_value := rng.randf_range(0.58, 1.48)
+		var rotation := rng.randf_range(0.0, TAU)
+		var lean := rng.randf_range(-0.08, 0.08)
+		var basis := Basis(Vector3.UP, rotation).rotated(Vector3.FORWARD, lean).scaled(Vector3.ONE * scale_value)
+		plants.set_instance_transform(index, Transform3D(basis, Vector3(x_position, 0.012, z_position)))
+		var green := rng.randf_range(0.78, 1.18)
+		plants.set_instance_color(index, Color(0.90, green, 0.83, 1.0))
+		index += 1
+	var plant_instance := MultiMeshInstance3D.new()
+	plant_instance.name = "TrialGroundCover"
+	plant_instance.multimesh = plants
+	plant_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(plant_instance)
+
+	# Small gravel fragments break up repeated dirt without adding physics.
+	var pebble_mesh := SphereMesh.new()
+	pebble_mesh.radius = 0.5
+	pebble_mesh.height = 0.72
+	pebble_mesh.radial_segments = 8
+	pebble_mesh.rings = 5
+	var pebble_material := _unique_material(Color.WHITE, 0.98)
+	pebble_material.vertex_color_use_as_albedo = true
+	pebble_mesh.material = pebble_material
+	var pebbles := MultiMesh.new()
+	pebbles.transform_format = MultiMesh.TRANSFORM_3D
+	pebbles.use_colors = true
+	pebbles.mesh = pebble_mesh
+	pebbles.instance_count = 620
+	for pebble_index: int in range(pebbles.instance_count):
+		var x_position := rng.randf_range(-142.0, 142.0)
+		var z_position := rng.randf_range(-148.0, 142.0)
+		if absf(x_position) < 10.0 and z_position > -62.0 and z_position < 12.0:
+			x_position = 12.0 if x_position >= 0.0 else -12.0
+		var scale_x := rng.randf_range(0.18, 0.62)
+		var scale_y := rng.randf_range(0.12, 0.28)
+		var scale_z := rng.randf_range(0.20, 0.70)
+		var rotation := rng.randf_range(0.0, TAU)
+		var basis := Basis(Vector3.UP, rotation).scaled(Vector3(scale_x, scale_y, scale_z))
+		pebbles.set_instance_transform(pebble_index, Transform3D(basis, Vector3(x_position, scale_y * 0.82, z_position)))
+		var tint := rng.randf_range(0.72, 1.18)
+		pebbles.set_instance_color(pebble_index, Color(0.68, 0.63, 0.53, 1.0) * tint)
+	var pebble_instance := MultiMeshInstance3D.new()
+	pebble_instance.name = "TrialPebbles"
+	pebble_instance.multimesh = pebbles
+	pebble_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(pebble_instance)
 
 func _build_checkpoints() -> void:
 	_build_checkpoint(1, -30.5, -32.0)
@@ -1316,8 +1503,8 @@ func _add_label(text_value: String, position_value: Vector3, font_size: float, c
 	add_child(label)
 
 func _create_foliage_wind_material() -> ShaderMaterial:
-	# Shared vertex animation adds a restrained breeze to tree crowns without
-	# adding per-tree nodes, CPU updates, bones or extra draw calls.
+	# GPU deformation breaks the perfect ellipsoid silhouette into irregular
+	# leaf masses without new nodes, CPU animation or extra shadow casters.
 	var shader := Shader.new()
 	shader.code = """
 shader_type spatial;
@@ -1328,12 +1515,17 @@ void vertex() {
 	float gust = 0.62 + 0.38 * sin(TIME * 0.19 + float(INSTANCE_ID) * 0.07);
 	float broad_sway = sin(phase + VERTEX.z * 0.24) * 0.046 * gust;
 	float cross_sway = cos(phase * 0.71 + VERTEX.x * 0.29) * 0.025 * gust;
+	float lobe_a = sin(VERTEX.x * 4.2 + VERTEX.z * 2.8 + float(INSTANCE_ID) * 0.37);
+	float lobe_b = cos(VERTEX.z * 5.1 - VERTEX.y * 3.2 + float(INSTANCE_ID) * 0.19);
+	float crown_breakup = lobe_a * lobe_b * 0.105 + sin(VERTEX.y * 7.0 + VERTEX.x * 2.0) * 0.035;
+	VERTEX += NORMAL * crown_breakup;
 	VERTEX.x += broad_sway * height_mask;
 	VERTEX.z += cross_sway * height_mask;
 }
 void fragment() {
-	ALBEDO = COLOR.rgb;
-	ROUGHNESS = 0.96;
+	float leaf_light = 0.90 + 0.08 * sin(VERTEX.x * 4.8 + VERTEX.z * 3.7) + 0.04 * cos(VERTEX.y * 7.0);
+	ALBEDO = COLOR.rgb * leaf_light;
+	ROUGHNESS = 0.93;
 }
 """
 	var material := ShaderMaterial.new()
@@ -1376,8 +1568,8 @@ func _build_forest_edges() -> void:
 	var broadleaf_mesh := SphereMesh.new()
 	broadleaf_mesh.radius = 1.0
 	broadleaf_mesh.height = 1.85
-	broadleaf_mesh.radial_segments = 24
-	broadleaf_mesh.rings = 14
+	broadleaf_mesh.radial_segments = 18
+	broadleaf_mesh.rings = 12
 	var broadleaf_material := _create_foliage_wind_material()
 	broadleaf_mesh.material = broadleaf_material
 
@@ -1386,8 +1578,8 @@ func _build_forest_edges() -> void:
 	var pine_mesh := SphereMesh.new()
 	pine_mesh.radius = 1.0
 	pine_mesh.height = 1.9
-	pine_mesh.radial_segments = 24
-	pine_mesh.rings = 14
+	pine_mesh.radial_segments = 18
+	pine_mesh.rings = 12
 	var pine_material := _create_foliage_wind_material()
 	pine_mesh.material = pine_material
 
@@ -1475,7 +1667,7 @@ func _build_forest_edges() -> void:
 					# Foliage remains visual-only: solid canopy hulls can trap
 					# a jumping CharacterBody inside the crown. Trunks still collide.
 					var foliage_tint := rng.randf_range(0.88, 1.12)
-					var base_green := Color(0.23, 0.40, 0.24, 1.0)
+					var base_green := Color(0.16, 0.32, 0.17, 1.0)
 					broadleaf_crowns.set_instance_color(instance_index, base_green * foliage_tint)
 			else:
 				for tier_index: int in range(3):
@@ -1493,7 +1685,7 @@ func _build_forest_edges() -> void:
 					# Conifer foliage is visual-only for the same reason as
 					# broadleaf crowns; the trunk is the physical obstacle.
 					var pine_tint := rng.randf_range(0.82, 1.08)
-					pine_tiers.set_instance_color(instance_index, Color(0.24, 0.42, 0.28, 1.0) * pine_tint)
+					pine_tiers.set_instance_color(instance_index, Color(0.17, 0.34, 0.22, 1.0) * pine_tint)
 
 	var trunk_instance := MultiMeshInstance3D.new()
 	trunk_instance.name = "ForestTrunks"
@@ -1552,13 +1744,13 @@ func _build_forest_edges() -> void:
 func _build_ground_texture() -> Texture2D:
 	if is_instance_valid(_ground_texture):
 		return _ground_texture
-	_ground_texture = WorldAssetCache.get_surface_texture("ground", Color("#977b56"), 20261230, 0.68)
+	_ground_texture = WorldAssetCache.get_surface_texture("ground", Color("#796447"), 20261240, 0.88)
 	return _ground_texture
 
 func _build_path_texture() -> Texture2D:
 	if is_instance_valid(_path_texture):
 		return _path_texture
-	_path_texture = WorldAssetCache.get_surface_texture("path", Color("#b49a70"), 20261231, 0.52)
+	_path_texture = WorldAssetCache.get_surface_texture("path", Color("#8e7756"), 20261241, 0.92)
 	return _path_texture
 
 
@@ -1656,8 +1848,8 @@ func _build_distant_ridgeline() -> void:
 	var ridge_mesh := SphereMesh.new()
 	ridge_mesh.radius = 1.0
 	ridge_mesh.height = 2.0
-	ridge_mesh.radial_segments = 18
-	ridge_mesh.rings = 10
+	ridge_mesh.radial_segments = 20
+	ridge_mesh.rings = 12
 	var ridge_material := _unique_material(Color.WHITE, 0.99)
 	ridge_material.vertex_color_use_as_albedo = true
 	ridge_mesh.material = ridge_material
@@ -1666,21 +1858,21 @@ func _build_distant_ridgeline() -> void:
 	ridges.transform_format = MultiMesh.TRANSFORM_3D
 	ridges.use_colors = true
 	ridges.mesh = ridge_mesh
-	ridges.instance_count = 32
+	ridges.instance_count = 40
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261232
 	for index: int in range(ridges.instance_count):
 		var angle := TAU * float(index) / float(ridges.instance_count) + rng.randf_range(-0.045, 0.045)
-		var distance := rng.randf_range(655.0, 690.0)
-		var width := rng.randf_range(108.0, 154.0)
-		var height := rng.randf_range(15.0, 24.0)
-		var depth := rng.randf_range(58.0, 86.0)
+		var distance := rng.randf_range(505.0, 555.0)
+		var width := rng.randf_range(132.0, 190.0)
+		var height := rng.randf_range(58.0, 94.0)
+		var depth := rng.randf_range(74.0, 118.0)
 		var hill_basis := Basis(Vector3.UP, angle + PI * 0.5).scaled(Vector3(width, height, depth))
-		var hill_position := Vector3(cos(angle) * distance, -12.0 + rng.randf_range(-4.0, 2.0), sin(angle) * distance)
+		var hill_position := Vector3(cos(angle) * distance, -13.0 + rng.randf_range(-7.0, 3.0), sin(angle) * distance)
 		ridges.set_instance_transform(index, Transform3D(hill_basis, hill_position))
 		var shade := rng.randf_range(0.88, 1.08)
-		ridges.set_instance_color(index, Color(0.64, 0.73, 0.66, 1.0) * shade)
+		ridges.set_instance_color(index, Color(0.43, 0.56, 0.46, 1.0) * shade)
 
 	var ridge_instance := MultiMeshInstance3D.new()
 	ridge_instance.name = "DistantRidgeline"
@@ -2003,6 +2195,28 @@ func _build_side_fence(side: float, node_name: String) -> StaticBody3D:
 	rail_instance.name = "FenceRails"
 	rail_instance.multimesh = rails
 	fence_root.add_child(rail_instance)
+
+	# Diagonal timber braces finish the open fence without adding collision.
+	var brace_mesh := BoxMesh.new()
+	brace_mesh.size = Vector3(0.10, 0.11, 8.05)
+	brace_mesh.material = timber_material
+	var braces := MultiMesh.new()
+	braces.transform_format = MultiMesh.TRANSFORM_3D
+	braces.mesh = brace_mesh
+	braces.instance_count = 14
+	var brace_index := 0
+	var brace_angle := atan2(0.42, 8.0)
+	for span_index: int in range(7):
+		var span_center_z := -24.0 + float(span_index) * 8.0
+		braces.set_instance_transform(brace_index, Transform3D(Basis(Vector3.RIGHT, brace_angle), Vector3(side * 8.0, 0.50, span_center_z)))
+		brace_index += 1
+		braces.set_instance_transform(brace_index, Transform3D(Basis(Vector3.RIGHT, -brace_angle), Vector3(side * 8.0, 0.50, span_center_z)))
+		brace_index += 1
+	var brace_instance := MultiMeshInstance3D.new()
+	brace_instance.name = "FenceDiagonalBraces"
+	brace_instance.multimesh = braces
+	brace_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fence_root.add_child(brace_instance)
 	add_child(fence_root)
 	return fence_root
 
