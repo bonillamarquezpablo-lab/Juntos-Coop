@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.8.30 Android — Exploración del mundo y progresión por regiones (build 49)
+- Añade quince puntos de interés descubribles: tres en el campamento, tres en el bosque, tres en las montañas, tres en la costa y tres en las profundidades.
+- Cada punto tiene un pequeño hito visual, un área real de proximidad, título y descripción narrativa; descubrirlo lo marca como encontrado y desactiva su activador.
+- Guarda el progreso de exploración en una sección global del perfil. Las ubicaciones encontradas se conservan al iniciar una nueva partida y se sincronizan en el estado cooperativo.
+- Añade al HUD un contador de descubrimientos y un aviso temporal con la región, el título y el texto de cada lugar descubierto.
+- Introduce un catálogo de cinco regiones con tres espacios de nivel por región (15 en total). Solo el recorrido inicial existente está marcado como jugable; las otras expediciones quedan planificadas para implementarse después.
+- Añade pruebas para la persistencia, la distribución de los quince descubrimientos, los cinco grupos de niveles y la trayectoria vertical del obstáculo móvil.
+- No modifica el aspecto, la geometría ni el rig del personaje; no elimina contenido, vegetación, regiones, obstáculos, controles ni funciones cooperativas.
+
 ## 0.8.29 Android — Mundo vivo, puerta legible y cámara dinámica (build 48)
 - Sustituye el gran panel marrón sin contenido sobre la puerta por un rótulo compacto de madera, con remates y el título JUNTOS integrado en el propio marco.
 - Añade movimiento de viento a las copas de árboles frondosos, coníferas y roble antiguo mediante un shader compartido en GPU. Mantiene MultiMesh, densidad, geometría, colisiones y sombras existentes, sin añadir nodos por árbol ni trabajo de animación por CPU.
