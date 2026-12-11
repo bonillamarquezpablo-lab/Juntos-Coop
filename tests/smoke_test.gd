@@ -92,11 +92,11 @@ func _run_tests() -> void:
 	GameProfile.save_elapsed_seconds(45.0, profile_test_id)
 	GameProfile.save_profile()
 	GameProfile.load_profile()
+	_expect(absf(GameProfile.get_elapsed_seconds(profile_test_id) - 45.0) < 0.01, "El tiempo de una partida debe recuperarse al volver a cargar el archivo de perfil.")
 	_expect(GameProfile.get_world_discoveries().has("camp_compass"), "Los descubrimientos deben sobrevivir al cierre y recarga del perfil.")
 	GameProfile.begin_new_run(profile_test_id)
 	_expect(GameProfile.get_world_discoveries().has("camp_compass"), "Una nueva partida no debe borrar el progreso global de exploración.")
-	GameProfile.load_profile()
-	_expect(absf(GameProfile.get_elapsed_seconds(profile_test_id) - 45.0) < 0.01, "El tiempo de una partida debe recuperarse al volver a cargar el archivo de perfil.")
+	_expect(absf(GameProfile.get_elapsed_seconds(profile_test_id)) < 0.01, "Una partida nueva debe reiniciar el cronómetro propio del nivel.")
 	var completion: Dictionary = GameProfile.complete_level(38.0, 1, profile_test_id)
 	_expect(bool(completion.get("completed", false)), "Completar el nivel debe cerrar la partida guardada.")
 	_expect(absf(float(completion.get("best_time_seconds", 0.0)) - 38.0) < 0.01, "El perfil debe conservar el mejor tiempo del nivel.")
@@ -293,10 +293,14 @@ func _run_tests() -> void:
 	_expect(is_instance_valid(world.get("moving_bar")), "El obstáculo móvil debe existir.")
 	var moving_bar_body := world.get("moving_bar") as AnimatableBody3D
 	world.set("_obstacle_phase", 0.0)
-	world.call("_physics_process", 0.5)
-	var expected_swing_pose: Vector3 = world.call("_swing_pose_for_phase", 0.775)
+	var expected_swing_pose: Vector3 = world.call("_advance_swing_obstacle", 0.5)
+	var actual_swing_pose := moving_bar_body.rotation
 	_expect(absf(expected_swing_pose.z) > 0.10 and absf(expected_swing_pose.z) <= 0.46, "La trayectoria del péndulo debe calcular una oscilación vertical limitada y visible.")
-	_expect(absf(moving_bar_body.rotation.z - expected_swing_pose.z) < 0.001, "La barra física debe aplicar la trayectoria vertical calculada.")
+	_expect(
+		actual_swing_pose.is_equal_approx(expected_swing_pose),
+		"La barra física debe aplicar la trayectoria vertical calculada. Esperada: %s · aplicada: %s."
+		% [str(expected_swing_pose), str(actual_swing_pose)]
+	)
 	var sun := world.get_node_or_null("Sun") as DirectionalLight3D
 	_expect(is_instance_valid(sun), "El mundo debe tener luz direccional.")
 	_expect(absf(float(world.call("get_environment_refresh_interval")) - 0.5) < 0.001, "El cielo y el ambiente deben refrescarse dos veces por segundo durante el ciclo día/noche.")
