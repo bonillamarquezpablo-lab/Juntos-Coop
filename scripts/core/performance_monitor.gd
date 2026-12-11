@@ -40,6 +40,12 @@ func get_snapshot() -> Dictionary:
 	var p99_ms := _percentile(samples, 0.99)
 	var max_ms: float = float(samples.back()) if not samples.is_empty() else 0.0
 
+	var cpu_process_ms := maxf(0.0, float(Performance.get_monitor(Performance.TIME_PROCESS)) * 1000.0)
+	var cpu_physics_ms := maxf(0.0, float(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0)
+	var video_memory_mb := maxf(0.0, float(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)) / 1048576.0)
+	var texture_memory_mb := maxf(0.0, float(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED)) / 1048576.0)
+	var buffer_memory_mb := maxf(0.0, float(Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED)) / 1048576.0)
+
 	return {
 		"fps": Engine.get_frames_per_second(),
 		"sample_count": _sample_count,
@@ -48,9 +54,16 @@ func get_snapshot() -> Dictionary:
 		"frame_ms_p95": p95_ms,
 		"frame_ms_p99": p99_ms,
 		"frame_ms_max": max_ms,
+		"cpu_process_ms": cpu_process_ms,
+		"cpu_physics_ms": cpu_physics_ms,
 		"render_objects": int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),
 		"draw_calls": int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
 		"render_primitives": int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
+		"video_memory_mb": video_memory_mb,
+		"texture_memory_mb": texture_memory_mb,
+		"buffer_memory_mb": buffer_memory_mb,
+		"physics_3d_active_objects": int(Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS)),
+		"physics_3d_collision_pairs": int(Performance.get_monitor(Performance.PHYSICS_3D_COLLISION_PAIRS)),
 		"static_memory_mb": float(Performance.get_monitor(Performance.MEMORY_STATIC)) / 1048576.0
 	}
 
