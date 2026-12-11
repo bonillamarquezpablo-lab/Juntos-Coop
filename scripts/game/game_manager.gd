@@ -513,7 +513,7 @@ func _on_peer_connected(peer_id: int) -> void:
 
 func _send_game_snapshot(peer_id: int) -> void:
 	await get_tree().create_timer(0.1).timeout
-	if not multiplayer.is_server() or not multiplayer.get_peers().has(peer_id):
+	if not NetworkSession.can_send_to_peer(peer_id):
 		return
 	var collected := PackedInt32Array()
 	for heart_id: Variant in _collected_hearts.keys():
