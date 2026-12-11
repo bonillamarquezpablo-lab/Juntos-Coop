@@ -302,6 +302,7 @@ func _run_tests() -> void:
 	world.set_physics_process(false)
 	world.set("_obstacle_phase", 0.0)
 	var expected_swing_pose: Vector3 = world.call("_advance_swing_obstacle", 0.5)
+	moving_bar_body.reset_physics_interpolation()
 	var actual_swing_pose := moving_bar_body.rotation
 	_expect(absf(expected_swing_pose.z) > 0.10 and absf(expected_swing_pose.z) <= 0.46, "La trayectoria del péndulo debe calcular una oscilación vertical limitada y visible.")
 	_expect(
