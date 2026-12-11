@@ -27,8 +27,8 @@ Las texturas procedurales de terreno y caminos se generan durante la compilació
 - Menú principal simplificado con una acción clara para jugar; práctica/continuar, LAN, online y ajustes aparecen en pantallas secundarias.
 - Mundo continuo de 1.200 × 1.200 metros (1,2 km por lado) con campamento central y rutas hacia bosque, montañas, costa y profundidades.
 - Colisión estática agrupada para los troncos del bosque, árboles del sendero, rocas laterales, las 38 cumbres, estribaciones de montaña y costa; tiendas, mirador y faro también bloquean físicamente con formas simplificadas.
-- Dos expediciones jugables dentro del mismo mundo: el recorrido inicial cooperativo y «El puente de raíces», que atraviesa el Bosque Antiguo y termina en el manantial oculto.
-- El catálogo contiene 15 espacios de nivel repartidos entre cinco regiones; dos están disponibles y trece siguen en preparación.
+- Tres expediciones jugables dentro del mismo mundo: el recorrido inicial cooperativo, «El puente de raíces» en el Bosque Antiguo y «El paso del viento» en las montañas.
+- El catálogo contiene 15 espacios de nivel repartidos entre cinco regiones; tres están disponibles y doce siguen en preparación.
 - Texturas de superficie independientes para terreno general, sendero, bosque, montaña, costa, cueva y piedra; se incluyen en el paquete y se cachean localmente.
 - Movimiento ambiental de viento en vegetación, olas y espuma en costa, y parpadeo compartido de hoguera y faro.
 - Perfil local y progresión de nivel: nueva partida/continuar, checkpoints, reaparición, recuerdos persistentes, cronómetro, récord y rango final.
