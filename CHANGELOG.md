@@ -1,6 +1,16 @@
 # Cambios
 
-## Próxima pasada visual — Presentación, carteles y HUD
+## Pasada visual del mundo — Texturas de bioma, luz y movimiento ambiental
+- Sustituye el único acabado arenoso compartido por texturas procedurales independientes de terreno, camino, suelo del bosque, roca de montaña, arena de costa y roca de cueva; todas se empaquetan en el APK y usan caché persistente con esquema nuevo.
+- Ajusta escalas UV y rugosidad por material para que el detalle se lea a escala de cada región, sin multiplicar materiales por instancia.
+- Recalibra el cielo, la luz solar, el relleno ambiental, la exposición y la niebla para recuperar contraste y profundidad entre regiones.
+- Añade movimiento ambiental GPU a las copas, el sotobosque y la hierba manteniendo las instancias y la densidad.
+- Rehace el agua de costa con tres ondas suaves, variación cromática y fresnel; la espuma adquiere un movimiento lento por shader.
+- Anima la llama y el parpadeo de la luz del campamento y da una pulsación discreta al faro, sin crear luces con sombras adicionales.
+- Añade regresiones para la importación de texturas de bioma y la independencia del material del bosque.
+- No toca el modelo, la geometría ni el rig del personaje; no reduce densidad, resolución, contenido ni calidad visual.
+
+## Primera pasada de presentación — Portada, carteles y HUD
 - La portada incorpora un horizonte de montañas y bosque en capas, con siluetas de pinos y un camino discreto, sin crear una escena 3D adicional.
 - La portada resume de forma visible las cinco regiones y los quince descubrimientos.
 - Los rótulos largos de los edificios pasan a dos líneas y se colocan delante de sus paneles; los tableros de servicios amplían el área de lectura y adaptan la tipografía.
