@@ -89,24 +89,31 @@ static func get_level(zone_id: String, level_id: String) -> Dictionary:
 static func get_total_level_slots() -> int:
 	var total := 0
 	for zone: Dictionary in ZONES:
-		total += (zone.get("levels", []) as Array).size()
+		var levels: Array = zone.get("levels", [])
+		total += levels.size()
 	return total
 
 static func get_planned_level_count() -> int:
 	var total := 0
 	for zone: Dictionary in ZONES:
-		for level: Dictionary in zone.get("levels", []):
-			if String(level.get("status", "planned")) == "planned":
-				total += 1
+		var levels: Array = zone.get("levels", [])
+		for level_value: Variant in levels:
+			if typeof(level_value) == TYPE_DICTIONARY:
+				var level: Dictionary = level_value
+				if String(level.get("status", "planned")) == "planned":
+					total += 1
 	return total
 
 static func get_available_levels() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for zone: Dictionary in ZONES:
-		for level: Dictionary in zone.get("levels", []):
-			if String(level.get("status", "")) == "available":
-				var entry := level.duplicate(true)
-				entry["zone_id"] = String(zone.get("id", ""))
-				entry["zone_name"] = String(zone.get("name", ""))
-				result.append(entry)
+		var levels: Array = zone.get("levels", [])
+		for level_value: Variant in levels:
+			if typeof(level_value) == TYPE_DICTIONARY:
+				var level: Dictionary = level_value
+				if String(level.get("status", "")) == "available":
+					var entry := level.duplicate(true)
+					entry["zone_id"] = String(zone.get("id", ""))
+					entry["zone_name"] = String(zone.get("name", ""))
+					result.append(entry)
 	return result
