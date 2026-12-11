@@ -891,7 +891,8 @@ func _trial_terrain_height(x_position: float, z_position: float) -> float:
 	# distant escarpment. The same deterministic function positions every prop.
 	if absf(x_position) < 8.7 and z_position > -61.5 and z_position < 11.5:
 		return 0.06
-	var side_weight := _smooth_transition(8.5, 28.0, absf(x_position))
+	var camp_clearance := _smooth_transition(38.0, 70.0, Vector2(x_position, z_position).length())
+	var side_weight := _smooth_transition(8.5, 28.0, absf(x_position)) * camp_clearance
 	var broad_noise := _trial_relief_noise.get_noise_2d(x_position, z_position) if is_instance_valid(_trial_relief_noise) else 0.0
 	var detail_noise := _trial_relief_detail_noise.get_noise_2d(x_position, z_position) if is_instance_valid(_trial_relief_detail_noise) else 0.0
 	var side_ridge_near := exp(-pow((absf(x_position) - 36.0) / 17.0, 2.0) - pow((z_position + 34.0) / 35.0, 2.0)) * 5.8
@@ -1053,12 +1054,12 @@ func _build_trial_tree_belt() -> void:
 	broadleaf_canopies.transform_format = MultiMesh.TRANSFORM_3D
 	broadleaf_canopies.use_colors = true
 	broadleaf_canopies.mesh = crown_mesh
-	broadleaf_canopies.instance_count = tree_count * 4
+	broadleaf_canopies.instance_count = (tree_count - int(tree_count / 4)) * 4
 	var conifer_canopies := MultiMesh.new()
 	conifer_canopies.transform_format = MultiMesh.TRANSFORM_3D
 	conifer_canopies.use_colors = true
 	conifer_canopies.mesh = pine_mesh
-	conifer_canopies.instance_count = tree_count * 3
+	conifer_canopies.instance_count = int(tree_count / 4) * 3
 
 	var tree_collision := StaticBody3D.new()
 	tree_collision.name = "TrialBackdropTreeCollision"
@@ -1071,6 +1072,9 @@ func _build_trial_tree_belt() -> void:
 		var side := -1.0 if index % 2 == 0 else 1.0
 		var x_position := side * rng.randf_range(23.0, 92.0)
 		var z_position := rng.randf_range(-158.0, 56.0)
+		if Vector2(x_position, z_position).length() < 65.0 and z_position > -65.0:
+			x_position = side * rng.randf_range(72.0, 92.0)
+			z_position = rng.randf_range(-150.0, -72.0)
 		var scale_value := rng.randf_range(0.78, 1.62)
 		var ground_y := _trial_terrain_height(x_position, z_position) - 0.05
 		var tree_base := Vector3(x_position, ground_y, z_position)
@@ -1135,8 +1139,6 @@ func _build_trial_tree_belt() -> void:
 				broadleaf_canopies.set_instance_color(broadleaf_index, Color(0.14, 0.31, 0.17, 1.0) * rng.randf_range(0.84, 1.18))
 				broadleaf_index += 1
 
-	broadleaf_canopies.instance_count = broadleaf_index
-	conifer_canopies.instance_count = conifer_index
 	var trunk_instance := MultiMeshInstance3D.new()
 	trunk_instance.name = "TrialBackdropTrunks"
 	trunk_instance.multimesh = trunks
@@ -1177,6 +1179,9 @@ func _build_trial_nature_details() -> void:
 		var side := -1.0 if index % 2 == 0 else 1.0
 		var x_position := side * rng.randf_range(12.0, 94.0)
 		var z_position := rng.randf_range(-162.0, 72.0)
+		if Vector2(x_position, z_position).length() < 65.0 and z_position > -65.0:
+			x_position = side * rng.randf_range(72.0, 94.0)
+			z_position = rng.randf_range(-152.0, -72.0)
 		var scale_x := rng.randf_range(0.72, 1.72)
 		var scale_y := rng.randf_range(0.48, 1.12)
 		var scale_z := rng.randf_range(0.68, 1.65)
@@ -1209,6 +1214,9 @@ func _build_trial_nature_details() -> void:
 		var side := -1.0 if index % 2 == 0 else 1.0
 		var x_position := side * rng.randf_range(12.0, 98.0)
 		var z_position := rng.randf_range(-162.0, 78.0)
+		if Vector2(x_position, z_position).length() < 62.0 and z_position > -65.0:
+			x_position = side * rng.randf_range(72.0, 98.0)
+			z_position = rng.randf_range(-152.0, -72.0)
 		var scale_x := rng.randf_range(0.32, 1.85)
 		var scale_y := rng.randf_range(0.28, 1.18)
 		var scale_z := rng.randf_range(0.34, 1.62)
@@ -1241,6 +1249,7 @@ func _build_trial_nature_details() -> void:
 	flower_mesh.radial_segments = 8
 	flower_mesh.rings = 5
 	var flower_material := _material(Color("#e8d7b4"), 0.65)
+	flower_material.vertex_color_use_as_albedo = true
 	flower_mesh.material = flower_material
 	var flowers := MultiMesh.new()
 	flowers.transform_format = MultiMesh.TRANSFORM_3D
@@ -1251,6 +1260,9 @@ func _build_trial_nature_details() -> void:
 		var side := -1.0 if index % 2 == 0 else 1.0
 		var cluster_x := side * rng.randf_range(12.0, 90.0)
 		var cluster_z := rng.randf_range(-158.0, 72.0)
+		if Vector2(cluster_x, cluster_z).length() < 62.0 and cluster_z > -65.0:
+			cluster_x = side * rng.randf_range(72.0, 90.0)
+			cluster_z = rng.randf_range(-150.0, -72.0)
 		var x_position := cluster_x + rng.randf_range(-0.32, 0.32)
 		var z_position := cluster_z + rng.randf_range(-0.32, 0.32)
 		var ground_y := _trial_terrain_height(x_position, z_position) - 0.05
@@ -1283,7 +1295,7 @@ func _build_trial_stone_gateway() -> void:
 	# place rather than a fenced test lane. It remains beyond the finish trigger.
 	var root := Node3D.new()
 	root.name = "AncientTrialGateway"
-	root.position = Vector3(0.0, 0.0, -101.0)
+	root.position = Vector3(0.0, _trial_terrain_height(0.0, -101.0) - 0.05, -101.0)
 	add_child(root)
 
 	var stone_material := _unique_material(Color.WHITE, 0.96)
