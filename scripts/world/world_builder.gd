@@ -4,6 +4,7 @@ class_name WorldBuilder
 signal checkpoint_activated(checkpoint_id: int, respawn_position: Vector3)
 signal item_collected(body: Node3D, item_id: StringName, pickup_id: int)
 signal score_pickup_collected(body: Node3D, pickup_id: int, score_value: int)
+signal location_discovered(body: Node3D, discovery_id: String)
 signal hazard_contact(body: Node3D, damage: int)
 signal world_build_progress(stage: String, progress: float)
 signal world_build_completed
@@ -31,6 +32,24 @@ const SCORE_PICKUP_POSITIONS: Array[Vector3] = [
 	Vector3(-105.0, 1.0, 96.0),
 	Vector3(-205.0, 1.0, 195.0),
 	Vector3(-292.0, 1.0, 270.0)
+]
+
+const DISCOVERY_SITES: Array[Dictionary] = [
+	{"id": "camp_compass", "zone_id": "camp", "zone_name": "Campamento central", "title": "La brújula oxidada", "description": "Su aguja señala un sendero que no aparece en los mapas.", "position": Vector3(32.0, 0.0, -12.0)},
+	{"id": "camp_fire_stories", "zone_id": "camp", "zone_name": "Campamento central", "title": "Cuentos junto a las brasas", "description": "Alguien dejó grabados nombres de antiguos viajeros.", "position": Vector3(-34.0, 0.0, 34.0)},
+	{"id": "camp_south_banner", "zone_id": "camp", "zone_name": "Campamento central", "title": "La bandera rasgada", "description": "El emblema indica que hubo más refugios en esta ruta.", "position": Vector3(32.0, 0.0, 43.0)},
+	{"id": "forest_oak_memory", "zone_id": "forest", "zone_name": "Bosque antiguo", "title": "La memoria del roble", "description": "En la corteza aparecen marcas de quienes protegieron el bosque.", "position": Vector3(-270.0, 0.0, -198.0)},
+	{"id": "forest_roots_bridge", "zone_id": "forest", "zone_name": "Bosque antiguo", "title": "El puente de raíces", "description": "Las raíces forman un paso hacia una parte más profunda del bosque.", "position": Vector3(-205.0, 0.0, -300.0)},
+	{"id": "forest_hidden_spring", "zone_id": "forest", "zone_name": "Bosque antiguo", "title": "El manantial escondido", "description": "Agua limpia brota entre piedras cubiertas de musgo.", "position": Vector3(-338.0, 0.0, -270.0)},
+	{"id": "mountain_base_cairn", "zone_id": "mountains", "zone_name": "Montañas", "title": "El primer hito", "description": "Un montículo de piedras marca el comienzo de la ascensión.", "position": Vector3(270.0, 0.5, -300.0)},
+	{"id": "mountain_wind_marker", "zone_id": "mountains", "zone_name": "Montañas", "title": "La señal del viento", "description": "Una antigua veleta apunta a una plataforma oculta.", "position": Vector3(270.0, 24.4, -410.0)},
+	{"id": "mountain_summit_beacon", "zone_id": "mountains", "zone_name": "Montañas", "title": "La luz de la cumbre", "description": "Desde aquí se distinguen caminos que conectan las cinco regiones.", "position": Vector3(281.0, 50.0, -520.0)},
+	{"id": "coast_lighthouse_note", "zone_id": "coast", "zone_name": "Costa", "title": "El cuaderno del farero", "description": "Sus notas hablan de una ruta que solo aparece con la marea baja.", "position": Vector3(348.0, 0.0, 235.0)},
+	{"id": "coast_tide_pool", "zone_id": "coast", "zone_name": "Costa", "title": "La poza de las mareas", "description": "Pequeños restos brillantes quedaron atrapados entre las rocas.", "position": Vector3(350.0, 0.0, 150.0)},
+	{"id": "coast_wreck", "zone_id": "coast", "zone_name": "Costa", "title": "Restos del naufragio", "description": "Una pieza del barco revela el símbolo de las profundidades.", "position": Vector3(302.0, 0.0, 315.0)},
+	{"id": "depths_entrance_rune", "zone_id": "depths", "zone_name": "Profundidades", "title": "La runa de entrada", "description": "La inscripción parece responder a la luz de los cristales.", "position": Vector3(-290.0, 0.0, 205.0)},
+	{"id": "depths_crystal_gallery", "zone_id": "depths", "zone_name": "Profundidades", "title": "La galería luminosa", "description": "Los cristales guardan un eco de la historia del mundo.", "position": Vector3(-300.0, 0.0, 286.0)},
+	{"id": "depths_hidden_archive", "zone_id": "depths", "zone_name": "Profundidades", "title": "El archivo oculto", "description": "En esta galería aparecen referencias a lugares aún desconocidos.", "position": Vector3(-390.0, 0.0, 350.0)}
 ]
 
 const MAP_WORLD_SIZE: float = 1200.0
@@ -62,6 +81,12 @@ var _ground_texture: Texture2D
 var _path_texture: Texture2D
 var item_pickups: Dictionary = {}
 var score_pickups: Dictionary = {}
+var discovery_areas: Dictionary = {}
+var discovery_markers: Dictionary = {}
+var discovery_labels: Dictionary = {}
+var discovery_crystals: Dictionary = {}
+var _discovered_locations: Dictionary = {}
+var _discovery_animation_clock: float = 0.0
 var _pickup_animation_clock: float = 0.0
 var _day_cycle_elapsed: float = 0.0
 var _environment_update_remaining: float = 0.0
