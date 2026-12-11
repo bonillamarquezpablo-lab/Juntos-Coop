@@ -3,7 +3,7 @@ extends Node
 # Persistent cache for deterministic procedural textures. The cache lives in
 # the app's private user:// directory and survives normal app restarts/updates.
 const CACHE_ROOT: String = "user://cache/world"
-const CACHE_SCHEMA: int = 3
+const CACHE_SCHEMA: int = 4
 const TEXTURE_SIZE: int = 512
 
 var _textures: Dictionary = {}
@@ -109,21 +109,21 @@ func generate_surface_image(base_color: Color, seed_value: int, contrast: float)
 	# later launches read the same pixels from private app storage.
 	var broad_noise := FastNoiseLite.new()
 	broad_noise.seed = seed_value
-	broad_noise.frequency = 0.016
-	broad_noise.fractal_octaves = 4
-	broad_noise.fractal_gain = 0.48
+	broad_noise.frequency = 0.0105
+	broad_noise.fractal_octaves = 5
+	broad_noise.fractal_gain = 0.52
 	var detail_noise := FastNoiseLite.new()
 	detail_noise.seed = seed_value + 19
-	detail_noise.frequency = 0.085
-	detail_noise.fractal_octaves = 2
+	detail_noise.frequency = 0.057
+	detail_noise.fractal_octaves = 3
 	var grain_noise := FastNoiseLite.new()
 	grain_noise.seed = seed_value + 41
-	grain_noise.frequency = 0.62
+	grain_noise.frequency = 0.39
 	var broad_image := broad_noise.get_seamless_image(TEXTURE_SIZE, TEXTURE_SIZE, false, false, 0.18, true)
 	var detail_image := detail_noise.get_seamless_image(TEXTURE_SIZE, TEXTURE_SIZE, false, false, 0.18, true)
 	var micro_noise := FastNoiseLite.new()
 	micro_noise.seed = seed_value + 73
-	micro_noise.frequency = 1.08
+	micro_noise.frequency = 0.94
 	var grain_image := grain_noise.get_seamless_image(TEXTURE_SIZE, TEXTURE_SIZE, false, false, 0.18, true)
 	var micro_image := micro_noise.get_seamless_image(TEXTURE_SIZE, TEXTURE_SIZE, false, false, 0.18, true)
 	var image := Image.create(TEXTURE_SIZE, TEXTURE_SIZE, false, Image.FORMAT_RGBA8)
@@ -135,13 +135,15 @@ func generate_surface_image(base_color: Color, seed_value: int, contrast: float)
 			var micro := micro_image.get_pixel(x, y).r - 0.5
 			# Keep broad soil colour variation, but add finer granular detail so
 			# the ground does not smear into large blurry patches at mobile distance.
-			var variation := broad * 0.42 + detail * 0.34 + (grain - 0.5) * 0.16 + micro * 0.12
-			var shade := clampf(0.96 + variation * (1.0 + contrast), 0.58, 1.24)
+			var variation := broad * 0.32 + detail * 0.32 + (grain - 0.5) * 0.24 + micro * 0.12
+			var shade := clampf(0.94 + variation * (1.0 + contrast), 0.56, 1.30)
 			var fleck := 1.0
-			if grain > 0.81 and detail > 0.015:
-				fleck = 0.72
-			elif grain < 0.10 and broad < 0.0:
-				fleck = 1.10
+			if grain > 0.86 and detail > -0.025:
+				fleck = 0.74
+			elif grain < 0.08 and broad < 0.0:
+				fleck = 1.12
+			elif grain > 0.67 and micro > 0.42:
+				fleck = 1.045
 			var rgb := base_color * (shade * fleck)
 			image.set_pixel(x, y, Color(rgb.r, rgb.g, rgb.b, 1.0))
 	return image
