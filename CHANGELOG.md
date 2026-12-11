@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.8.34 — Renovación visible del escenario (Android build 53)
+- Rehace la paleta y las capas de ruido de tierra y caminos para diferenciar suelo compacto, variación mineral y grava fina; invalida la caché antigua para regenerarla en instalaciones existentes y empaqueta las texturas nuevas.
+- Incorpora 2.500 matas de vegetación de pradera agrupadas en GPU alrededor del recorrido y en claros del mundo, más 620 fragmentos de grava; no tienen colisión ni sombras dinámicas y no invaden el carril central.
+- Rompe las siluetas esféricas perfectas del follaje mediante deformación irregular en GPU, tonos verdes más profundos y menor resolución poligonal compartida, conservando el número de instancias y la animación de viento.
+- Sustituye los bloques dorados de las vallas por luminarias octogonales con núcleo cálido, añade refuerzos diagonales a los dos cercados y refuerza el relieve del horizonte con 40 colinas de fondo.
+- Cambia el horizonte diurno a una paleta azul atmosférica y recupera contraste entre cielo, suelo y ladera.
+- No modifica el modelo, la geometría, las proporciones ni los rigs de los personajes; mantiene los 480 árboles regionales, las instancias de follaje existentes, las colisiones y la calidad gráfica.
+- Añade regresiones para la cobertura vegetal, la grava, los faroles, los refuerzos de valla y el nuevo horizonte.
+
 ## Corrección de sensores físicos y validación cooperativa
 - Desactiva y reactiva los sensores de monedas, hierbas y llaves mediante cambios diferidos, evitando modificar Area3D.monitoring dentro de una señal física.
 - Refuerza las pruebas de humo para verificar que los pickups desaparecen, desactivan sus sensores y se restauran correctamente tras un paso de física.

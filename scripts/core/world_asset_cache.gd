@@ -3,7 +3,7 @@ extends Node
 # Persistent cache for deterministic procedural textures. The cache lives in
 # the app's private user:// directory and survives normal app restarts/updates.
 const CACHE_ROOT: String = "user://cache/world"
-const CACHE_SCHEMA: int = 4
+const CACHE_SCHEMA: int = 5
 const TEXTURE_SIZE: int = 512
 
 var _textures: Dictionary = {}
@@ -105,26 +105,30 @@ func _load_bundled_image(cache_key: String) -> Image:
 	return image
 
 func generate_surface_image(base_color: Color, seed_value: int, contrast: float) -> Image:
-	# Deterministic seamless layered noise. The first launch generates the PNG;
-	# later launches read the same pixels from private app storage.
+	# Layered soil/gravel response: broad earth mottling, compressed soil
+	# variation and mineral flecks. Schema 5 forces old device caches to refresh.
 	var broad_noise := FastNoiseLite.new()
 	broad_noise.seed = seed_value
-	broad_noise.frequency = 0.0105
+	broad_noise.frequency = 0.013
 	broad_noise.fractal_octaves = 5
-	broad_noise.fractal_gain = 0.52
+	broad_noise.fractal_gain = 0.56
 	var detail_noise := FastNoiseLite.new()
 	detail_noise.seed = seed_value + 19
-	detail_noise.frequency = 0.057
-	detail_noise.fractal_octaves = 3
+	detail_noise.frequency = 0.082
+	detail_noise.fractal_octaves = 4
 	var grain_noise := FastNoiseLite.new()
 	grain_noise.seed = seed_value + 41
-	grain_noise.frequency = 0.39
+	grain_noise.frequency = 0.56
+	var mineral_noise := FastNoiseLite.new()
+	mineral_noise.seed = seed_value + 97
+	mineral_noise.frequency = 0.24
 	var broad_image := broad_noise.get_seamless_image(TEXTURE_SIZE, TEXTURE_SIZE, false, false, 0.18, true)
 	var detail_image := detail_noise.get_seamless_image(TEXTURE_SIZE, TEXTURE_SIZE, false, false, 0.18, true)
 	var micro_noise := FastNoiseLite.new()
 	micro_noise.seed = seed_value + 73
-	micro_noise.frequency = 0.94
+	micro_noise.frequency = 1.02
 	var grain_image := grain_noise.get_seamless_image(TEXTURE_SIZE, TEXTURE_SIZE, false, false, 0.18, true)
+	var mineral_image := mineral_noise.get_seamless_image(TEXTURE_SIZE, TEXTURE_SIZE, false, false, 0.18, true)
 	var micro_image := micro_noise.get_seamless_image(TEXTURE_SIZE, TEXTURE_SIZE, false, false, 0.18, true)
 	var image := Image.create(TEXTURE_SIZE, TEXTURE_SIZE, false, Image.FORMAT_RGBA8)
 	for y in range(TEXTURE_SIZE):
@@ -132,18 +136,21 @@ func generate_surface_image(base_color: Color, seed_value: int, contrast: float)
 			var broad := broad_image.get_pixel(x, y).r - 0.5
 			var detail := detail_image.get_pixel(x, y).r - 0.5
 			var grain := grain_image.get_pixel(x, y).r
+			var mineral := mineral_image.get_pixel(x, y).r - 0.5
 			var micro := micro_image.get_pixel(x, y).r - 0.5
-			# Keep broad soil colour variation, but add finer granular detail so
-			# the ground does not smear into large blurry patches at mobile distance.
-			var variation := broad * 0.32 + detail * 0.32 + (grain - 0.5) * 0.24 + micro * 0.12
-			var shade := clampf(0.94 + variation * (1.0 + contrast), 0.56, 1.30)
+			var variation := broad * 0.42 + detail * 0.34 + (grain - 0.5) * 0.24 + mineral * 0.14 + micro * 0.16
+			var shade := clampf(0.92 + variation * (1.0 + contrast), 0.46, 1.34)
+			var dark_soil := clampf(0.20 - broad * 0.34 - detail * 0.18, 0.0, 0.48)
+			var earth := base_color.lerp(Color("#514633"), dark_soil)
+			var mineral_warmth := clampf((mineral + 0.12) * 0.16, 0.0, 0.10)
+			earth = earth.lerp(Color("#b39a70"), mineral_warmth)
 			var fleck := 1.0
-			if grain > 0.86 and detail > -0.025:
-				fleck = 0.74
-			elif grain < 0.08 and broad < 0.0:
-				fleck = 1.12
-			elif grain > 0.67 and micro > 0.42:
-				fleck = 1.045
-			var rgb := base_color * (shade * fleck)
-			image.set_pixel(x, y, Color(rgb.r, rgb.g, rgb.b, 1.0))
+			if grain > 0.90 and detail > -0.04:
+				fleck = 0.70
+			elif grain < 0.075 and broad < 0.0:
+				fleck = 1.16
+			elif grain > 0.68 and micro > 0.36:
+				fleck = 1.07
+			var rgb := earth * (shade * fleck)
+			image.set_pixel(x, y, Color(clampf(rgb.r, 0.0, 1.0), clampf(rgb.g, 0.0, 1.0), clampf(rgb.b, 0.0, 1.0), 1.0))
 	return image
