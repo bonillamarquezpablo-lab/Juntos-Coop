@@ -58,9 +58,12 @@ func _run_tests() -> void:
 	var zone_catalog: Array[Dictionary] = ZONE_LEVEL_CATALOG_SCRIPT.get_zones()
 	_expect(zone_catalog.size() == 5, "La progresión debe organizar el mundo en cinco zonas.")
 	_expect(ZONE_LEVEL_CATALOG_SCRIPT.get_total_level_slots() == 15, "Cada zona debe reservar tres espacios de nivel para futuras expediciones.")
-	_expect(ZONE_LEVEL_CATALOG_SCRIPT.get_planned_level_count() == 14, "Solo el nivel inicial debe figurar como disponible hasta implementar los demás.")
+	_expect(ZONE_LEVEL_CATALOG_SCRIPT.get_planned_level_count() == 13, "El catálogo debe conservar los trece niveles que todavía están en preparación.")
+	_expect(ZONE_LEVEL_CATALOG_SCRIPT.get_available_levels().size() == 2, "El catálogo debe ofrecer el recorrido inicial y la expedición del puente de raíces.")
 	var initial_zone_level: Dictionary = ZONE_LEVEL_CATALOG_SCRIPT.get_level("camp", "forest_trial_01")
 	_expect(String(initial_zone_level.get("status", "")) == "available" and String(initial_zone_level.get("scene", "")) == "res://scenes/main.tscn", "El catálogo debe conservar el nivel inicial realmente jugable.")
+	var root_bridge_level: Dictionary = ZONE_LEVEL_CATALOG_SCRIPT.get_level("forest", "forest_root_bridge")
+	_expect(String(root_bridge_level.get("status", "")) == "available" and String(root_bridge_level.get("scene", "")) == "res://scenes/main.tscn", "El puente de raíces debe figurar disponible solo cuando apunta a la escena jugable.")
 	var all_level_ids: Dictionary = {}
 	for zone_entry: Dictionary in zone_catalog:
 		var zone_levels: Array[Dictionary] = ZONE_LEVEL_CATALOG_SCRIPT.get_levels(String(zone_entry.get("id", "")))
@@ -74,6 +77,13 @@ func _run_tests() -> void:
 	# completion record and bounded settings must all survive ConfigFile saves.
 	# Keep the menu regression deterministic even when a developer's profile
 	# contains a previously saved run.
+	GameProfile.clear_level_progress("forest_root_bridge")
+	GameProfile.clear_level_progress(GameProfile.DEFAULT_LEVEL_ID)
+	GameProfile.begin_new_run("forest_root_bridge")
+	_expect(GameProfile.get_resumable_level_id() == "forest_root_bridge", "El perfil debe permitir continuar el nuevo nivel si es la última expedición pendiente.")
+	GameProfile.begin_new_run(GameProfile.DEFAULT_LEVEL_ID)
+	_expect(GameProfile.get_resumable_level_id() == GameProfile.DEFAULT_LEVEL_ID, "El perfil debe actualizar el botón Continuar al último nivel iniciado.")
+	GameProfile.clear_level_progress("forest_root_bridge")
 	GameProfile.clear_level_progress(GameProfile.DEFAULT_LEVEL_ID)
 	var profile_test_id := "ci_profile_lifecycle"
 	GameProfile.clear_level_progress(profile_test_id)
@@ -115,6 +125,8 @@ func _run_tests() -> void:
 	_expect(absf(float(completion.get("best_time_seconds", 0.0)) - 38.0) < 0.01, "El perfil debe conservar el mejor tiempo del nivel.")
 	_expect(not GameProfile.has_saved_run(profile_test_id), "Una partida completada no debe ofrecerse como partida pendiente.")
 	GameProfile.clear_level_progress(profile_test_id)
+	GameProfile.clear_level_progress("forest_root_bridge")
+	GameProfile.clear_level_progress(GameProfile.DEFAULT_LEVEL_ID)
 	GameProfile.set_setting("movement_sensitivity", 2.0)
 	GameProfile.set_setting("camera_response", 20.0)
 	_expect(absf(float(GameProfile.get_setting("movement_sensitivity")) - 1.25) < 0.001, "La sensibilidad debe limitarse a un intervalo seguro.")
@@ -702,6 +714,10 @@ func _run_tests() -> void:
 
 	_expect(is_instance_valid(main.get("hud")), "El modo práctica debe crear el HUD.")
 	var gameplay_hud: GameHUD = main.get("hud") as GameHUD
+	gameplay_hud.show_expedition_catalog(zone_catalog)
+	_expect(gameplay_hud.find_child("ExpeditionButton_forest_trial_01", true, false) is Button, "El tablón debe permitir iniciar el recorrido inicial.")
+	_expect(gameplay_hud.find_child("ExpeditionButton_forest_root_bridge", true, false) is Button, "El tablón debe ofrecer un botón para el puente de raíces.")
+	gameplay_hud.close_camp_panel()
 	_expect(gameplay_hud.find_child("PerformancePanel", true, false) is PanelContainer, "Las métricas de rendimiento deben aparecer en un panel discreto y legible.")
 	var metrics_label := gameplay_hud.find_child("PerformanceMetrics", true, false) as Label
 	_expect(is_instance_valid(metrics_label), "El panel de rendimiento debe conservar FPS, tiempos de fotograma y draw calls.")
