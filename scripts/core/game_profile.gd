@@ -12,6 +12,7 @@ const DEFAULT_SETTINGS: Dictionary = {
 
 var _settings: Dictionary = DEFAULT_SETTINGS.duplicate(true)
 var _levels: Dictionary = {}
+var _world_discoveries: Array[String] = []
 
 func _ready() -> void:
 	load_profile()
@@ -27,6 +28,14 @@ func load_profile() -> void:
 		var loaded_levels: Variant = config.get_value("profile", "levels", {})
 		if typeof(loaded_levels) == TYPE_DICTIONARY:
 			_levels = loaded_levels
+		var loaded_discoveries: Variant = config.get_value("world", "discoveries", [])
+		_world_discoveries.clear()
+		if typeof(loaded_discoveries) == TYPE_ARRAY:
+			for discovery_value: Variant in loaded_discoveries:
+				var discovery_id := String(discovery_value).strip_edges()
+				if not discovery_id.is_empty() and not _world_discoveries.has(discovery_id):
+					_world_discoveries.append(discovery_id)
+		_world_discoveries.sort()
 	elif error != ERR_FILE_NOT_FOUND:
 		push_warning("Juntos: no se pudo leer el perfil guardado (%s)." % error_string(error))
 	_apply_settings()
@@ -36,10 +45,26 @@ func save_profile() -> Error:
 	config.set_value("profile", "schema_version", SCHEMA_VERSION)
 	config.set_value("profile", "settings", _settings)
 	config.set_value("profile", "levels", _levels)
+	config.set_value("world", "discoveries", _world_discoveries)
 	var error: Error = config.save(SAVE_PATH)
 	if error != OK:
 		push_warning("Juntos: no se pudo guardar el perfil (%s)." % error_string(error))
 	return error
+
+func get_world_discoveries() -> Array[String]:
+	return _world_discoveries.duplicate()
+
+func record_world_discovery(discovery_id: String) -> bool:
+	var safe_id := discovery_id.strip_edges()
+	if safe_id.is_empty() or _world_discoveries.has(safe_id):
+		return false
+	_world_discoveries.append(safe_id)
+	_world_discoveries.sort()
+	save_profile()
+	return true
+
+func has_world_discovery(discovery_id: String) -> bool:
+	return _world_discoveries.has(discovery_id)
 
 func get_setting(key: String, fallback: Variant = null) -> Variant:
 	return _settings.get(key, fallback)
