@@ -307,7 +307,7 @@ func _build_level() -> void:
 		header_trim_mesh.size = Vector3(4.94, 0.075, 0.34)
 		header_trim_mesh.material = header_trim_material
 		header_trim.mesh = header_trim_mesh
-		header_trim.position.y = 5.28 + (0.34 if trim_index == 0 else -0.34)
+		header_trim.position.y = 0.34 if trim_index == 0 else -0.34
 		gate_header.add_child(header_trim)
 	var header_title := Label3D.new()
 	header_title.name = "GateHeaderTitle"
