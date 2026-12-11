@@ -798,29 +798,42 @@ func _apply_level_objective_text() -> void:
 		"Alcanza el arco del manantial oculto y completa la expedición."
 	)
 
-func _start_level_from_catalog(level_id: String) -> void:
-	if NetworkSession.is_active() and not multiplayer.is_server():
-		if is_instance_valid(hud):
-			hud.set_network_status("Solo el anfitrión puede iniciar otra expedición.")
-		return
-	var selected_level: Dictionary = {}
+func _is_level_catalog_available(level_id: String) -> bool:
 	for zone: Dictionary in ZONE_LEVEL_CATALOG_SCRIPT.get_zones():
 		for level_value: Variant in zone.get("levels", []):
-			if typeof(level_value) == TYPE_DICTIONARY:
-				var candidate: Dictionary = level_value
-				if String(candidate.get("id", "")) == level_id:
-					selected_level = candidate
-					break
-		if not selected_level.is_empty():
-			break
-	if String(selected_level.get("status", "")) != "available" or String(selected_level.get("scene", "")) != "res://scenes/main.tscn":
+			if typeof(level_value) != TYPE_DICTIONARY:
+				continue
+			var candidate: Dictionary = level_value
+			if String(candidate.get("id", "")) == level_id:
+				return (
+					String(candidate.get("status", "")) == "available"
+					and String(candidate.get("scene", "")) == "res://scenes/main.tscn"
+				)
+	return false
+
+func _start_level_from_catalog(level_id: String) -> void:
+	if not _is_level_catalog_available(level_id):
 		if is_instance_valid(hud):
 			hud.set_network_status("Esta expedición todavía está en preparación.")
 		return
 	if NetworkSession.is_active():
-		rpc("apply_level_transition", level_id)
+		if multiplayer.is_server():
+			rpc("apply_level_transition", level_id)
+		else:
+			rpc_id(1, "request_level_transition", level_id)
+			if is_instance_valid(hud):
+				hud.set_network_status("Solicitud de expedición enviada al servidor…")
 	else:
 		apply_level_transition(level_id)
+
+@rpc("any_peer", "call_remote", "reliable")
+func request_level_transition(level_id: String) -> void:
+	if not multiplayer.is_server() or not _is_level_catalog_available(level_id):
+		return
+	var sender_id := multiplayer.get_remote_sender_id()
+	if sender_id <= 1 or not players.has(sender_id):
+		return
+	rpc("apply_level_transition", level_id)
 
 @rpc("authority", "call_local", "reliable")
 func apply_level_transition(level_id: String) -> void:
