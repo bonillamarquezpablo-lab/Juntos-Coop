@@ -288,6 +288,23 @@ func _run_tests() -> void:
 	world.call("set_heart_collected", 0)
 	world.call("reset_collectibles")
 	_expect(int(world.call("get_visible_hearts")) == 3, "Restablecer una sesión debe recuperar todos los coleccionables.")
+	world.set_active_level("forest_root_bridge")
+	_expect(world.get_active_level_id() == "forest_root_bridge", "El mundo debe poder activar el nivel del puente de raíces.")
+	_expect(world.get_level_spawn_position("forest_root_bridge") == Vector3(-230.0, 0.0, -176.0), "El nuevo nivel debe comenzar en el sendero de entrada del bosque.")
+	var forest_level_hearts: Array = world.get("heart_nodes")
+	_expect(forest_level_hearts.size() == 3, "El nuevo nivel debe conservar los tres recuerdos.")
+	if forest_level_hearts.size() == 3:
+		_expect((forest_level_hearts[0] as MeshInstance3D).position == Vector3(-220.0, 1.05, -235.0), "El primer recuerdo debe estar en el sendero del bosque.")
+		_expect((forest_level_hearts[1] as MeshInstance3D).position == Vector3(-205.0, 1.05, -300.0), "El segundo recuerdo debe estar sobre el puente de raíces.")
+		_expect((forest_level_hearts[2] as MeshInstance3D).position == Vector3(-286.0, 1.05, -222.0), "El tercer recuerdo debe guiar hacia el manantial.")
+	var active_finish := world.get_node_or_null("FinishTrigger") as Area3D
+	_expect(is_instance_valid(active_finish) and active_finish.position == Vector3(-338.0, 1.25, -270.0), "La meta del nuevo nivel debe estar en el manantial oculto.")
+	var forest_checkpoint := world.get_node_or_null("ForestBridgeCheckpointTrigger") as Area3D
+	_expect(is_instance_valid(forest_checkpoint) and forest_checkpoint.monitoring, "El puente debe activar su punto de control en este nivel.")
+	world.set_active_level("forest_trial_01")
+	_expect(world.get_active_level_id() == "forest_trial_01", "El mundo debe poder restaurar el recorrido inicial.")
+	_expect(is_instance_valid(active_finish) and active_finish.position == Vector3(0.0, 1.25, -54.0), "El recorrido inicial debe recuperar su meta original.")
+	_expect(is_instance_valid(forest_checkpoint) and not forest_checkpoint.monitoring, "El punto de control del bosque no debe interferir en el nivel inicial.")
 	var camp_station_catalog: Array[Dictionary] = world.get_camp_station_catalog()
 	_expect(camp_station_catalog.size() == 4, "El campamento debe ofrecer expediciones, recuerdos, mercado y taller como servicios interactivos.")
 	_expect(world.get_node_or_null("CampStation_expedition_board/InteractionArea") is Area3D, "El tablón del campamento debe tener un sensor de proximidad real.")
