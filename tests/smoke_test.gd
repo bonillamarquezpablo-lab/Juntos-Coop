@@ -26,7 +26,7 @@ func _run_tests() -> void:
 	WorldAssetCache.clear_memory_cache()
 	# The four biome surfaces are separate bundled assets, not a single beige
 	# ground texture tinted differently. Validate each full-resolution import.
-	for surface_key: String in ["forest_floor", "mountain_rock", "shore_sand", "cave_rock"]:
+	for surface_key: String in ["forest_floor", "mountain_rock", "shore_sand", "cave_rock", "wood_bark"]:
 		var surface_texture: Texture2D = WorldAssetCache.get_surface_texture(
 			surface_key,
 			Color("#808080"),
@@ -520,8 +520,8 @@ func _run_tests() -> void:
 	if is_instance_valid(quality_sun) and is_instance_valid(moon_light):
 		world.call("set_day_cycle_phase", 0.5)
 		var noon_sky := world.get("_sky_material") as ProceduralSkyMaterial
-		_expect(is_instance_valid(noon_sky) and noon_sky.sky_top_color.is_equal_approx(Color("#5b87a0")), "El cielo de mediodía debe conservar la paleta azul calibrada.")
-		_expect(is_instance_valid(noon_sky) and noon_sky.sky_horizon_color.is_equal_approx(Color("#b7d0d7")), "El horizonte diurno debe conservar el tono azul atmosférico nuevo.")
+		_expect(is_instance_valid(noon_sky) and noon_sky.sky_top_color.is_equal_approx(Color("#477fa5")), "El cielo de mediodía debe usar la nueva paleta azul más profunda.")
+		_expect(is_instance_valid(noon_sky) and noon_sky.sky_horizon_color.is_equal_approx(Color("#d1e4e3")), "El horizonte diurno debe usar el nuevo tono atmosférico.")
 		_expect(quality_sun.light_energy > 0.75 and moon_light.light_energy < 0.01, "Al mediodía debe dominar el sol y apagarse el relleno lunar.")
 		var sun_direction := -quality_sun.global_basis.z
 		var moon_direction := -moon_light.global_basis.z
@@ -612,6 +612,33 @@ func _run_tests() -> void:
 	_expect(is_instance_valid(trial_cover) and trial_cover.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "La nueva cobertura debe evitar miles de sombras pequeñas.")
 	var trial_pebbles := world.get_node_or_null("TrialPebbles") as MultiMeshInstance3D
 	_expect(is_instance_valid(trial_pebbles) and trial_pebbles.multimesh.instance_count >= 600, "El terreno debe incluir fragmentos de grava agrupados.")
+	var trial_terrain := world.get_node_or_null("TrialTerrainRelief") as MeshInstance3D
+	var trial_terrain_body := world.get_node_or_null("TrialTerrainCollision") as StaticBody3D
+	var trial_terrain_shape := trial_terrain_body.get_node_or_null("ReliefCollision") as CollisionShape3D if is_instance_valid(trial_terrain_body) else null
+	_expect(is_instance_valid(trial_terrain) and trial_terrain.mesh is ArrayMesh, "El recorrido inicial debe tener un relieve de terreno real, no solo una textura plana.")
+	_expect(is_instance_valid(trial_terrain_body) and is_instance_valid(trial_terrain_shape) and trial_terrain_shape.shape is ConcavePolygonShape3D, "Las laderas del valle deben tener colisión estática propia.")
+	if is_instance_valid(trial_terrain) and trial_terrain.mesh is ArrayMesh:
+		var relief_arrays := (trial_terrain.mesh as ArrayMesh).surface_get_arrays(0)
+		var relief_vertices: PackedVector3Array = relief_arrays[Mesh.ARRAY_VERTEX]
+		var relief_indices: PackedInt32Array = relief_arrays[Mesh.ARRAY_INDEX]
+		_expect(relief_vertices.size() >= 9000 and relief_indices.size() >= 50000, "El relieve debe cubrir ambos márgenes y el horizonte con una malla continua de altura.")
+	_expect(float(world.call("_trial_terrain_height", 0.0, -30.0)) < 0.10, "El centro del recorrido debe seguir nivelado para conservar el control del personaje.")
+	_expect(float(world.call("_trial_terrain_height", 42.0, -35.0)) > 2.0, "Las laderas laterales deben tener desnivel real respecto al camino.")
+	var backdrop_trunks := world.get_node_or_null("TrialBackdropTrunks") as MultiMeshInstance3D
+	var backdrop_branches := world.get_node_or_null("TrialBackdropBranches") as MultiMeshInstance3D
+	var backdrop_leaves := world.get_node_or_null("TrialBackdropCanopies") as MultiMeshInstance3D
+	var backdrop_pines := world.get_node_or_null("TrialBackdropPines") as MultiMeshInstance3D
+	_expect(is_instance_valid(backdrop_trunks) and backdrop_trunks.multimesh.instance_count >= 80, "El valle debe tener una segunda línea de árboles más allá de las vallas.")
+	_expect(is_instance_valid(backdrop_branches) and backdrop_branches.multimesh.instance_count >= 160, "Los árboles del valle deben incluir ramas visibles, no solo troncos y copas.")
+	_expect(is_instance_valid(backdrop_leaves) and backdrop_leaves.multimesh.instance_count >= 250, "El cinturón de bosque debe usar copas frondosas compuestas.")
+	_expect(is_instance_valid(backdrop_pines) and backdrop_pines.multimesh.instance_count >= 60, "El horizonte debe mezclar árboles frondosos y coníferas.")
+	var meadow_shrubs := world.get_node_or_null("TrialMeadowShrubs") as MultiMeshInstance3D
+	var meadow_boulders := world.get_node_or_null("TrialMeadowBoulders") as MultiMeshInstance3D
+	var wildflowers := world.get_node_or_null("TrialWildflowerHeads") as MultiMeshInstance3D
+	_expect(is_instance_valid(meadow_shrubs) and meadow_shrubs.multimesh.instance_count >= 250, "El valle debe rellenar los claros con matorral instanciado.")
+	_expect(is_instance_valid(meadow_boulders) and meadow_boulders.multimesh.instance_count >= 300, "El relieve debe incorporar rocas de varios tamaños.")
+	_expect(is_instance_valid(wildflowers) and wildflowers.multimesh.instance_count >= 400, "Los prados deben incluir flores individuales agrupadas en GPU.")
+	_expect(world.get_node_or_null("AncientTrialGateway") is Node3D, "El recorrido debe tener un hito de piedra visible al fondo del valle.")
 	var lantern_glass := world.get_node_or_null("LanternGlass") as MultiMeshInstance3D
 	_expect(is_instance_valid(lantern_glass) and lantern_glass.multimesh.instance_count == 8, "Los faroles deben incluir un núcleo cálido y dejar de parecer bloques dorados.")
 	var forest_tree_collision := world.get_node_or_null("ForestTreeCollision") as StaticBody3D

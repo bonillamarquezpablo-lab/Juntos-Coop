@@ -49,6 +49,12 @@ func _initialize() -> void:
 			"contrast": 0.52
 		},
 		{
+			"key": "wood_bark",
+			"color": Color("#76563b"),
+			"seed": 20261258,
+			"contrast": 0.66
+		},
+		{
 			"key": "stone",
 			"color": Color("#9aa3a3"),
 			"seed": 20261219,

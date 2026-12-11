@@ -121,6 +121,8 @@ var _coast_reflection_probe: ReflectionProbe
 var _campfire_flame: MeshInstance3D
 var _campfire_light: OmniLight3D
 var _coast_beacon_light: OmniLight3D
+var _trial_relief_noise: FastNoiseLite
+var _trial_relief_detail_noise: FastNoiseLite
 var _reflection_refresh_remaining: float = 120.0
 var _world_ready: bool = false
 var _active_level_id: String = DEFAULT_LEVEL_ID
@@ -551,18 +553,18 @@ func _build_environment() -> void:
 	environment.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color("#5b87a0")
-	sky_material.sky_horizon_color = Color("#b7d0d7")
-	sky_material.ground_bottom_color = Color("#202f27")
-	sky_material.ground_horizon_color = Color("#657d5d")
+	sky_material.sky_top_color = Color("#477fa5")
+	sky_material.sky_horizon_color = Color("#d1e4e3")
+	sky_material.ground_bottom_color = Color("#182b22")
+	sky_material.ground_horizon_color = Color("#748f67")
 	sky_material.sun_angle_max = 16.0
 	sky_material.sun_curve = 0.18
 	sky.sky_material = sky_material
 	environment.sky = sky
 	# Sky illumination lifts shadows without flattening the direction of the sun.
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_energy = 0.35
-	environment.ambient_light_color = Color("#c1c9bd")
+	environment.ambient_light_energy = 0.40
+	environment.ambient_light_color = Color("#c2d0c4")
 	environment.ambient_light_sky_contribution = 0.52
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	environment.tonemap_exposure = 0.79
@@ -597,9 +599,9 @@ func _build_environment() -> void:
 	environment.fog_enabled = true
 	environment.fog_mode = Environment.FOG_MODE_DEPTH
 	environment.fog_light_color = sky_material.sky_horizon_color
-	environment.fog_density = 0.0012
-	environment.fog_depth_begin = 92.0
-	environment.fog_depth_end = 760.0
+	environment.fog_density = 0.00085
+	environment.fog_depth_begin = 76.0
+	environment.fog_depth_end = 560.0
 	environment.fog_sky_affect = 0.06
 	world_environment.environment = environment
 	add_child(world_environment)
@@ -625,13 +627,19 @@ func _build_environment() -> void:
 	_sky_material = sky_material
 	_environment = environment
 	_update_day_night()
-	_report_build_progress("Preparando árboles y copas…", 0.96)
+	_report_build_progress("Modelando el valle y sus laderas…", 0.955)
+	_build_trial_terrain_relief()
 	await get_tree().process_frame
+	_report_build_progress("Preparando árboles y copas…", 0.965)
 	_build_forest_edges()
-	_report_build_progress("Generando hierba y viento…", 0.98)
+	_build_trial_tree_belt()
+	_report_build_progress("Generando hierba y viento…", 0.978)
 	await _build_grass_banks()
-	_report_build_progress("Dando vida al terreno…", 0.995)
+	_report_build_progress("Poblando el valle…", 0.988)
 	_build_trial_ground_cover()
+	_build_trial_nature_details()
+	_build_trial_stone_gateway()
+	_report_build_progress("Vegetación y relieve terminados…", 0.995)
 
 func get_day_cycle_phase() -> float:
 	return fposmod(_day_cycle_elapsed / DAY_CYCLE_SECONDS + INITIAL_DAY_PHASE, 1.0)
@@ -679,16 +687,16 @@ func _update_day_night() -> void:
 	_moon_light.light_energy = 0.08 * night
 	_moon_light.visible = night > 0.08
 
-	var sky_top := Color("#101d33").lerp(Color("#5b87a0"), daylight)
-	var sky_horizon := Color("#101a2b").lerp(Color("#b7d0d7"), daylight)
-	var ground_bottom := Color("#090f19").lerp(Color("#202f27"), daylight)
-	var ground_horizon := Color("#202d3b").lerp(Color("#657d5d"), daylight)
+	var sky_top := Color("#101d33").lerp(Color("#477fa5"), daylight)
+	var sky_horizon := Color("#101a2b").lerp(Color("#d1e4e3"), daylight)
+	var ground_bottom := Color("#090f19").lerp(Color("#182b22"), daylight)
+	var ground_horizon := Color("#202d3b").lerp(Color("#748f67"), daylight)
 	var dusk_mix := dusk * 0.72
 	_sky_material.sky_top_color = sky_top.lerp(Color("#46546d"), dusk_mix)
 	_sky_material.sky_horizon_color = sky_horizon.lerp(Color("#df875b"), dusk_mix)
 	_sky_material.ground_bottom_color = ground_bottom
 	_sky_material.ground_horizon_color = ground_horizon.lerp(Color("#765447"), dusk_mix)
-	_environment.ambient_light_color = Color("#465b71").lerp(Color("#c1c9bd"), daylight).lerp(Color("#d59a76"), dusk_mix)
+	_environment.ambient_light_color = Color("#465b71").lerp(Color("#c2d0c4"), daylight).lerp(Color("#d59a76"), dusk_mix)
 	_environment.ambient_light_energy = lerpf(0.17, 0.35, daylight)
 	_environment.fog_light_color = _sky_material.sky_horizon_color
 
@@ -806,7 +814,7 @@ void fragment() {
 		var basis := Basis(Vector3.UP, angle).rotated(Vector3.FORWARD, lean).scaled(Vector3(scale_value, scale_value, scale_value))
 		grass_multimesh.set_instance_transform(
 			index,
-			Transform3D(basis, Vector3(x_position, 0.02, z_position))
+			Transform3D(basis, Vector3(x_position, _trial_terrain_height(x_position, z_position) - 0.04, z_position))
 		)
 		var green_variation := rng.randf_range(0.84, 1.12)
 		grass_multimesh.set_instance_color(index, Color(0.96, green_variation, 0.88, 1.0))
@@ -877,6 +885,482 @@ func _create_trial_ground_cover_mesh() -> ArrayMesh:
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh
 
+func _trial_terrain_height(x_position: float, z_position: float) -> float:
+	# The starter route remains a broad, level corridor. Outside its fence line
+	# the ground rises into a shallow valley, with broken ridges and a taller
+	# distant escarpment. The same deterministic function positions every prop.
+	if absf(x_position) < 8.7 and z_position > -61.5 and z_position < 11.5:
+		return 0.06
+	var camp_clearance := _smooth_transition(38.0, 70.0, Vector2(x_position, z_position).length())
+	var side_weight := _smooth_transition(8.5, 28.0, absf(x_position)) * camp_clearance
+	var broad_noise := _trial_relief_noise.get_noise_2d(x_position, z_position) if is_instance_valid(_trial_relief_noise) else 0.0
+	var detail_noise := _trial_relief_detail_noise.get_noise_2d(x_position, z_position) if is_instance_valid(_trial_relief_detail_noise) else 0.0
+	var side_ridge_near := exp(-pow((absf(x_position) - 36.0) / 17.0, 2.0) - pow((z_position + 34.0) / 35.0, 2.0)) * 5.8
+	var side_ridge_far := exp(-pow((absf(x_position) - 64.0) / 24.0, 2.0) - pow((z_position + 104.0) / 46.0, 2.0)) * 8.2
+	var rear_weight := _smooth_transition(58.0, 132.0, -z_position)
+	var rear_peak := exp(-pow(x_position / 48.0, 2.0) - pow((z_position + 148.0) / 29.0, 2.0)) * 18.0
+	var rear_spurs := exp(-pow((absf(x_position) - 74.0) / 25.0, 2.0) - pow((z_position + 139.0) / 43.0, 2.0)) * 9.0
+	var side_undulation := broad_noise * 0.92 + detail_noise * 0.30
+	var elevation := 0.06 + side_weight * (0.35 + side_ridge_near + side_ridge_far + side_undulation)
+	elevation += rear_weight * (rear_peak + rear_spurs)
+	return clampf(elevation, 0.06, 23.0)
+
+func _build_trial_terrain_relief() -> void:
+	# A single continuous heightfield mesh and one static concave collider give
+	# the first expedition real sloping ground outside the protected course.
+	# Its central opening leaves the original track and its collision unchanged.
+	_trial_relief_noise = FastNoiseLite.new()
+	_trial_relief_noise.seed = 20261255
+	_trial_relief_noise.frequency = 0.031
+	_trial_relief_noise.fractal_octaves = 4
+	_trial_relief_noise.fractal_gain = 0.53
+	_trial_relief_detail_noise = FastNoiseLite.new()
+	_trial_relief_detail_noise.seed = 20261257
+	_trial_relief_detail_noise.frequency = 0.115
+	_trial_relief_detail_noise.fractal_octaves = 3
+
+	var x_start := -110.0
+	var z_start := -175.0
+	var x_step := 2.5
+	var z_step := 2.5
+	var x_cells := 88
+	var z_cells := 102
+	var row_width := x_cells + 1
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
+	vertices.resize((x_cells + 1) * (z_cells + 1))
+	normals.resize(vertices.size())
+	uvs.resize(vertices.size())
+	colors.resize(vertices.size())
+
+	for z_index in range(z_cells + 1):
+		var z_position := z_start + float(z_index) * z_step
+		for x_index in range(x_cells + 1):
+			var x_position := x_start + float(x_index) * x_step
+			var vertex_index := z_index * row_width + x_index
+			var elevation := _trial_terrain_height(x_position, z_position)
+			var left_height := _trial_terrain_height(x_position - 1.0, z_position)
+			var right_height := _trial_terrain_height(x_position + 1.0, z_position)
+			var back_height := _trial_terrain_height(x_position, z_position - 1.0)
+			var front_height := _trial_terrain_height(x_position, z_position + 1.0)
+			var normal := Vector3(-(right_height - left_height) * 0.5, 1.0, -(front_height - back_height) * 0.5).normalized()
+			vertices[vertex_index] = Vector3(x_position, elevation - 0.05, z_position)
+			normals[vertex_index] = normal
+			uvs[vertex_index] = Vector2(x_position * 0.052, z_position * 0.052)
+			var slope := clampf(1.0 - normal.y, 0.0, 1.0)
+			var rock_blend := clampf(_smooth_transition(3.0, 10.0, elevation) * 0.70 + slope * 0.62, 0.0, 0.92)
+			var meadow_tint := Color(0.88, 0.96, 0.81, 1.0)
+			var stone_tint := Color(0.86, 0.83, 0.74, 1.0)
+			colors[vertex_index] = meadow_tint.lerp(stone_tint, rock_blend)
+
+	for z_index in range(z_cells):
+		var z_position := z_start + (float(z_index) + 0.5) * z_step
+		for x_index in range(x_cells):
+			var x_position := x_start + (float(x_index) + 0.5) * x_step
+			# Do not create coplanar triangles beneath the playable corridor.
+			if absf(x_position) < 8.85 and z_position > -61.5 and z_position < 11.5:
+				continue
+			var a := z_index * row_width + x_index
+			var b := a + 1
+			var c := a + row_width
+			var d := c + 1
+			indices.append_array(PackedInt32Array([a, c, b, b, c, d]))
+
+	var terrain_mesh := ArrayMesh.new()
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = indices
+	terrain_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+
+	var terrain_material := _unique_material(Color.WHITE, 0.98)
+	terrain_material.albedo_texture = WorldAssetCache.get_surface_texture("forest_floor", Color("#5c764c"), 20261220, 0.48)
+	terrain_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	terrain_material.vertex_color_use_as_albedo = true
+	terrain_mesh.surface_set_material(0, terrain_material)
+
+	var terrain_instance := MeshInstance3D.new()
+	terrain_instance.name = "TrialTerrainRelief"
+	terrain_instance.mesh = terrain_mesh
+	terrain_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	add_child(terrain_instance)
+
+	var terrain_body := StaticBody3D.new()
+	terrain_body.name = "TrialTerrainCollision"
+	terrain_body.collision_layer = PhysicsLayers.WORLD
+	terrain_body.collision_mask = PhysicsLayers.PLAYER
+	var terrain_collision := CollisionShape3D.new()
+	terrain_collision.name = "ReliefCollision"
+	terrain_collision.shape = terrain_mesh.create_trimesh_shape()
+	terrain_body.add_child(terrain_collision)
+	add_child(terrain_body)
+
+func _build_trial_tree_belt() -> void:
+	# A second, more distant tree belt gives the starting valley a layered
+	# silhouette. Trunks and branches are batched separately from leaf masses.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261258
+	var tree_count := 88
+
+	var trunk_mesh := CylinderMesh.new()
+	trunk_mesh.top_radius = 0.17
+	trunk_mesh.bottom_radius = 0.27
+	trunk_mesh.height = 5.2
+	trunk_mesh.radial_segments = 12
+	var bark_material := _unique_material(Color.WHITE, 0.96)
+	bark_material.albedo_texture = WorldAssetCache.get_surface_texture("wood_bark", Color("#76563b"), 20261258, 0.42)
+	bark_material.vertex_color_use_as_albedo = true
+	trunk_mesh.material = bark_material
+
+	var branch_mesh := CylinderMesh.new()
+	branch_mesh.top_radius = 0.045
+	branch_mesh.bottom_radius = 0.11
+	branch_mesh.height = 1.0
+	branch_mesh.radial_segments = 8
+	branch_mesh.material = bark_material
+
+	var crown_mesh := SphereMesh.new()
+	crown_mesh.radius = 1.0
+	crown_mesh.height = 1.9
+	crown_mesh.radial_segments = 20
+	crown_mesh.rings = 14
+	crown_mesh.material = _create_foliage_wind_material()
+
+	var pine_mesh := CylinderMesh.new()
+	pine_mesh.top_radius = 0.0
+	pine_mesh.bottom_radius = 1.0
+	pine_mesh.height = 1.0
+	pine_mesh.radial_segments = 10
+	pine_mesh.rings = 2
+	pine_mesh.material = _create_foliage_wind_material()
+
+	var trunks := MultiMesh.new()
+	trunks.transform_format = MultiMesh.TRANSFORM_3D
+	trunks.use_colors = true
+	trunks.mesh = trunk_mesh
+	trunks.instance_count = tree_count
+	var branches := MultiMesh.new()
+	branches.transform_format = MultiMesh.TRANSFORM_3D
+	branches.use_colors = true
+	branches.mesh = branch_mesh
+	branches.instance_count = tree_count * 2
+	var broadleaf_canopies := MultiMesh.new()
+	broadleaf_canopies.transform_format = MultiMesh.TRANSFORM_3D
+	broadleaf_canopies.use_colors = true
+	broadleaf_canopies.mesh = crown_mesh
+	broadleaf_canopies.instance_count = (tree_count - int(tree_count / 4)) * 4
+	var conifer_canopies := MultiMesh.new()
+	conifer_canopies.transform_format = MultiMesh.TRANSFORM_3D
+	conifer_canopies.use_colors = true
+	conifer_canopies.mesh = pine_mesh
+	conifer_canopies.instance_count = int(tree_count / 4) * 3
+
+	var tree_collision := StaticBody3D.new()
+	tree_collision.name = "TrialBackdropTreeCollision"
+	tree_collision.collision_layer = PhysicsLayers.WORLD
+	tree_collision.collision_mask = PhysicsLayers.PLAYER
+	var branch_index := 0
+	var broadleaf_index := 0
+	var conifer_index := 0
+	for index in range(tree_count):
+		var side := -1.0 if index % 2 == 0 else 1.0
+		var x_position := side * rng.randf_range(23.0, 92.0)
+		var z_position := rng.randf_range(-158.0, 56.0)
+		if Vector2(x_position, z_position).length() < 65.0 and z_position > -65.0:
+			x_position = side * rng.randf_range(72.0, 92.0)
+			z_position = rng.randf_range(-150.0, -72.0)
+		var scale_value := rng.randf_range(0.78, 1.62)
+		var ground_y := _trial_terrain_height(x_position, z_position) - 0.05
+		var tree_base := Vector3(x_position, ground_y, z_position)
+		var trunk_center := tree_base + Vector3(0.0, 2.6 * scale_value, 0.0)
+		trunks.set_instance_transform(index, Transform3D(Basis().scaled(Vector3.ONE * scale_value), trunk_center))
+		var bark_tint := rng.randf_range(0.78, 1.15)
+		trunks.set_instance_color(index, Color(0.72, 0.56, 0.39, 1.0) * bark_tint)
+
+		var collision_shape := CylinderShape3D.new()
+		collision_shape.radius = 0.27 * scale_value
+		collision_shape.height = 5.2 * scale_value
+		var collision_node := CollisionShape3D.new()
+		collision_node.name = "BackdropTrunk_%03d" % index
+		collision_node.shape = collision_shape
+		collision_node.position = trunk_center
+		tree_collision.add_child(collision_node)
+
+		for branch_side in range(2):
+			var branch_angle := rng.randf_range(0.0, TAU)
+			var direction := Vector3(cos(branch_angle), 0.0, sin(branch_angle))
+			var branch_basis := Basis(Vector3.UP, branch_angle) * Basis(Vector3.RIGHT, -0.92)
+			var branch_scale := Vector3(0.72, 1.38, 0.72) * scale_value
+			var branch_position := tree_base + Vector3(0.0, 3.25 * scale_value, 0.0) + direction * (0.42 * scale_value)
+			branches.set_instance_transform(branch_index, Transform3D(branch_basis.scaled(branch_scale), branch_position))
+			branches.set_instance_color(branch_index, Color(0.74, 0.58, 0.42, 1.0) * rng.randf_range(0.86, 1.12))
+			branch_index += 1
+
+		var is_conifer := index % 4 == 0
+		if is_conifer:
+			var tier_widths: Array[float] = [1.32, 1.02, 0.68]
+			var tier_heights: Array[float] = [1.50, 1.35, 1.20]
+			var tier_positions: Array[float] = [3.65, 4.55, 5.35]
+			for tier in range(3):
+				var pine_basis := Basis(Vector3.UP, rng.randf_range(-0.15, 0.15)).scaled(
+					Vector3(tier_widths[tier], tier_heights[tier], tier_widths[tier]) * scale_value
+				)
+				var pine_position := tree_base + Vector3(
+					rng.randf_range(-0.08, 0.08) * scale_value,
+					tier_positions[tier] * scale_value,
+					rng.randf_range(-0.08, 0.08) * scale_value
+				)
+				conifer_canopies.set_instance_transform(conifer_index, Transform3D(pine_basis, pine_position))
+				conifer_canopies.set_instance_color(conifer_index, Color(0.16, 0.34, 0.22, 1.0) * rng.randf_range(0.82, 1.12))
+				conifer_index += 1
+		else:
+			for cluster in range(4):
+				var angle := rng.randf_range(0.0, TAU)
+				var lobe_scale := rng.randf_range(0.82, 1.18)
+				var lobe_basis := Basis(Vector3.UP, rng.randf_range(-0.65, 0.65)).scaled(
+					Vector3(
+						rng.randf_range(1.35, 1.92),
+						rng.randf_range(1.15, 1.72),
+						rng.randf_range(1.35, 1.92)
+					) * scale_value * lobe_scale
+				)
+				var lobe_position := tree_base + Vector3(
+					cos(angle) * rng.randf_range(0.85, 1.42) * scale_value,
+					rng.randf_range(4.20, 5.60) * scale_value,
+					sin(angle) * rng.randf_range(0.85, 1.42) * scale_value
+				)
+				broadleaf_canopies.set_instance_transform(broadleaf_index, Transform3D(lobe_basis, lobe_position))
+				broadleaf_canopies.set_instance_color(broadleaf_index, Color(0.14, 0.31, 0.17, 1.0) * rng.randf_range(0.84, 1.18))
+				broadleaf_index += 1
+
+	var trunk_instance := MultiMeshInstance3D.new()
+	trunk_instance.name = "TrialBackdropTrunks"
+	trunk_instance.multimesh = trunks
+	add_child(trunk_instance)
+	var branch_instance := MultiMeshInstance3D.new()
+	branch_instance.name = "TrialBackdropBranches"
+	branch_instance.multimesh = branches
+	add_child(branch_instance)
+	var broadleaf_instance := MultiMeshInstance3D.new()
+	broadleaf_instance.name = "TrialBackdropCanopies"
+	broadleaf_instance.multimesh = broadleaf_canopies
+	broadleaf_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(broadleaf_instance)
+	var conifer_instance := MultiMeshInstance3D.new()
+	conifer_instance.name = "TrialBackdropPines"
+	conifer_instance.multimesh = conifer_canopies
+	conifer_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(conifer_instance)
+	add_child(tree_collision)
+
+func _build_trial_nature_details() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261259
+
+	var shrub_mesh := SphereMesh.new()
+	shrub_mesh.radius = 1.0
+	shrub_mesh.height = 1.35
+	shrub_mesh.radial_segments = 16
+	shrub_mesh.rings = 10
+	shrub_mesh.material = _create_foliage_wind_material()
+	var shrubs := MultiMesh.new()
+	shrubs.transform_format = MultiMesh.TRANSFORM_3D
+	shrubs.use_colors = true
+	shrubs.mesh = shrub_mesh
+	shrubs.instance_count = 260
+
+	for index in range(shrubs.instance_count):
+		var side := -1.0 if index % 2 == 0 else 1.0
+		var x_position := side * rng.randf_range(12.0, 94.0)
+		var z_position := rng.randf_range(-162.0, 72.0)
+		if Vector2(x_position, z_position).length() < 65.0 and z_position > -65.0:
+			x_position = side * rng.randf_range(72.0, 94.0)
+			z_position = rng.randf_range(-152.0, -72.0)
+		var scale_x := rng.randf_range(0.72, 1.72)
+		var scale_y := rng.randf_range(0.48, 1.12)
+		var scale_z := rng.randf_range(0.68, 1.65)
+		var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(scale_x, scale_y, scale_z))
+		var ground_y := _trial_terrain_height(x_position, z_position) - 0.05
+		shrubs.set_instance_transform(index, Transform3D(basis, Vector3(x_position, ground_y + scale_y * 0.48, z_position)))
+		shrubs.set_instance_color(index, Color(0.25, 0.43, 0.23, 1.0) * rng.randf_range(0.78, 1.18))
+
+	var shrub_instance := MultiMeshInstance3D.new()
+	shrub_instance.name = "TrialMeadowShrubs"
+	shrub_instance.multimesh = shrubs
+	shrub_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(shrub_instance)
+
+	var boulder_mesh := SphereMesh.new()
+	boulder_mesh.radius = 1.0
+	boulder_mesh.height = 1.36
+	boulder_mesh.radial_segments = 9
+	boulder_mesh.rings = 6
+	var boulder_material := _unique_material(Color.WHITE, 0.97)
+	boulder_material.albedo_texture = WorldAssetCache.get_surface_texture("stone", Color("#9aa3a3"), 20261219, 0.42)
+	boulder_material.vertex_color_use_as_albedo = true
+	boulder_mesh.material = boulder_material
+	var boulders := MultiMesh.new()
+	boulders.transform_format = MultiMesh.TRANSFORM_3D
+	boulders.use_colors = true
+	boulders.mesh = boulder_mesh
+	boulders.instance_count = 310
+	for index in range(boulders.instance_count):
+		var side := -1.0 if index % 2 == 0 else 1.0
+		var x_position := side * rng.randf_range(12.0, 98.0)
+		var z_position := rng.randf_range(-162.0, 78.0)
+		if Vector2(x_position, z_position).length() < 62.0 and z_position > -65.0:
+			x_position = side * rng.randf_range(72.0, 98.0)
+			z_position = rng.randf_range(-152.0, -72.0)
+		var scale_x := rng.randf_range(0.32, 1.85)
+		var scale_y := rng.randf_range(0.28, 1.18)
+		var scale_z := rng.randf_range(0.34, 1.62)
+		var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(scale_x, scale_y, scale_z))
+		var ground_y := _trial_terrain_height(x_position, z_position) - 0.05
+		boulders.set_instance_transform(index, Transform3D(basis, Vector3(x_position, ground_y + scale_y * 0.68, z_position)))
+		boulders.set_instance_color(index, Color(0.66, 0.68, 0.65, 1.0) * rng.randf_range(0.68, 1.18))
+	var boulder_instance := MultiMeshInstance3D.new()
+	boulder_instance.name = "TrialMeadowBoulders"
+	boulder_instance.multimesh = boulders
+	boulder_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(boulder_instance)
+
+	var stem_mesh := CylinderMesh.new()
+	stem_mesh.top_radius = 0.018
+	stem_mesh.bottom_radius = 0.035
+	stem_mesh.height = 0.56
+	stem_mesh.radial_segments = 6
+	var stem_material := _material(Color("#557b42"), 0.96)
+	stem_mesh.material = stem_material
+	var stems := MultiMesh.new()
+	stems.transform_format = MultiMesh.TRANSFORM_3D
+	stems.use_colors = true
+	stems.mesh = stem_mesh
+	stems.instance_count = 420
+
+	var flower_mesh := SphereMesh.new()
+	flower_mesh.radius = 0.13
+	flower_mesh.height = 0.16
+	flower_mesh.radial_segments = 8
+	flower_mesh.rings = 5
+	var flower_material := _material(Color("#e8d7b4"), 0.65)
+	flower_material.vertex_color_use_as_albedo = true
+	flower_mesh.material = flower_material
+	var flowers := MultiMesh.new()
+	flowers.transform_format = MultiMesh.TRANSFORM_3D
+	flowers.use_colors = true
+	flowers.mesh = flower_mesh
+	flowers.instance_count = 420
+	for index in range(flowers.instance_count):
+		var side := -1.0 if index % 2 == 0 else 1.0
+		var cluster_x := side * rng.randf_range(12.0, 90.0)
+		var cluster_z := rng.randf_range(-158.0, 72.0)
+		if Vector2(cluster_x, cluster_z).length() < 62.0 and cluster_z > -65.0:
+			cluster_x = side * rng.randf_range(72.0, 90.0)
+			cluster_z = rng.randf_range(-150.0, -72.0)
+		var x_position := cluster_x + rng.randf_range(-0.32, 0.32)
+		var z_position := cluster_z + rng.randf_range(-0.32, 0.32)
+		var ground_y := _trial_terrain_height(x_position, z_position) - 0.05
+		var stem_height := rng.randf_range(0.40, 0.72)
+		var stem_scale := stem_height / 0.56
+		stems.set_instance_transform(index, Transform3D(Basis().scaled(Vector3.ONE * stem_scale), Vector3(x_position, ground_y + stem_height * 0.5, z_position)))
+		var head_scale := rng.randf_range(0.62, 1.15)
+		flowers.set_instance_transform(index, Transform3D(Basis().scaled(Vector3.ONE * head_scale), Vector3(x_position, ground_y + stem_height, z_position)))
+		var flower_palette: Array[Color] = [
+			Color("#e9dfc6"),
+			Color("#d7b8cc"),
+			Color("#e2c47b"),
+			Color("#b8c5d6")
+		]
+		flowers.set_instance_color(index, flower_palette[index % flower_palette.size()] * rng.randf_range(0.88, 1.08))
+
+	var stem_instance := MultiMeshInstance3D.new()
+	stem_instance.name = "TrialWildflowerStems"
+	stem_instance.multimesh = stems
+	stem_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(stem_instance)
+	var flower_instance := MultiMeshInstance3D.new()
+	flower_instance.name = "TrialWildflowerHeads"
+	flower_instance.multimesh = flowers
+	flower_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(flower_instance)
+
+func _build_trial_stone_gateway() -> void:
+	# A distant destination silhouette makes the first expedition feel like a
+	# place rather than a fenced test lane. It remains beyond the finish trigger.
+	var root := Node3D.new()
+	root.name = "AncientTrialGateway"
+	root.position = Vector3(0.0, _trial_terrain_height(0.0, -101.0) - 0.05, -101.0)
+	add_child(root)
+
+	var stone_material := _unique_material(Color.WHITE, 0.96)
+	stone_material.albedo_texture = WorldAssetCache.get_surface_texture("stone", Color("#9aa3a3"), 20261219, 0.42)
+	stone_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var pillar_mesh := CylinderMesh.new()
+	pillar_mesh.top_radius = 0.58
+	pillar_mesh.bottom_radius = 0.94
+	pillar_mesh.height = 9.2
+	pillar_mesh.radial_segments = 9
+	pillar_mesh.material = stone_material
+	for side in [-1.0, 1.0]:
+		var pillar := MeshInstance3D.new()
+		pillar.name = "StonePillar"
+		pillar.mesh = pillar_mesh
+		pillar.position = Vector3(side * 6.1, 4.6, 0.0)
+		pillar.rotation.z = side * 0.045
+		root.add_child(pillar)
+
+	var lintel_mesh := BoxMesh.new()
+	lintel_mesh.size = Vector3(14.8, 1.65, 2.25)
+	lintel_mesh.material = stone_material
+	var lintel := MeshInstance3D.new()
+	lintel.name = "BrokenStoneLintel"
+	lintel.mesh = lintel_mesh
+	lintel.position = Vector3(0.0, 9.0, 0.0)
+	lintel.rotation.z = -0.035
+	root.add_child(lintel)
+
+	var cap_mesh := BoxMesh.new()
+	cap_mesh.size = Vector3(4.4, 0.8, 2.8)
+	cap_mesh.material = stone_material
+	for side in [-1.0, 1.0]:
+		var cap := MeshInstance3D.new()
+		cap.name = "WeatheredCapstone"
+		cap.mesh = cap_mesh
+		cap.position = Vector3(side * 6.3, 10.1, -0.12)
+		cap.rotation.z = side * 0.08
+		root.add_child(cap)
+
+	var seal_mesh := TorusMesh.new()
+	seal_mesh.inner_radius = 0.72
+	seal_mesh.outer_radius = 0.90
+	seal_mesh.rings = 10
+	seal_mesh.ring_segments = 28
+	var seal_material := _material(Color("#83c8ba"), 0.30, 0.12)
+	seal_material.emission_enabled = true
+	seal_material.emission = Color("#58b8a7") * 0.30
+	var seal := MeshInstance3D.new()
+	seal.name = "GatewaySeal"
+	seal.mesh = seal_mesh
+	seal.material_override = seal_material
+	seal.position = Vector3(0.0, 6.2, 1.18)
+	root.add_child(seal)
+	var title := Label3D.new()
+	title.name = "GatewayTitle"
+	title.text = "EL UMBRAL DEL VALLE"
+	title.position = Vector3(0.0, 11.2, 0.0)
+	title.font_size = 34
+	title.pixel_size = 0.006
+	title.modulate = Color("#e8e2c9")
+	title.outline_size = 8
+	title.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	root.add_child(title)
+
 func _build_trial_ground_cover() -> void:
 	# The old scene left nearly all terrain beyond the fence bare. Add a meadow
 	# layer to the track shoulders and nearby clearings, using two MultiMeshes.
@@ -931,7 +1415,7 @@ void fragment() {
 		var rotation := rng.randf_range(0.0, TAU)
 		var lean := rng.randf_range(-0.08, 0.08)
 		var basis := Basis(Vector3.UP, rotation).rotated(Vector3.FORWARD, lean).scaled(Vector3.ONE * scale_value)
-		plants.set_instance_transform(index, Transform3D(basis, Vector3(x_position, 0.012, z_position)))
+		plants.set_instance_transform(index, Transform3D(basis, Vector3(x_position, _trial_terrain_height(x_position, z_position) - 0.038, z_position)))
 		var green := rng.randf_range(0.78, 1.18)
 		plants.set_instance_color(index, Color(0.90, green, 0.83, 1.0))
 		index += 1
@@ -965,7 +1449,7 @@ void fragment() {
 		var scale_z := rng.randf_range(0.20, 0.70)
 		var rotation := rng.randf_range(0.0, TAU)
 		var basis := Basis(Vector3.UP, rotation).scaled(Vector3(scale_x, scale_y, scale_z))
-		pebbles.set_instance_transform(pebble_index, Transform3D(basis, Vector3(x_position, scale_y * 0.82, z_position)))
+		pebbles.set_instance_transform(pebble_index, Transform3D(basis, Vector3(x_position, _trial_terrain_height(x_position, z_position) - 0.05 + scale_y * 0.36, z_position)))
 		var tint := rng.randf_range(0.72, 1.18)
 		pebbles.set_instance_color(pebble_index, Color(0.68, 0.63, 0.53, 1.0) * tint)
 	var pebble_instance := MultiMeshInstance3D.new()
@@ -1517,7 +2001,7 @@ void vertex() {
 	float cross_sway = cos(phase * 0.71 + VERTEX.x * 0.29) * 0.025 * gust;
 	float lobe_a = sin(VERTEX.x * 4.2 + VERTEX.z * 2.8 + float(INSTANCE_ID) * 0.37);
 	float lobe_b = cos(VERTEX.z * 5.1 - VERTEX.y * 3.2 + float(INSTANCE_ID) * 0.19);
-	float crown_breakup = lobe_a * lobe_b * 0.105 + sin(VERTEX.y * 7.0 + VERTEX.x * 2.0) * 0.035;
+	float crown_breakup = lobe_a * lobe_b * 0.205 + sin(VERTEX.y * 7.0 + VERTEX.x * 2.0) * 0.075 + cos(VERTEX.z * 8.0 - VERTEX.x * 3.0) * 0.035;
 	VERTEX += NORMAL * crown_breakup;
 	VERTEX.x += broad_sway * height_mask;
 	VERTEX.z += cross_sway * height_mask;

@@ -1,5 +1,15 @@
 # Cambios
 
+## 0.8.35 — Valle vivo y relieve real (Android build 54)
+- Rehace el entorno de la primera expedición con un campo de altura de malla y colisión estática: laderas laterales, crestas fragmentadas y una elevación montañosa en el horizonte, manteniendo el carril central y sus controles.
+- Añade una segunda línea de 88 árboles con ramas, copas frondosas compuestas y coníferas diferenciadas, agrupadas en MultiMesh para limitar draw calls.
+- Incorpora 260 matorrales, 310 rocas de distintos tamaños y 420 flores con tallos, todos posicionados sobre la nueva topografía.
+- Coloca un umbral de piedra como hito visual al fondo del recorrido y mejora la paleta atmosférica diurna y la profundidad de niebla.
+- La vegetación, rocas y árboles se agrupan por especie; el terreno usa un único cuerpo estático y no añade cuerpos físicos por cada planta.
+- No modifica modelos, proporciones ni rigs de personajes; conserva el contenido y la densidad existente.
+- Invalida la caché a esquema 6 e incluye la textura de corteza empaquetada para evitar generación durante el primer arranque.
+- Añade pruebas de regresión para relieve, colisión, árboles con ramas, coníferas, vegetación, flores y el nuevo hito.
+
 ## 0.8.34 — Renovación visible del escenario (Android build 53)
 - Rehace la paleta y las capas de ruido de tierra y caminos para diferenciar suelo compacto, variación mineral y grava fina; invalida la caché antigua para regenerarla en instalaciones existentes y empaqueta las texturas nuevas.
 - Incorpora 2.500 matas de vegetación de pradera agrupadas en GPU alrededor del recorrido y en claros del mundo, más 620 fragmentos de grava; no tienen colisión ni sombras dinámicas y no invaden el carril central.
