@@ -1412,6 +1412,154 @@ func _build_open_world(ground_material: StandardMaterial3D, path_material: Stand
 	_report_build_progress("Marcando lugares por descubrir…", 0.92)
 	_build_discovery_sites()
 
+func _build_discovery_sites() -> void:
+	var zone_colors: Dictionary = {
+		"camp": Color("#f1c66c"),
+		"forest": Color("#a3d08b"),
+		"mountains": Color("#9fc9e8"),
+		"coast": Color("#7ed7d0"),
+		"depths": Color("#b7a5ed")
+	}
+	var pedestal_material := _material(Color("#68645b"), 0.94)
+	var ring_mesh := TorusMesh.new()
+	ring_mesh.inner_radius = 0.56
+	ring_mesh.outer_radius = 0.70
+	ring_mesh.rings = 8
+	ring_mesh.ring_segments = 20
+	for site: Dictionary in DISCOVERY_SITES:
+		var discovery_id := String(site.get("id", ""))
+		if discovery_id.is_empty():
+			continue
+		var zone_id := String(site.get("zone_id", "camp"))
+		var accent: Color = zone_colors.get(zone_id, Color("#f1c66c"))
+		var site_position: Vector3 = site.get("position", Vector3.ZERO)
+		var marker := Node3D.new()
+		marker.name = "Discovery_%s" % discovery_id
+		marker.position = site_position
+		marker.set_meta("discovery_id", discovery_id)
+		marker.set_meta("zone_id", zone_id)
+		add_child(marker)
+
+		var pedestal_mesh := CylinderMesh.new()
+		pedestal_mesh.top_radius = 0.42
+		pedestal_mesh.bottom_radius = 0.56
+		pedestal_mesh.height = 0.40
+		pedestal_mesh.radial_segments = 9
+		pedestal_mesh.material = pedestal_material
+		var pedestal := MeshInstance3D.new()
+		pedestal.name = "Pedestal"
+		pedestal.mesh = pedestal_mesh
+		pedestal.position.y = 0.20
+		marker.add_child(pedestal)
+
+		var ring_material := _material(accent, 0.36, 0.22)
+		ring_material.emission_enabled = true
+		ring_material.emission = accent * 0.22
+		var ring := MeshInstance3D.new()
+		ring.name = "GroundRing"
+		ring.mesh = ring_mesh
+		ring.material_override = ring_material
+		ring.rotation.x = PI * 0.5
+		ring.position.y = 0.055
+		marker.add_child(ring)
+
+		var crystal_mesh := CylinderMesh.new()
+		crystal_mesh.top_radius = 0.0
+		crystal_mesh.bottom_radius = 0.29
+		crystal_mesh.height = 0.88
+		crystal_mesh.radial_segments = 6
+		crystal_mesh.rings = 2
+		var crystal_material := _material(accent, 0.26, 0.30)
+		crystal_material.emission_enabled = true
+		crystal_material.emission = accent * 0.48
+		crystal_mesh.material = crystal_material
+		var crystal := MeshInstance3D.new()
+		crystal.name = "Crystal"
+		crystal.mesh = crystal_mesh
+		crystal.position.y = 1.08
+		marker.add_child(crystal)
+		discovery_crystals[discovery_id] = crystal
+
+		var hint := Label3D.new()
+		hint.name = "DiscoveryHint"
+		hint.text = "?"
+		hint.position.y = 2.10
+		hint.font_size = 40
+		hint.pixel_size = 0.006
+		hint.modulate = Color("#fff4d7")
+		hint.outline_size = 8
+		hint.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		marker.add_child(hint)
+		discovery_labels[discovery_id] = hint
+
+		var area := Area3D.new()
+		area.name = "DiscoveryArea"
+		area.position.y = 0.92
+		area.collision_layer = 0
+		area.collision_mask = PhysicsLayers.PLAYER
+		area.monitoring = true
+		area.monitorable = false
+		var sensor := CollisionShape3D.new()
+		sensor.name = "DiscoverySensor"
+		var sensor_shape := SphereShape3D.new()
+		sensor_shape.radius = 5.0
+		sensor.shape = sensor_shape
+		area.add_child(sensor)
+		area.body_entered.connect(_on_discovery_body_entered.bind(discovery_id))
+		marker.add_child(area)
+		discovery_areas[discovery_id] = area
+		discovery_markers[discovery_id] = marker
+
+func _on_discovery_body_entered(body: Node3D, discovery_id: String) -> void:
+	if not is_instance_valid(body) or not body.is_in_group("players"):
+		return
+	if _discovered_locations.has(discovery_id):
+		return
+	location_discovered.emit(body, discovery_id)
+
+func get_discovery_catalog() -> Array[Dictionary]:
+	return DISCOVERY_SITES.duplicate(true)
+
+func get_discovery_data(discovery_id: String) -> Dictionary:
+	for site: Dictionary in DISCOVERY_SITES:
+		if String(site.get("id", "")) == discovery_id:
+			return site.duplicate(true)
+	return {}
+
+func get_discovery_total() -> int:
+	return DISCOVERY_SITES.size()
+
+func get_discovered_count() -> int:
+	return _discovered_locations.size()
+
+func get_discovered_ids() -> Array[String]:
+	var result: Array[String] = []
+	for discovery_id: Variant in _discovered_locations.keys():
+		result.append(String(discovery_id))
+	result.sort()
+	return result
+
+func set_location_discovered(discovery_id: String) -> void:
+	if _discovered_locations.has(discovery_id):
+		return
+	_discovered_locations[discovery_id] = true
+	var area := discovery_areas.get(discovery_id) as Area3D
+	if is_instance_valid(area):
+		area.set_deferred("monitoring", false)
+	var hint := discovery_labels.get(discovery_id) as Label3D
+	if is_instance_valid(hint):
+		hint.text = "✓"
+		hint.modulate = Color("#a9e3b4")
+	var crystal := discovery_crystals.get(discovery_id) as MeshInstance3D
+	if is_instance_valid(crystal) and crystal.material_override is StandardMaterial3D:
+		var discovered_material := (crystal.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
+		discovered_material.emission = Color("#82d9a1") * 0.24
+		crystal.material_override = discovered_material
+
+func restore_discoveries(discovery_ids: Array[String]) -> void:
+	for discovery_id: String in discovery_ids:
+		set_location_discovered(discovery_id)
+
 func _add_world_route(start: Vector3, finish: Vector3, width: float, material: Material, node_name: String) -> void:
 	var direction := finish - start
 	var midpoint := (start + finish) * 0.5
