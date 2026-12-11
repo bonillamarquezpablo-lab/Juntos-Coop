@@ -506,7 +506,6 @@ func update_metrics(snapshot: Dictionary, player_count: int, hearts_collected: i
 	var p95_ms := float(snapshot.get("frame_ms_p95", 0.0))
 	var p99_ms := float(snapshot.get("frame_ms_p99", 0.0))
 	var max_ms := float(snapshot.get("frame_ms_max", 0.0))
-	var render_objects := int(snapshot.get("render_objects", 0))
 	var draw_calls := int(snapshot.get("draw_calls", 0))
 	var memory_mb := float(snapshot.get("static_memory_mb", 0.0))
 	# Keep the persistent HUD informative without laying a long diagnostics
