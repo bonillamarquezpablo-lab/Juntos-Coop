@@ -1,5 +1,13 @@
 # Cambios
 
+## Próxima pasada visual — Presentación, carteles y HUD
+- La portada incorpora un horizonte de montañas y bosque en capas, con siluetas de pinos y un camino discreto, sin crear una escena 3D adicional.
+- La portada resume de forma visible las cinco regiones y los quince descubrimientos.
+- Los rótulos largos de los edificios pasan a dos líneas y se colocan delante de sus paneles; los tableros de servicios amplían el área de lectura y adaptan la tipografía.
+- Se añaden remates arquitectónicos ligeros a las casas del campamento, sin crear cuerpos físicos nuevos.
+- El HUD reduce el ancho de la línea técnica y conserva los percentiles, draw calls, primitivas y memoria en el detalle del propio indicador.
+- No se cambian objetivos, controles, inventario, puntuación, colisiones, densidad de vegetación ni contenido de juego.
+
 ## 0.8.31 Android — Campamento habitable y primeros hitos del bosque (build 50)
 - Amplía el Campamento Central con una casa de expediciones, un taller de herramientas y un puesto de mercado, conservando las tiendas, el refugio, la hoguera, los tablones y el mapa de recuerdos existentes.
 - Los edificios tienen paredes físicas separadas y una entrada abierta; techos, rótulos, ventanas y toldos son visuales para mantener el coste de física contenido.
