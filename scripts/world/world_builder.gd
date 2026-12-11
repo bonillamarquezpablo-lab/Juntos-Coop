@@ -1601,11 +1601,11 @@ func _build_open_world(ground_material: StandardMaterial3D, path_material: Stand
 	depths_floor.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	depths_floor.uv1_scale = Vector3(34.0, 30.0, 1.0)
 
-	_add_box(Vector3(0.0, -0.038, 0.0), Vector3(104.0, 0.024, 100.0), camp_material, false, "CampClearing")
-	_add_box(Vector3(FOREST_CENTER.x, -0.038, FOREST_CENTER.y), Vector3(310.0, 0.024, 320.0), forest_material, false, "ForestRegion")
-	_add_box(Vector3(MOUNTAIN_CENTER.x, -0.038, MOUNTAIN_CENTER.y), Vector3(310.0, 0.024, 320.0), mountain_floor, false, "MountainRegion")
-	_add_box(Vector3(COAST_CENTER.x, -0.038, COAST_CENTER.y), Vector3(320.0, 0.024, 290.0), shore_material, false, "CoastRegion")
-	_add_box(Vector3(DEPTHS_CENTER.x, -0.038, DEPTHS_CENTER.y), Vector3(320.0, 0.024, 330.0), depths_floor, false, "DepthsRegion")
+	_add_organic_ground_patch(Vector3(0.0, -0.026, 0.0), Vector2(104.0, 100.0), camp_material, "CampClearing", 20261233)
+	_add_organic_ground_patch(Vector3(FOREST_CENTER.x, -0.026, FOREST_CENTER.y), Vector2(310.0, 320.0), forest_material, "ForestRegion", 20261234)
+	_add_organic_ground_patch(Vector3(MOUNTAIN_CENTER.x, -0.026, MOUNTAIN_CENTER.y), Vector2(310.0, 320.0), mountain_floor, "MountainRegion", 20261235)
+	_add_organic_ground_patch(Vector3(COAST_CENTER.x, -0.026, COAST_CENTER.y), Vector2(320.0, 290.0), shore_material, "CoastRegion", 20261236)
+	_add_organic_ground_patch(Vector3(DEPTHS_CENTER.x, -0.026, DEPTHS_CENTER.y), Vector2(320.0, 330.0), depths_floor, "DepthsRegion", 20261237)
 
 	# The four routes are long, broad bearings from the camp. The shared floor
 	# stays walkable between the visible trail segments and all biome boundaries.
@@ -1685,6 +1685,100 @@ func _build_distant_ridgeline() -> void:
 	ridge_instance.multimesh = ridges
 	ridge_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(ridge_instance)
+
+func _add_organic_ground_patch(
+	center: Vector3,
+	size: Vector2,
+	source_material: StandardMaterial3D,
+	node_name: String,
+	seed_value: int
+) -> void:
+	# The biome overlays used to be large rectangles with visible hard seams.
+	# This fan mesh keeps the same surface textures but gives each region an
+	# irregular outline and fades its outer edge into the continuous ground.
+	var segments := 64
+	var ring_factors: Array[float] = [0.34, 0.66, 0.84, 0.94, 1.0]
+	var ring_opacities: Array[float] = [1.0, 1.0, 1.0, 0.52, 0.0]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
+	vertices.append(Vector3.ZERO)
+	normals.append(Vector3.UP)
+	uvs.append(Vector2(0.5, 0.5))
+	colors.append(Color.WHITE)
+
+	var edge_variation: Array[float] = []
+	for segment in range(segments):
+		var angle := TAU * float(segment) / float(segments)
+		var wave := sin(angle * 3.0 + float(seed_value) * 0.013) * 0.035
+		wave += sin(angle * 7.0 + float(seed_value) * 0.021) * 0.022
+		edge_variation.append(clampf(1.0 + wave + rng.randf_range(-0.018, 0.018), 0.91, 1.09))
+
+	for ring_index in range(ring_factors.size()):
+		var ring_radius := ring_factors[ring_index]
+		var opacity := ring_opacities[ring_index]
+		for segment in range(segments):
+			var angle := TAU * float(segment) / float(segments)
+			var radius := ring_radius * edge_variation[segment]
+			var local_x := cos(angle) * size.x * 0.5 * radius
+			var local_z := sin(angle) * size.y * 0.5 * radius
+			vertices.append(Vector3(local_x, 0.0, local_z))
+			normals.append(Vector3.UP)
+			uvs.append(Vector2(0.5 + local_x / size.x, 0.5 + local_z / size.y))
+			colors.append(Color(1.0, 1.0, 1.0, opacity))
+
+	for segment in range(segments):
+		var next_segment := (segment + 1) % segments
+		var first_ring := 1
+		indices.append_array(PackedInt32Array([
+			0,
+			first_ring + next_segment,
+			first_ring + segment
+		]))
+
+	for ring_index in range(1, ring_factors.size()):
+		var inner_start := 1 + (ring_index - 1) * segments
+		var outer_start := 1 + ring_index * segments
+		for segment in range(segments):
+			var next_segment := (segment + 1) % segments
+			var inner_a := inner_start + segment
+			var inner_b := inner_start + next_segment
+			var outer_a := outer_start + segment
+			var outer_b := outer_start + next_segment
+			indices.append_array(PackedInt32Array([
+				inner_a, inner_b, outer_a,
+				inner_b, outer_b, outer_a
+			]))
+
+	var patch_mesh := ArrayMesh.new()
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = indices
+	patch_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+
+	var patch_material := source_material.duplicate() as StandardMaterial3D
+	patch_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	patch_material.vertex_color_use_as_albedo = true
+	patch_mesh.surface_set_material(0, patch_material)
+
+	var root := Node3D.new()
+	root.name = node_name
+	root.position = center
+	var mesh_instance := MeshInstance3D.new()
+	mesh_instance.name = "OrganicSurface"
+	mesh_instance.mesh = patch_mesh
+	mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mesh_instance)
+	add_child(root)
 
 func _build_discovery_sites() -> void:
 	var zone_colors: Dictionary = {
