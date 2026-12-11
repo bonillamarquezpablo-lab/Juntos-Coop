@@ -492,11 +492,16 @@ func _run_tests() -> void:
 	_expect(side_rail_count == 2, "El recorrido central puede conservar sus referencias visuales sin cerrar el mundo.")
 	_expect(world.get_node_or_null("Campfire/CampfireLight") is OmniLight3D, "El campamento debe tener un fuego central iluminado.")
 	_expect(world.get_node_or_null("CampTentNorth") is Node3D and world.get_node_or_null("CampTentEast") is Node3D, "El campamento debe incluir refugios visibles.")
+	var spatial_multimesh_report: Dictionary = world.get_spatial_multimesh_report()
+	var forest_trunks_report: Dictionary = spatial_multimesh_report.get("ForestRegionTrunks", {})
+	_expect(int(forest_trunks_report.get("instance_count", 0)) == 480 and int(forest_trunks_report.get("batch_count", 0)) >= 2, "La partición espacial debe conservar los 480 troncos y repartirlos en varios límites de visibilidad.")
 	var regional_forest := world.get_node_or_null("ForestRegionCanopies") as MultiMeshInstance3D
-	_expect(is_instance_valid(regional_forest) and regional_forest.multimesh.instance_count >= 470, "La región del bosque debe tener al menos 480 copas principales agrupadas.")
+	var forest_canopies_report: Dictionary = spatial_multimesh_report.get("ForestRegionCanopies", {})
+	_expect(is_instance_valid(regional_forest) and int(forest_canopies_report.get("instance_count", 0)) == 480 and int(forest_canopies_report.get("batch_count", 0)) >= 2, "La partición espacial debe conservar las 480 copas principales sin perder instancias.")
 	_expect(regional_forest.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "Las copas de la región deben evitar el coste de sombras de follaje denso.")
 	var canopy_clusters := world.get_node_or_null("ForestCanopyClusters") as MultiMeshInstance3D
-	_expect(is_instance_valid(canopy_clusters) and canopy_clusters.multimesh.instance_count >= 900, "Los árboles deben usar copas compuestas para evitar siluetas uniformes.")
+	var canopy_clusters_report: Dictionary = spatial_multimesh_report.get("ForestCanopyClusters", {})
+	_expect(is_instance_valid(canopy_clusters) and int(canopy_clusters_report.get("instance_count", 0)) == 960 and int(canopy_clusters_report.get("batch_count", 0)) >= 2, "Las copas compuestas deben conservar sus 960 instancias y habilitar el culling por zona.")
 	_expect(canopy_clusters.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "Las copas decorativas deben evitar duplicar el coste de sombras de los troncos.")
 	var forest_tree_collision := world.get_node_or_null("ForestTreeCollision") as StaticBody3D
 	var forest_tree_collision_node := forest_tree_collision.get_node_or_null("TreeTrunk_000") as CollisionShape3D if is_instance_valid(forest_tree_collision) else null
@@ -510,7 +515,8 @@ func _run_tests() -> void:
 		_expect(forest_tree_collision.collision_layer == PhysicsLayers.WORLD and forest_tree_collision.collision_mask == PhysicsLayers.PLAYER, "La colisión del bosque debe interactuar con los jugadores mediante las capas físicas correctas.")
 		_expect(forest_tree_collision.get_child_count() == 480, "La colisión del bosque debe mantener un único cuerpo estático y 480 shapes convexos, no 480 cuerpos físicos independientes.")
 	var forest_understory := world.get_node_or_null("ForestUnderstory") as MultiMeshInstance3D
-	_expect(is_instance_valid(forest_understory) and forest_understory.multimesh.instance_count >= 700, "El bosque debe incluir sotobosque instanciado sin crear cuerpos físicos por planta.")
+	var forest_understory_report: Dictionary = spatial_multimesh_report.get("ForestUnderstory", {})
+	_expect(is_instance_valid(forest_understory) and int(forest_understory_report.get("instance_count", 0)) == 720 and int(forest_understory_report.get("batch_count", 0)) >= 2, "El sotobosque debe conservar sus 720 plantas, repartidas en grupos espaciales sin crear cuerpos físicos.")
 	_expect(forest_understory.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "El sotobosque debe conservar su volumen visual sin proyectar miles de sombras pequeñas.")
 	_expect(world.get_node_or_null("ForestFallenLogs") is MultiMeshInstance3D, "El bosque debe incluir troncos caídos agrupados como detalle natural.")
 	var pathside_collision := world.get_node_or_null("PathsideObstacleCollision") as StaticBody3D
@@ -521,7 +527,8 @@ func _run_tests() -> void:
 		_expect(pathside_collision.collision_layer == PhysicsLayers.WORLD and pathside_collision.collision_mask == PhysicsLayers.PLAYER, "Los obstáculos del sendero deben usar las capas físicas WORLD/PLAYER.")
 		_expect(pathside_collision.get_child_count() == 1, "Los obstáculos del sendero no deben crear un cuerpo físico independiente por elemento.")
 	var foothill_boulders := world.get_node_or_null("MountainFoothillBoulders") as MultiMeshInstance3D
-	_expect(is_instance_valid(foothill_boulders) and foothill_boulders.multimesh.instance_count >= 150, "La transición de montaña debe incluir bloques de roca instanciados.")
+	var foothill_boulders_report: Dictionary = spatial_multimesh_report.get("MountainFoothillBoulders", {})
+	_expect(is_instance_valid(foothill_boulders) and int(foothill_boulders_report.get("instance_count", 0)) == 160 and int(foothill_boulders_report.get("batch_count", 0)) >= 2, "La montaña debe conservar las 160 rocas instanciadas y dividirlas por zonas visibles.")
 	var mountain_boulder_collision := world.get_node_or_null("MountainBoulderCollision") as StaticBody3D
 	var mountain_boulder_shape_node := mountain_boulder_collision.get_node_or_null("BatchedCollisionShape") as CollisionShape3D if is_instance_valid(mountain_boulder_collision) else null
 	var mountain_boulder_shape := mountain_boulder_shape_node.shape as ConcavePolygonShape3D if is_instance_valid(mountain_boulder_shape_node) else null
@@ -623,18 +630,13 @@ func _run_tests() -> void:
 	_expect(bool(main.get("_game_started")), "El modo práctica debe iniciar la partida.")
 	_expect(is_instance_valid(main.get("local_player")), "El modo práctica debe crear el jugador local.")
 	var adaptive_quality: Node = main.get("adaptive_render_quality") as Node
-	_expect(is_instance_valid(adaptive_quality), "La partida debe crear el regulador adaptativo de resolución 3D.")
+	_expect(is_instance_valid(adaptive_quality), "La partida debe mantener el controlador de calidad 3D.")
 	if is_instance_valid(adaptive_quality):
 		adaptive_quality.call("set_active", true)
-		for _slow_frame in range(120):
-			adaptive_quality.call("_process", 0.020)
-		var reduced_scale := get_viewport().scaling_3d_scale
-		_expect(reduced_scale < 1.0 and reduced_scale >= 0.88, "La resolución 3D debe poder bajar de forma gradual cuando el móvil mantiene caídas de fotogramas.")
-		for _stable_frame in range(240):
-			adaptive_quality.call("_process", 1.0 / 60.0)
-		_expect(get_viewport().scaling_3d_scale >= reduced_scale, "La resolución 3D debe recuperarse cuando vuelve el margen de rendimiento.")
+		_expect(absf(get_viewport().scaling_3d_scale - 1.0) < 0.001, "La resolución 3D debe permanecer al 100 % incluso cuando se activa el controlador.")
+		_expect(absf(float(adaptive_quality.call("get_render_scale")) - 1.0) < 0.001, "El controlador no debe reducir la resolución 3D para ocultar caídas de FPS.")
 		adaptive_quality.call("set_active", false)
-		_expect(absf(get_viewport().scaling_3d_scale - 1.0) < 0.001, "Al desactivar el regulador debe restaurarse la resolución nativa.")
+		_expect(absf(get_viewport().scaling_3d_scale - 1.0) < 0.001, "El controlador debe mantener la resolución nativa al terminar la partida.")
 	var test_player: PlayerAvatar = main.get("local_player") as PlayerAvatar
 	_expect(test_player.health == PlayerAvatar.MAX_HEALTH, "El personaje debe comenzar con la vida completa.")
 	_expect(test_player.take_damage(35) and test_player.health == 65, "El obstáculo debe poder reducir la vida del personaje.")
@@ -1397,6 +1399,9 @@ func _run_tests() -> void:
 	_expect(absf(float(snapshot["frame_ms_avg"]) - 20.0) < 0.01, "La media de frame time debe calcularse correctamente.")
 	_expect(absf(float(snapshot["frame_ms_p95"]) - 30.0) < 0.01, "El P95 debe calcularse correctamente.")
 	_expect(absf(float(snapshot["frame_ms_p99"]) - 30.0) < 0.01, "El P99 debe calcularse correctamente para detectar picos tardíos.")
+	_expect(snapshot.has("cpu_process_ms") and snapshot.has("cpu_physics_ms"), "La telemetría debe separar el coste de CPU y física.")
+	_expect(snapshot.has("video_memory_mb") and snapshot.has("texture_memory_mb") and snapshot.has("buffer_memory_mb"), "La telemetría debe exponer la memoria gráfica usada por vídeo, texturas y buffers.")
+	_expect(snapshot.has("render_primitives") and snapshot.has("physics_3d_collision_pairs"), "La telemetría debe informar de primitivas renderizadas y pares de colisión.")
 	monitor.reset()
 	_expect(int(monitor.get_snapshot()["sample_count"]) == 0, "Reiniciar la telemetría debe descartar las muestras anteriores.")
 	monitor.free()
