@@ -27,6 +27,7 @@ var _gate_open: bool = false
 var _collected_hearts: Dictionary = {}
 var _collected_pickups: Dictionary = {}
 var _collected_score_pickups: Dictionary = {}
+var _discovered_locations: Dictionary = {}
 var _score_points: int = 0
 var _victory_reached: bool = false
 var _metric_timer: float = 0.0
@@ -62,6 +63,7 @@ func _ready() -> void:
 	world.checkpoint_activated.connect(_on_checkpoint_activated)
 	world.item_collected.connect(_on_world_item_collected)
 	world.score_pickup_collected.connect(_on_score_pickup_collected)
+	world.location_discovered.connect(_on_world_location_discovered)
 	world.hazard_contact.connect(_on_hazard_contact)
 	world.world_build_progress.connect(_on_world_build_progress)
 	world.world_build_completed.connect(_on_world_build_completed, CONNECT_ONE_SHOT)
@@ -324,6 +326,7 @@ func _on_world_build_progress(stage: String, progress: float) -> void:
 		_world_loading_progress.value = clampf(progress, 0.0, 1.0) * 100.0
 
 func _on_world_build_completed() -> void:
+	_restore_world_discoveries(GameProfile.get_world_discoveries())
 	if is_instance_valid(_world_loading_progress):
 		_world_loading_progress.value = 100.0
 	if is_instance_valid(_world_loading_status):
@@ -504,7 +507,10 @@ func _send_game_snapshot(peer_id: int) -> void:
 	var collected_score_pickups := PackedInt32Array()
 	for pickup_id: Variant in _collected_score_pickups.keys():
 		collected_score_pickups.append(int(pickup_id))
-	rpc_id(peer_id, "apply_game_snapshot", _gate_open, collected, _victory_reached, _current_checkpoint_id, _current_checkpoint_position, _run_elapsed_seconds, collected_pickups, InventoryService.get_inventory(), _score_points, collected_score_pickups)
+	var discovered_locations := PackedStringArray()
+	for discovery_id: Variant in _discovered_locations.keys():
+		discovered_locations.append(String(discovery_id))
+	rpc_id(peer_id, "apply_game_snapshot", _gate_open, collected, _victory_reached, _current_checkpoint_id, _current_checkpoint_position, _run_elapsed_seconds, collected_pickups, InventoryService.get_inventory(), _score_points, collected_score_pickups, discovered_locations)
 
 @rpc("authority", "call_remote", "reliable")
 func apply_game_snapshot(
@@ -517,7 +523,8 @@ func apply_game_snapshot(
 	collected_pickups: PackedInt32Array = PackedInt32Array(),
 	inventory_snapshot: Dictionary = {},
 	score_points: int = 0,
-	collected_score_pickups: PackedInt32Array = PackedInt32Array()
+	collected_score_pickups: PackedInt32Array = PackedInt32Array(),
+	discovered_locations: PackedStringArray = PackedStringArray()
 ) -> void:
 	_gate_open = gate_is_open
 	if ObjectiveTracker.get_objectives().is_empty():
@@ -551,6 +558,10 @@ func apply_game_snapshot(
 	for pickup_id: int in collected_score_pickups:
 		_collected_score_pickups[pickup_id] = true
 		world.set_score_pickup_collected(pickup_id)
+	var restored_discovery_ids: Array[String] = []
+	for discovery_id: String in discovered_locations:
+		restored_discovery_ids.append(discovery_id)
+	_restore_world_discoveries(restored_discovery_ids)
 	if not _dedicated_server:
 		GameProfile.restore_score_state(_score_points, _score_pickup_ids_as_array(), LEVEL_ID)
 	InventoryService.restore(inventory_snapshot)
@@ -728,6 +739,7 @@ func _start_game_ui(status: String) -> void:
 	hud.pause_toggled.connect(_on_pause_toggled)
 	hud.camera_look_changed.connect(_on_camera_look_changed)
 	hud.use_healing_item_requested.connect(_use_healing_item)
+	hud.update_exploration(world.get_discovered_count(), world.get_discovery_total())
 	var objective_summary := ObjectiveTracker.get_active_summary()
 	hud.set_network_status(status + ("\n" + objective_summary if not objective_summary.is_empty() else ""))
 	call_deferred("_find_local_player")
@@ -826,6 +838,43 @@ func _use_healing_item() -> void:
 	GameProfile.set_inventory_item_count(&"healing_herb", InventoryService.get_count(&"healing_herb"), LEVEL_ID)
 	if is_instance_valid(hud):
 		hud.update_inventory(InventoryService.get_inventory())
+
+func _restore_world_discoveries(discovery_ids: Array[String]) -> void:
+	for discovery_id: String in discovery_ids:
+		_discovered_locations[discovery_id] = true
+	world.restore_discoveries(discovery_ids)
+	if is_instance_valid(hud):
+		hud.update_exploration(world.get_discovered_count(), world.get_discovery_total())
+
+func _on_world_location_discovered(body: Node3D, discovery_id: String) -> void:
+	if not is_instance_valid(body) or _discovered_locations.has(discovery_id):
+		return
+	if NetworkSession.is_active():
+		if not multiplayer.is_server():
+			return
+		rpc("apply_world_discovery", discovery_id)
+	else:
+		apply_world_discovery(discovery_id)
+
+@rpc("authority", "call_local", "reliable")
+func apply_world_discovery(discovery_id: String) -> void:
+	if _discovered_locations.has(discovery_id):
+		return
+	var discovery := world.get_discovery_data(discovery_id)
+	if discovery.is_empty():
+		return
+	_discovered_locations[discovery_id] = true
+	world.set_location_discovered(discovery_id)
+	if not _dedicated_server:
+		GameProfile.record_world_discovery(discovery_id)
+	if is_instance_valid(hud):
+		hud.show_discovery(
+			String(discovery.get("zone_name", "Mundo")),
+			String(discovery.get("title", "Lugar descubierto")),
+			String(discovery.get("description", "")),
+			world.get_discovered_count(),
+			world.get_discovery_total()
+		)
 
 func _on_score_pickup_collected(body: Node3D, pickup_id: int, score_value: int) -> void:
 	if not is_instance_valid(body) or _collected_score_pickups.has(pickup_id):
