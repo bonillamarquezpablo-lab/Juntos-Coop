@@ -338,7 +338,8 @@ func _run_tests() -> void:
 	var expedition_sign := world.get_node_or_null("CampStation_expedition_board/StationTitle") as Label3D
 	_expect(is_instance_valid(expedition_sign), "El tablón de expediciones debe tener un rótulo visible.")
 	if is_instance_valid(expedition_sign):
-		_expect(expedition_sign.font_size <= 24, "Los rótulos largos de estaciones deben adaptar el tamaño de letra al panel.")
+		_expect(expedition_sign.font_size >= 30 and expedition_sign.font_size <= 34, "Los rótulos largos de estaciones deben ser legibles a distancia.")
+		_expect(expedition_sign.pixel_size >= 0.007 and expedition_sign.billboard == BaseMaterial3D.BILLBOARD_DISABLED, "El rótulo debe permanecer integrado en el tablón y no flotar orientado a cámara.")
 	_expect(world.get_node_or_null("CampMarketStall/MarketSign") is Label3D, "El mercado debe estar identificado visualmente.")
 	_expect(world.get_node_or_null("CampPathToLodge") != null and world.get_node_or_null("CampPathToWorkshop") != null and world.get_node_or_null("CampPathToMarket") != null, "Los servicios del campamento deben conectarse mediante senderos visibles.")
 	_expect(world.get_node_or_null("ForestRootBridge/BridgeDeckCollision") is CollisionShape3D, "El puente de raíces debe ser transitable y tener colisión en su tablero.")
@@ -586,8 +587,11 @@ func _run_tests() -> void:
 	_expect(is_instance_valid(regional_forest) and regional_forest.multimesh.instance_count >= 470, "La región del bosque debe tener al menos 480 copas principales agrupadas.")
 	_expect(regional_forest.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "Las copas de la región deben evitar el coste de sombras de follaje denso.")
 	var canopy_clusters := world.get_node_or_null("ForestCanopyClusters") as MultiMeshInstance3D
-	_expect(is_instance_valid(canopy_clusters) and canopy_clusters.multimesh.instance_count >= 900, "Los árboles deben usar copas compuestas para evitar siluetas uniformes.")
+	_expect(is_instance_valid(canopy_clusters) and canopy_clusters.multimesh.instance_count >= 1900, "Los árboles deben usar copas compuestas para evitar siluetas uniformes.")
 	_expect(canopy_clusters.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "Las copas decorativas deben evitar duplicar el coste de sombras de los troncos.")
+	var distant_ridge := world.get_node_or_null("DistantRidgeline") as MultiMeshInstance3D
+	_expect(is_instance_valid(distant_ridge) and distant_ridge.multimesh.instance_count >= 30, "El horizonte debe incorporar una línea montañosa de fondo agrupada.")
+	_expect(is_instance_valid(distant_ridge) and distant_ridge.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "La línea de horizonte debe evitar sombras adicionales.")
 	var forest_tree_collision := world.get_node_or_null("ForestTreeCollision") as StaticBody3D
 	var forest_tree_collision_node := forest_tree_collision.get_node_or_null("TreeTrunk_000") as CollisionShape3D if is_instance_valid(forest_tree_collision) else null
 	var forest_tree_collision_shape := forest_tree_collision_node.shape as CylinderShape3D if is_instance_valid(forest_tree_collision_node) else null
