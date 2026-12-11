@@ -1704,7 +1704,7 @@ func _build_central_camp() -> void:
 	# signs and market props remain visual-only to keep mobile physics light.
 	_create_camp_cabin("CampMissionLodge", Vector3(-38.0, 0.0, -2.0), Color("#8d7452"), Color("#b46d45"), "CASA DE EXPEDICIONES")
 	_create_camp_cabin("CampWorkshop", Vector3(38.0, 0.0, -2.0), Color("#68756f"), Color("#596e70"), "TALLER")
-	_create_camp_market_stall(Vector3(0.0, 0.0, 46.0))
+	_create_camp_market_stall(Vector3(45.0, 0.0, 15.0))
 	_build_camp_paths()
 
 	# Interactive stations are attached
@@ -1874,12 +1874,12 @@ func _build_camp_paths() -> void:
 	path_material.uv1_scale = Vector3(5.0, 5.0, 1.0)
 	_add_world_route(Vector3(-2.0, 0.0, 15.0), Vector3(-38.0, 0.0, 8.0), 4.2, path_material, "CampPathToLodge")
 	_add_world_route(Vector3(-2.0, 0.0, 15.0), Vector3(38.0, 0.0, 8.0), 4.2, path_material, "CampPathToWorkshop")
-	_add_world_route(Vector3(-2.0, 0.0, 15.0), Vector3(0.0, 0.0, 46.0), 4.2, path_material, "CampPathToMarket")
+	_add_world_route(Vector3(-2.0, 0.0, 15.0), Vector3(45.0, 0.0, 21.0), 4.2, path_material, "CampPathToMarket")
 
  to the visible facilities.
 	_create_camp_station("expedition_board", "Tablón de expediciones", "Consulta las cinco regiones y los niveles disponibles o en preparación.", Vector3(-38.0, 0.0, 5.0), Color("#edbd55"), "EXPEDICIONES")
 	_create_camp_station("discovery_map", "Mapa de recuerdos", "Revisa los lugares descubiertos y los secretos que todavía faltan.", Vector3(-12.0, 0.0, 7.0), Color("#76c9c4"), "RECUERDOS")
-	_create_camp_station("market", "Mercado del campamento", "Consulta los suministros y los intercambios previstos para el refugio.", Vector3(0.0, 0.0, 46.0), Color("#e2a95e"), "MERCADO")
+	_create_camp_station("market", "Mercado del campamento", "Consulta los suministros y los intercambios previstos para el refugio.", Vector3(45.0, 0.0, 21.0), Color("#e2a95e"), "MERCADO")
 	_create_camp_station("workshop", "Taller de herramientas", "Consulta las mejoras y la fabricación previstas para las expediciones.", Vector3(38.0, 0.0, 5.0), Color("#80b6ad"), "TALLER")
 
 func _create_camp_station(
