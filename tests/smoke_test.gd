@@ -275,6 +275,10 @@ func _run_tests() -> void:
 	world.call("set_heart_collected", 0)
 	world.call("reset_collectibles")
 	_expect(int(world.call("get_visible_hearts")) == 3, "Restablecer una sesión debe recuperar todos los coleccionables.")
+	var camp_station_catalog: Array[Dictionary] = world.get_camp_station_catalog()
+	_expect(camp_station_catalog.size() == 2, "El campamento debe ofrecer un tablón de expediciones y un mapa de recuerdos.")
+	_expect(world.get_node_or_null("CampStation_expedition_board/InteractionArea") is Area3D, "El tablón del campamento debe tener un sensor de proximidad real.")
+	_expect(world.get_node_or_null("CampStation_discovery_map/InteractionArea") is Area3D, "El mapa de recuerdos debe tener un sensor de proximidad real.")
 	var discovery_catalog: Array[Dictionary] = world.get_discovery_catalog()
 	_expect(discovery_catalog.size() == 15 and world.get_discovery_total() == 15, "El mundo debe contener quince lugares descubribles repartidos en cinco regiones.")
 	var discovery_zone_counts: Dictionary = {}
@@ -695,6 +699,18 @@ func _run_tests() -> void:
 
 	var player: PlayerAvatar = main.get("local_player") as PlayerAvatar
 	var hud: GameHUD = main.get("hud") as GameHUD
+	var camp_interact_button := hud.find_child("CampInteractButton", true, false) as Button
+	_expect(is_instance_valid(camp_interact_button), "El HUD debe ofrecer un control táctil para interactuar en el campamento.")
+	if is_instance_valid(camp_interact_button):
+		hud.set_camp_interaction_available("Tablón de expediciones", "VER TABLERO")
+		_expect(camp_interact_button.visible, "El botón de interacción debe aparecer al aproximarse a una estación.")
+		hud.clear_camp_interaction()
+		hud.show_expedition_catalog(zone_catalog)
+		_expect(bool(hud.find_child("CampHubPanel", true, false).visible), "El tablón debe abrir el catálogo de regiones y expediciones.")
+		_expect(hud.find_child("CampHubCloseButton", true, false) is Button, "El catálogo debe permitir regresar al mundo.")
+		hud.show_discovery_journal(discovery_catalog, ["camp_compass"])
+		_expect(bool(hud.find_child("CampHubPanel", true, false).visible), "El mapa debe abrir el diario persistente de descubrimientos.")
+		hud.close_camp_panel()
 	_expect(player.find_child("HairCap", true, false) is MeshInstance3D, "El avatar debe incluir pelo visible y no conservar una cabeza completamente lisa.")
 	_expect(player.find_child("LeftEye", true, false) is MeshInstance3D and player.find_child("RightEye", true, false) is MeshInstance3D, "El rostro del avatar debe mostrar ambos ojos.")
 	_expect(player.find_child("Nose", true, false) is MeshInstance3D and player.find_child("Mouth", true, false) is MeshInstance3D, "El rostro del avatar debe incluir detalles de nariz y boca.")
