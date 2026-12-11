@@ -252,6 +252,10 @@ func _run_tests() -> void:
 	world.call("reset_collectibles")
 	_expect(int(world.call("get_visible_hearts")) == 3, "Restablecer una sesión debe recuperar todos los coleccionables.")
 	_expect(is_instance_valid(world.get("moving_bar")), "El obstáculo móvil debe existir.")
+	var moving_bar_body := world.get("moving_bar") as AnimatableBody3D
+	var initial_swing_rotation := moving_bar_body.rotation.z
+	world.call("_physics_process", 0.1)
+	_expect(absf(moving_bar_body.rotation.z - initial_swing_rotation) > 0.01, "La barra debe oscilar en un arco vertical visible y no girar solo en horizontal.")
 	var sun := world.get_node_or_null("Sun") as DirectionalLight3D
 	_expect(is_instance_valid(sun), "El mundo debe tener luz direccional.")
 	_expect(absf(float(world.call("get_environment_refresh_interval")) - 0.5) < 0.001, "El cielo y el ambiente deben refrescarse dos veces por segundo durante el ciclo día/noche.")
@@ -270,6 +274,12 @@ func _run_tests() -> void:
 	_expect(is_instance_valid(gate_leaf) and gate_leaf.get_child_count() == 15, "La puerta debe usar una hoja de listones abiertos, no una plancha opaca gigante.")
 	_expect(is_instance_valid(gate_barrier) and gate_barrier.shape is BoxShape3D, "La puerta de listones debe mantener una barrera física sólida mientras está cerrada.")
 	_expect(cooperative_gate.get_node_or_null("GateFramePostLeft") is MeshInstance3D and cooperative_gate.get_node_or_null("GateFramePostRight") is MeshInstance3D, "La puerta debe conservar un marco visible a ambos lados.")
+	var gate_header := world.get_node_or_null("GateHeader") as Node3D
+	_expect(is_instance_valid(gate_header), "La entrada debe tener un rótulo integrado en el marco.")
+	var gate_header_mesh := gate_header.get_child(0) as MeshInstance3D if is_instance_valid(gate_header) else null
+	var gate_header_box := gate_header_mesh.mesh as BoxMesh if is_instance_valid(gate_header_mesh) else null
+	_expect(is_instance_valid(gate_header_box) and gate_header_box.size.x <= 5.0 and gate_header_box.size.y <= 0.7, "El rótulo de la puerta debe ser compacto y no parecer una plancha flotante.")
+	_expect(world.find_child("JUNTOS", true, false) == null or world.find_child("PUERTA COOPERATIVA", true, false) is Label3D, "La puerta debe conservar un rótulo legible integrado en el acceso.")
 	_expect(world.get_node_or_null("FinishTrigger") is Area3D, "La meta debe tener una zona física de llegada, no solo una línea decorativa.")
 	var item_pickups: Dictionary = world.get("item_pickups")
 	_expect(item_pickups.size() == 2, "El recorrido debe crear una hierba medicinal y una llave antigua.")
@@ -308,6 +318,10 @@ func _run_tests() -> void:
 	_expect(tree_trunks.multimesh.instance_count == 28, "La densidad de troncos debe mantenerse en el bosque.")
 	_expect(broadleaf_crowns.multimesh.instance_count == 70, "Los árboles frondosos deben conservar copas con volumen.")
 	_expect(conifer_crowns.multimesh.instance_count == 42, "Las coníferas deben usar varias capas de follaje.")
+	var broadleaf_wind := broadleaf_crowns.multimesh.mesh.surface_get_material(0) as ShaderMaterial
+	var conifer_wind := conifer_crowns.multimesh.mesh.surface_get_material(0) as ShaderMaterial
+	_expect(is_instance_valid(broadleaf_wind) and broadleaf_wind.shader.code.contains("TIME") and broadleaf_wind.shader.code.contains("INSTANCE_ID"), "Las copas frondosas deben animarse con viento en GPU y fase por instancia.")
+	_expect(is_instance_valid(conifer_wind) and conifer_wind.shader.code.contains("TIME"), "Las coníferas deben recibir la misma animación de viento ligera.")
 	_expect(main.get_node_or_null("World/PathsideRocks") != null, "El escenario debe crear rocas decorativas.")
 	_expect(main.get_node_or_null("World/LanternCaps") != null, "Los faroles deben usar una instancia agrupada para reducir draw calls.")
 	_expect(main.get_node_or_null("World/GrassBanks") is MultiMeshInstance3D, "La hierba debe usar una instancia agrupada para no crear miles de nodos.")
@@ -598,6 +612,7 @@ func _run_tests() -> void:
 	run_hud.call("show_victory", 65.0, 2, 3, 59.0, "PLATA", 40)
 	_expect(run_hud.get("_status_label").text.contains("PLATA"), "La pantalla de resultado debe mostrar el rango obtenido.")
 	_expect(run_hud.get("_objective_label").text.contains("2/3"), "La pantalla de resultado debe mostrar cuántos coleccionables se consiguieron.")
+	_expect(run_hud.get("_objective_label").text.contains("opcionales"), "La pantalla de victoria debe aclarar que los recuerdos restantes son opcionales y no bloquean la finalización.")
 	_expect(run_hud.get("_objective_label").text.contains("40"), "La pantalla de resultado debe mostrar la puntuación final.")
 	_expect(run_hud.find_child("VictoryPanel", true, false) is PanelContainer and bool(run_hud.get("_victory_panel").visible), "La victoria debe mostrar un panel de resultados dedicado.")
 	_expect((run_hud.get("_score_label") as Label).text.contains("40"), "El resumen de victoria no debe restablecer la puntuación a cero.")
@@ -623,6 +638,8 @@ func _run_tests() -> void:
 		_expect(float(main.get("_camera_obstruction_timer")) >= 0.0, "El temporizador del barrido de cámara debe mantenerse válido.")
 	if is_instance_valid(main.get("main_camera")):
 		_expect(absf(float(main.get("main_camera").fov) - 58.0) < 0.1, "La cámara debe usar una lente más natural para la vista de juego.")
+		_expect(absf(float(main.call("_camera_fov_for_speed", 0.0)) - 58.0) < 0.01, "La cámara debe conservar su lente base al estar quieto.")
+		_expect(float(main.call("_camera_fov_for_speed", 5.8)) > 61.0, "La cámara debe ampliar suavemente el campo de visión al correr para comunicar velocidad.")
 		_expect(float(main.get("main_camera").far) >= 500.0, "La cámara debe poder mostrar la extensión del nuevo mundo abierto.")
 		var camera_offset_forward: Vector3 = main.call("_camera_offset_for_yaw", 0.0)
 		var camera_offset_right: Vector3 = main.call("_camera_offset_for_yaw", -PI * 0.5)
