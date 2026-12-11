@@ -142,7 +142,10 @@ func _physics_process(delta: float) -> void:
 	# instead of writing its transform every rendered frame.
 	_obstacle_phase += delta * 1.55
 	if is_instance_valid(moving_bar):
-		moving_bar.rotation.y = sin(_obstacle_phase) * 0.88
+		# Swing the beam through a readable vertical arc instead of spinning it
+		# flat around the floor. A tiny yaw variation keeps the motion organic.
+		moving_bar.rotation.z = sin(_obstacle_phase) * 0.46
+		moving_bar.rotation.y = sin(_obstacle_phase * 0.62) * 0.08
 
 func _build_level() -> void:
 	_report_build_progress("Preparando los recursos del mundo…", 0.03)
@@ -286,14 +289,28 @@ func _build_level() -> void:
 	gate_collision.shape = gate_shape
 	gate_body.add_child(gate_collision)
 
-	_add_box(
-		Vector3(0.0, 5.62, -16.5),
-		Vector3(5.8, 0.82, 0.34),
+	# A compact, framed sign replaces the oversized blank brown slab seen
+	# above the entrance. The readable title is part of the sign, not a floating
+	# billboard detached from the gate.
+	var gate_header := _add_box(
+		Vector3(0.0, 5.28, -16.5),
+		Vector3(4.8, 0.62, 0.28),
 		gate_material,
 		false,
 		"GateHeader"
 	)
-	_add_label("PUERTA COOPERATIVA", Vector3(0.0, 5.73, -16.5), 0.42, Color("#ffe4aa"))
+	var header_trim_material := _material(Color("#d9b36b"), 0.48, 0.24)
+	for trim_index: int in range(2):
+		var header_trim := MeshInstance3D.new()
+		header_trim.name = "GateHeaderTrimTop" if trim_index == 0 else "GateHeaderTrimBottom"
+		var header_trim_mesh := BoxMesh.new()
+		header_trim_mesh.size = Vector3(4.94, 0.075, 0.34)
+		header_trim_mesh.material = header_trim_material
+		header_trim.mesh = header_trim_mesh
+		header_trim.position.y = 5.28 + (0.34 if trim_index == 0 else -0.34)
+		gate_header.add_child(header_trim)
+	_add_label("JUNTOS", Vector3(0.0, 5.27, -16.30), 0.34, Color("#fff0c8"))
+	_add_label("PUERTA COOPERATIVA", Vector3(0.0, 5.88, -16.5), 0.24, Color("#ffe4aa"))
 
 	_add_box(Vector3(0.0, 0.22, -24.0), Vector3(3.2, 0.44, 2.2), stone_material, true, "LowStepA")
 	_add_box(Vector3(3.7, 0.48, -34.0), Vector3(2.4, 0.96, 2.6), stone_material, true, "JumpBlockA")
@@ -1051,6 +1068,30 @@ func _add_label(text_value: String, position_value: Vector3, font_size: float, c
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	add_child(label)
 
+func _create_foliage_wind_material() -> ShaderMaterial:
+	# Shared vertex animation adds a restrained breeze to tree crowns without
+	# adding per-tree nodes, CPU updates, bones or extra draw calls.
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode cull_back;
+void vertex() {
+	float height_mask = clamp(VERTEX.y * 0.55 + 0.45, 0.0, 1.0);
+	float phase = TIME * 0.52 + float(INSTANCE_ID) * 0.37;
+	float broad_sway = sin(phase + VERTEX.z * 0.28) * 0.028;
+	float cross_sway = cos(phase * 0.73 + VERTEX.x * 0.31) * 0.018;
+	VERTEX.x += broad_sway * height_mask;
+	VERTEX.z += cross_sway * height_mask;
+}
+void fragment() {
+	ALBEDO = COLOR.rgb;
+	ROUGHNESS = 0.96;
+}
+"""
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	return material
+
 func _material(color: Color, roughness: float, metallic: float = 0.0) -> StandardMaterial3D:
 	var key := "%s|%.2f|%.2f" % [color.to_html(), roughness, metallic]
 	if _materials.has(key):
@@ -1083,8 +1124,7 @@ func _build_forest_edges() -> void:
 	broadleaf_mesh.height = 1.85
 	broadleaf_mesh.radial_segments = 24
 	broadleaf_mesh.rings = 14
-	var broadleaf_material := _material(Color.WHITE, 0.94)
-	broadleaf_material.vertex_color_use_as_albedo = true
+	var broadleaf_material := _create_foliage_wind_material()
 	broadleaf_mesh.material = broadleaf_material
 
 	# Soft, layered conifer crowns read more naturally than stacked sharp
@@ -1094,8 +1134,7 @@ func _build_forest_edges() -> void:
 	pine_mesh.height = 1.9
 	pine_mesh.radial_segments = 24
 	pine_mesh.rings = 14
-	var pine_material := _material(Color.WHITE, 0.96)
-	pine_material.vertex_color_use_as_albedo = true
+	var pine_material := _create_foliage_wind_material()
 	pine_mesh.material = pine_material
 
 	var trunks := MultiMesh.new()
@@ -1511,8 +1550,7 @@ func _build_forest_grove() -> void:
 	crown_mesh.height = 1.9
 	crown_mesh.radial_segments = 20
 	crown_mesh.rings = 12
-	var crown_material := _material(Color.WHITE, 0.96)
-	crown_material.vertex_color_use_as_albedo = true
+	var crown_material := _create_foliage_wind_material()
 	crown_mesh.material = crown_material
 
 	var tree_count: int = 480
@@ -1653,7 +1691,7 @@ func _build_forest_grove() -> void:
 	oak_crown_mesh.rings = 9
 	var oak_crown := MeshInstance3D.new()
 	oak_crown.mesh = oak_crown_mesh
-	oak_crown.material_override = _material(Color("#3d6740"), 0.96)
+	oak_crown.material_override = _create_foliage_wind_material()
 	oak_crown.position.y = 16.0
 	landmark.add_child(oak_crown)
 	# The ancient oak's crown stays non-solid; only its trunk blocks movement.
