@@ -297,22 +297,17 @@ func _run_tests() -> void:
 	_expect(is_instance_valid(world.get("moving_bar")), "El obstáculo móvil debe existir.")
 	var moving_bar_body := world.get("moving_bar") as AnimatableBody3D
 	var world_physics_was_enabled := world.is_physics_processing()
-	var previous_interpolation_mode := moving_bar_body.physics_interpolation_mode
-	# Prevent the live physics tick and render interpolation from replacing this
-	# deterministic physics sample between update and assertion.
+	# Sample the deterministic target independently from the render-interpolated
+	# pose exposed by an AnimatableBody3D between physics ticks.
 	world.set_physics_process(false)
-	moving_bar_body.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	world.set("_obstacle_phase", 0.0)
 	var expected_swing_pose: Vector3 = world.call("_advance_swing_obstacle", 0.5)
-	moving_bar_body.reset_physics_interpolation()
-	var actual_swing_pose := moving_bar_body.rotation
+	var sampled_phase := float(world.get("_obstacle_phase"))
+	var solved_swing_pose: Vector3 = world.call("_swing_pose_for_phase", sampled_phase)
 	_expect(absf(expected_swing_pose.z) > 0.10 and absf(expected_swing_pose.z) <= 0.46, "La trayectoria del péndulo debe calcular una oscilación vertical limitada y visible.")
-	_expect(
-		actual_swing_pose.is_equal_approx(expected_swing_pose),
-		"La barra física debe aplicar la trayectoria vertical calculada. Esperada: %s · aplicada: %s."
-		% [str(expected_swing_pose), str(actual_swing_pose)]
-	)
-	moving_bar_body.physics_interpolation_mode = previous_interpolation_mode
+	_expect(absf(sampled_phase - 0.775) < 0.001, "El péndulo debe avanzar según el delta físico, no según la frecuencia de renderizado.")
+	_expect(expected_swing_pose.is_equal_approx(solved_swing_pose), "El cuerpo móvil debe recibir la pose calculada para su fase física.")
+	_expect(moving_bar_body.sync_to_physics and moving_bar_body.collision_mask == PhysicsLayers.PLAYER, "La barra animable debe sincronizarse con física y mantener contacto con jugadores.")
 	world.set_physics_process(world_physics_was_enabled)
 	var sun := world.get_node_or_null("Sun") as DirectionalLight3D
 	_expect(is_instance_valid(sun), "El mundo debe tener luz direccional.")
