@@ -701,6 +701,15 @@ func _run_tests() -> void:
 	main.call("_start_solo")
 	_expect(bool(main.get("_game_started")), "El modo práctica debe iniciar la partida.")
 	_expect(is_instance_valid(main.get("local_player")), "El modo práctica debe crear el jugador local.")
+	main.call("apply_level_transition", "forest_root_bridge")
+	_expect(String(main.get("_active_level_id")) == "forest_root_bridge", "El selector debe cambiar el identificador de nivel activo.")
+	_expect(world.get_active_level_id() == "forest_root_bridge", "El gestor debe activar el mundo y la meta de la expedición seleccionada.")
+	var forest_level_player := main.get("local_player") as PlayerAvatar
+	if is_instance_valid(forest_level_player):
+		_expect(forest_level_player.global_position.distance_to(Vector3(-230.0, 0.0, -176.0)) < 2.0, "El jugador debe aparecer en el punto de entrada del puente de raíces.")
+	_expect(ObjectiveTracker.get_objective(&"collect_memories").get("title") == "Reúne los recuerdos", "El segundo nivel debe tener su objetivo propio de recuerdos.")
+	main.call("apply_level_transition", "forest_trial_01")
+	_expect(String(main.get("_active_level_id")) == "forest_trial_01" and world.get_active_level_id() == "forest_trial_01", "El selector debe poder volver al recorrido inicial sin recargar la escena.")
 	var adaptive_quality: Node = main.get("adaptive_render_quality") as Node
 	_expect(is_instance_valid(adaptive_quality), "La partida debe crear el regulador adaptativo de resolución 3D.")
 	if is_instance_valid(adaptive_quality):
