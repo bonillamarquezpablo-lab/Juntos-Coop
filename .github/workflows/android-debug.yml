@@ -90,6 +90,10 @@ jobs:
           output="$(timeout 60s godot --headless --path . res://tests/smoke_test.tscn 2>&1)" || { echo "$output"; exit 1; }
           echo "$output"
           grep -q "JUNTOS_SMOKE_TEST: PASS" <<< "$output"
+          if grep -Eq 'SCRIPT ERROR:|Function blocked during in/out signal' <<< "$output"; then
+            echo "Godot reported a runtime or physics-signal error during the smoke test."
+            exit 1
+          fi
 
       - name: Test dedicated WebSocket server with two online clients
         shell: bash
@@ -99,6 +103,8 @@ jobs:
           CLIENT_ONE_LOG="$RUNNER_TEMP/juntos-client-one.log"
           CLIENT_TWO_LOG="$RUNNER_TEMP/juntos-client-two.log"
           INVALID_CLIENT_LOG="$RUNNER_TEMP/juntos-invalid-client.log"
+          BARRIER_DIR="$RUNNER_TEMP/juntos-online-barrier"
+          mkdir -p "$BARRIER_DIR"
           JUNTOS_ROOM_CODE="juntos-ci-room" JUNTOS_PORT="7778" JUNTOS_BIND_ADDRESS="127.0.0.1" \
             godot --headless --path . -- --juntos-server >"$SERVER_LOG" 2>&1 &
           SERVER_PID=$!
@@ -124,9 +130,9 @@ jobs:
           cat "$INVALID_CLIENT_LOG"
           grep -q "JUNTOS_AUTH_TEST: PASS" "$INVALID_CLIENT_LOG"
 
-          JUNTOS_TEST_EXIT_DELAY=5 timeout 35s godot --headless --path . res://tests/online_client_test.tscn >"$CLIENT_ONE_LOG" 2>&1 &
+          JUNTOS_TEST_BARRIER_DIR="$BARRIER_DIR" JUNTOS_TEST_CLIENT_ID="one" timeout 120s godot --headless --path . res://tests/online_client_test.tscn >"$CLIENT_ONE_LOG" 2>&1 &
           CLIENT_ONE_PID=$!
-          JUNTOS_TEST_EXIT_DELAY=0 timeout 35s godot --headless --path . res://tests/online_client_test.tscn >"$CLIENT_TWO_LOG" 2>&1 &
+          JUNTOS_TEST_BARRIER_DIR="$BARRIER_DIR" JUNTOS_TEST_CLIENT_ID="two" timeout 120s godot --headless --path . res://tests/online_client_test.tscn >"$CLIENT_TWO_LOG" 2>&1 &
           CLIENT_TWO_PID=$!
 
           set +e
@@ -150,6 +156,7 @@ jobs:
           grep -q "JUNTOS_NETWORK_CLOSE: CLEAN" "$CLIENT_TWO_LOG"
           grep -q "JUNTOS_NETWORK_CLOSE: PASS" "$CLIENT_ONE_LOG"
           grep -q "JUNTOS_NETWORK_CLOSE: PASS" "$CLIENT_TWO_LOG"
+          rm -rf "$BARRIER_DIR"
 
       - name: Restore the pinned Android signing key from GitHub Secrets
         id: android_signing

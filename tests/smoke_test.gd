@@ -405,16 +405,22 @@ func _run_tests() -> void:
 	_expect(item_pickups.size() == 2, "El recorrido debe crear una hierba medicinal y una llave antigua.")
 	world.call("set_item_collected", 0)
 	_expect(not item_pickups[0].visible, "Recoger un objeto debe ocultar su pickup físico.")
+	await get_tree().process_frame
+	_expect(not item_pickups[0].monitoring, "El pickup recogido debe desactivar su sensor al terminar el paso físico.")
 	world.call("reset_item_pickups")
-	_expect(item_pickups[0].visible, "Reiniciar la partida debe reponer los objetos del escenario.")
+	await get_tree().process_frame
+	_expect(item_pickups[0].visible and item_pickups[0].monitoring, "Reiniciar la partida debe reponer los objetos y sus sensores.")
 	var score_pickups: Dictionary = world.get("score_pickups")
 	_expect(score_pickups.size() == WorldBuilder.SCORE_PICKUP_POSITIONS.size() and score_pickups.size() >= 19, "El mapa debe repartir fichas de puntuación por las rutas principales.")
 	var first_score_visual := (score_pickups[0] as Area3D).get_node_or_null("Visual") as Node3D
 	_expect(is_instance_valid(first_score_visual) and first_score_visual.get_node_or_null("ScoreValue") is Label3D, "Cada ficha debe mostrar claramente cuántos puntos concede.")
 	world.call("set_score_pickup_collected", 0)
 	_expect(not (score_pickups[0] as Area3D).visible, "Recoger una ficha debe retirarla del escenario.")
+	await get_tree().process_frame
+	_expect(not (score_pickups[0] as Area3D).monitoring, "La ficha debe desactivar su sensor tras la señal física.")
 	world.call("reset_score_pickups")
-	_expect((score_pickups[0] as Area3D).visible, "Una partida nueva debe reponer las fichas de puntuación.")
+	await get_tree().process_frame
+	_expect((score_pickups[0] as Area3D).visible and (score_pickups[0] as Area3D).monitoring, "Una partida nueva debe reponer las fichas y sus sensores.")
 	var checkpoint_areas: Array = world.get("checkpoint_areas")
 	var initial_checkpoint_count := 0
 	var forest_checkpoint_count := 0

@@ -513,7 +513,7 @@ func _on_peer_connected(peer_id: int) -> void:
 
 func _send_game_snapshot(peer_id: int) -> void:
 	await get_tree().create_timer(0.1).timeout
-	if not multiplayer.is_server() or not multiplayer.get_peers().has(peer_id):
+	if not NetworkSession.can_send_to_peer(peer_id):
 		return
 	var collected := PackedInt32Array()
 	for heart_id: Variant in _collected_hearts.keys():
@@ -618,7 +618,10 @@ func apply_game_snapshot(
 func _on_peer_disconnected(peer_id: int) -> void:
 	var disconnected_player: Node = players.get(peer_id)
 	if is_instance_valid(disconnected_player) and multiplayer.is_server():
-		disconnected_player.queue_free()
+		# Let the WebSocket peer finish its close/poll cycle before the
+		# MultiplayerSpawner replicates the avatar removal to remaining peers.
+		var cleanup_timer := get_tree().create_timer(0.15)
+		cleanup_timer.timeout.connect(_free_disconnected_player.bind(disconnected_player), CONNECT_ONE_SHOT)
 	players.erase(peer_id)
 	if is_instance_valid(hud):
 		hud.set_network_status("Tu compañero se ha desconectado. La partida sigue abierta; puedes continuar.")
@@ -630,10 +633,23 @@ func _on_peer_disconnected(peer_id: int) -> void:
 		# to the same solo-recovery rules and tell it to unlock the gate locally.
 		if players.size() == 1:
 			_enable_solo_recovery_mode()
-			if NetworkSession.is_active():
-				rpc("apply_solo_recovery_state")
+			# Recovery RPCs are delayed until the WebSocket close is processed.
+			var recovery_timer := get_tree().create_timer(0.15)
+			recovery_timer.timeout.connect(_broadcast_solo_recovery_state, CONNECT_ONE_SHOT)
 	elif players.size() <= 1 and is_instance_valid(local_player):
 		_enable_solo_recovery_mode()
+
+func _free_disconnected_player(player: Node) -> void:
+	if is_instance_valid(player) and multiplayer.is_server():
+		player.queue_free()
+
+func _broadcast_solo_recovery_state() -> void:
+	if not _dedicated_server or not NetworkSession.is_active() or not multiplayer.is_server():
+		return
+	for remaining_peer_value: Variant in multiplayer.get_peers():
+		var remaining_peer_id := int(remaining_peer_value)
+		if NetworkSession.can_send_to_peer(remaining_peer_id):
+			rpc_id(remaining_peer_id, "apply_solo_recovery_state")
 
 @rpc("authority", "call_remote", "reliable")
 func apply_solo_recovery_state() -> void:
