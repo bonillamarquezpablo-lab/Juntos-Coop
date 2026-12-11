@@ -1,5 +1,14 @@
 # Cambios
 
+## Expedición jugable 02 — El puente de raíces
+- Abre como segundo nivel disponible la ruta del Bosque Antiguo: comienza en el sendero de entrada, incluye tres recuerdos y termina en el manantial oculto.
+- Reutiliza el puente transitable, el arco de piedra y los senderos existentes; añade un punto de control físico propio del puente y una salida física en el manantial.
+- La selección del tablón cambia el nivel activo para uno o dos jugadores y sincroniza región, salida, coleccionables, objetivos y punto de reaparición desde el anfitrión.
+- Cada expedición mantiene su propio guardado, cronómetro, recuerdos, puntuación, inventario y progreso de continuación.
+- El menú ofrece continuar la última expedición pendiente; el catálogo deja trece espacios restantes en preparación.
+- Añade regresiones para la disponibilidad del catálogo, el selector, la ubicación de los recuerdos, el checkpoint y la meta.
+- No toca el modelo, la geometría ni el rig del personaje.
+
 ## Pasada visual del mundo — Texturas de bioma, luz y movimiento ambiental
 - Sustituye el único acabado arenoso compartido por texturas procedurales independientes de terreno, camino, suelo del bosque, roca de montaña, arena de costa y roca de cueva; todas se empaquetan en el APK y usan caché persistente con esquema nuevo.
 - Ajusta escalas UV y rugosidad por material para que el detalle se lea a escala de cada región, sin multiplicar materiales por instancia.
