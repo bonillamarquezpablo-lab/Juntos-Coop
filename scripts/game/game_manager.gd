@@ -3,6 +3,7 @@ extends Node3D
 const PLAYER_SCENE: PackedScene = preload("res://scenes/player/player_avatar.tscn")
 const PERFORMANCE_MONITOR_SCRIPT = preload("res://scripts/core/performance_monitor.gd")
 const ADAPTIVE_RENDER_QUALITY_SCRIPT = preload("res://scripts/core/adaptive_render_quality.gd")
+const ZONE_LEVEL_CATALOG_SCRIPT = preload("res://scripts/core/zone_level_catalog.gd")
 const MAX_PLAYERS: int = 2
 const LEVEL_ID: String = "forest_trial_01"
 const CAMERA_COLLISION_INTERVAL: float = 1.0 / 30.0
@@ -48,6 +49,7 @@ var _run_timer_started: bool = false
 var _world_loading_layer: CanvasLayer
 var _world_loading_status: Label
 var _world_loading_progress: ProgressBar
+var _nearby_camp_station_id: String = ""
 
 func _ready() -> void:
 	_dedicated_server = NetworkSession.is_dedicated_server_requested()
@@ -64,6 +66,8 @@ func _ready() -> void:
 	world.item_collected.connect(_on_world_item_collected)
 	world.score_pickup_collected.connect(_on_score_pickup_collected)
 	world.location_discovered.connect(_on_world_location_discovered)
+	world.camp_station_entered.connect(_on_camp_station_entered)
+	world.camp_station_exited.connect(_on_camp_station_exited)
 	world.hazard_contact.connect(_on_hazard_contact)
 	world.world_build_progress.connect(_on_world_build_progress)
 	world.world_build_completed.connect(_on_world_build_completed, CONNECT_ONE_SHOT)
@@ -739,6 +743,7 @@ func _start_game_ui(status: String) -> void:
 	hud.pause_toggled.connect(_on_pause_toggled)
 	hud.camera_look_changed.connect(_on_camera_look_changed)
 	hud.use_healing_item_requested.connect(_use_healing_item)
+	hud.camp_interaction_requested.connect(_interact_with_camp_station)
 	hud.update_exploration(world.get_discovered_count(), world.get_discovery_total())
 	var objective_summary := ObjectiveTracker.get_active_summary()
 	hud.set_network_status(status + ("\n" + objective_summary if not objective_summary.is_empty() else ""))
@@ -838,6 +843,31 @@ func _use_healing_item() -> void:
 	GameProfile.set_inventory_item_count(&"healing_herb", InventoryService.get_count(&"healing_herb"), LEVEL_ID)
 	if is_instance_valid(hud):
 		hud.update_inventory(InventoryService.get_inventory())
+
+func _on_camp_station_entered(body: Node3D, station_id: String) -> void:
+	if not is_instance_valid(local_player) or body != local_player:
+		return
+	_nearby_camp_station_id = station_id
+	var station := world.get_camp_station_data(station_id)
+	if not station.is_empty() and is_instance_valid(hud):
+		var prompt_text := "VER TABLERO" if station_id == "expedition_board" else "VER MAPA"
+		hud.set_camp_interaction_available(String(station.get("title", "Interactuar")), prompt_text)
+
+func _on_camp_station_exited(body: Node3D, station_id: String) -> void:
+	if body != local_player or station_id != _nearby_camp_station_id:
+		return
+	_nearby_camp_station_id = ""
+	if is_instance_valid(hud):
+		hud.clear_camp_interaction()
+
+func _interact_with_camp_station() -> void:
+	if _nearby_camp_station_id.is_empty() or not is_instance_valid(hud):
+		return
+	match _nearby_camp_station_id:
+		"expedition_board":
+			hud.show_expedition_catalog(ZONE_LEVEL_CATALOG_SCRIPT.get_zones())
+		"discovery_map":
+			hud.show_discovery_journal(world.get_discovery_catalog(), world.get_discovered_ids())
 
 func _restore_world_discoveries(discovery_ids: Array[String]) -> void:
 	for discovery_id: String in discovery_ids:
@@ -1079,6 +1109,19 @@ func _return_to_menu(_message: String = "") -> void:
 	_restore_menu("Elige cómo quieres jugar.")
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE and _game_started and not _dedicated_server:
+	if not event is InputEventKey or not event.pressed or event.echo or not _game_started or _dedicated_server:
+		return
+	if event.keycode == KEY_ESCAPE:
 		if is_instance_valid(hud):
-			hud.call("_toggle_pause")
+			if hud.is_camp_panel_open():
+				hud.close_camp_panel()
+			else:
+				hud.call("_toggle_pause")
+		get_viewport().set_input_as_handled()
+	elif event.keycode == KEY_E:
+		if is_instance_valid(hud):
+			if hud.is_camp_panel_open():
+				hud.close_camp_panel()
+			else:
+				_interact_with_camp_station()
+		get_viewport().set_input_as_handled()
