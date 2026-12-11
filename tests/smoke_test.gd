@@ -493,9 +493,10 @@ func _run_tests() -> void:
 	_expect(world.get_node_or_null("Campfire/CampfireLight") is OmniLight3D, "El campamento debe tener un fuego central iluminado.")
 	_expect(world.get_node_or_null("CampTentNorth") is Node3D and world.get_node_or_null("CampTentEast") is Node3D, "El campamento debe incluir refugios visibles.")
 	var spatial_multimesh_report: Dictionary = world.get_spatial_multimesh_report()
-	print("JUNTOS_SPATIAL_MULTI_REPORT: " + JSON.stringify(spatial_multimesh_report))
 	var forest_trunks_report: Dictionary = spatial_multimesh_report.get("ForestRegionTrunks", {})
 	_expect(int(forest_trunks_report.get("instance_count", 0)) == 480 and int(forest_trunks_report.get("batch_count", 0)) >= 2, "La partición espacial debe conservar los 480 troncos y repartirlos en varios límites de visibilidad.")
+	var forest_trunk_batch := world.get_node_or_null("ForestRegionTrunks") as MultiMeshInstance3D
+	_expect(is_instance_valid(forest_trunk_batch) and forest_trunk_batch.multimesh.custom_aabb.size.length() > 1.0, "Cada lote del bosque debe proporcionar límites de visibilidad calculados para su geometría.")
 	var regional_forest := world.get_node_or_null("ForestRegionCanopies") as MultiMeshInstance3D
 	var forest_canopies_report: Dictionary = spatial_multimesh_report.get("ForestRegionCanopies", {})
 	_expect(is_instance_valid(regional_forest) and int(forest_canopies_report.get("instance_count", 0)) == 480 and int(forest_canopies_report.get("batch_count", 0)) >= 2, "La partición espacial debe conservar las 480 copas principales sin perder instancias.")
