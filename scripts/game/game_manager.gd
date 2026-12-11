@@ -781,22 +781,36 @@ func _start_game_ui(status: String) -> void:
 func _active_level_title() -> String:
 	if _active_level_id == "forest_root_bridge":
 		return "NIVEL 02 · EL PUENTE DE RAÍCES"
+	if _active_level_id == "mountain_wind_pass":
+		return "NIVEL 03 · EL PASO DEL VIENTO"
 	return "NIVEL 01 · EL PRIMER ENCUENTRO"
 
 func _apply_level_objective_text() -> void:
-	if _active_level_id != "forest_root_bridge":
+	if _active_level_id == DEFAULT_LEVEL_ID:
 		return
 	ObjectiveTracker.set_completed(&"activate_gate", true)
-	ObjectiveTracker.set_objective_copy(
-		&"collect_memories",
-		"Reúne los recuerdos",
-		"Recupera los tres recuerdos repartidos entre el sendero, el puente y el manantial."
-	)
-	ObjectiveTracker.set_objective_copy(
-		&"reach_finish",
-		"Despierta el manantial",
-		"Alcanza el arco del manantial oculto y completa la expedición."
-	)
+	if _active_level_id == "forest_root_bridge":
+		ObjectiveTracker.set_objective_copy(
+			&"collect_memories",
+			"Reúne los recuerdos",
+			"Recupera los tres recuerdos repartidos entre el sendero, el puente y el manantial."
+		)
+		ObjectiveTracker.set_objective_copy(
+			&"reach_finish",
+			"Despierta el manantial",
+			"Alcanza el arco del manantial oculto y completa la expedición."
+		)
+	elif _active_level_id == "mountain_wind_pass":
+		ObjectiveTracker.set_objective_copy(
+			&"collect_memories",
+			"Recupera las señales del viento",
+			"Encuentra los tres recuerdos repartidos por la rampa de ascenso."
+		)
+		ObjectiveTracker.set_objective_copy(
+			&"reach_finish",
+			"Alcanza la cumbre",
+			"Llega al faro de señales en lo alto de la montaña para completar la expedición."
+		)
 
 func _is_level_catalog_available(level_id: String) -> bool:
 	for zone: Dictionary in ZONE_LEVEL_CATALOG_SCRIPT.get_zones():
@@ -837,7 +851,7 @@ func request_level_transition(level_id: String) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func apply_level_transition(level_id: String) -> void:
-	if level_id not in [DEFAULT_LEVEL_ID, "forest_root_bridge"]:
+	if level_id not in [DEFAULT_LEVEL_ID, "forest_root_bridge", "mountain_wind_pass"]:
 		return
 	if not _dedicated_server and _run_timer_started and not _victory_reached:
 		GameProfile.save_elapsed_seconds(_run_elapsed_seconds, _active_level_id)
