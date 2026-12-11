@@ -13,6 +13,7 @@ signal world_build_completed
 
 const DEFAULT_LEVEL_ID: String = "forest_trial_01"
 const FOREST_ROOT_BRIDGE_LEVEL_ID: String = "forest_root_bridge"
+const MOUNTAIN_WIND_PASS_LEVEL_ID: String = "mountain_wind_pass"
 const DEFAULT_LEVEL_SPAWN_POSITION: Vector3 = Vector3(0.0, 0.0, 2.0)
 const FOREST_ROOT_BRIDGE_SPAWN_POSITION: Vector3 = Vector3(-230.0, 0.0, -176.0)
 const FOREST_ROOT_BRIDGE_FINISH_POSITION: Vector3 = Vector3(-338.0, 0.0, -270.0)
@@ -20,6 +21,13 @@ const FOREST_ROOT_BRIDGE_HEART_POSITIONS: Array[Vector3] = [
 	Vector3(-220.0, 1.05, -235.0),
 	Vector3(-205.0, 1.05, -300.0),
 	Vector3(-286.0, 1.05, -222.0)
+]
+const MOUNTAIN_WIND_PASS_SPAWN_POSITION: Vector3 = Vector3(270.0, 1.2, -305.0)
+const MOUNTAIN_WIND_PASS_FINISH_POSITION: Vector3 = Vector3(270.0, 50.2, -520.0)
+const MOUNTAIN_WIND_PASS_HEART_POSITIONS: Array[Vector3] = [
+	Vector3(267.0, 12.1, -355.0),
+	Vector3(273.0, 25.45, -410.0),
+	Vector3(267.0, 39.0, -468.0)
 ]
 const DEFAULT_FINISH_POSITION: Vector3 = Vector3(0.0, 0.0, -54.0)
 const PAD_POSITIONS: Array[Vector3] = [Vector3(-3.1, 0.0, -11.2), Vector3(3.1, 0.0, -11.2)]
@@ -782,6 +790,7 @@ void fragment() {
 func _build_checkpoints() -> void:
 	_build_checkpoint(1, -30.5, -32.0)
 	_build_checkpoint(2, -43.5, -45.0)
+	_build_mountain_pass_checkpoint()
 
 func _build_checkpoint(checkpoint_id: int, trigger_z: float, spawn_z: float) -> void:
 	var area := Area3D.new()
@@ -842,6 +851,61 @@ func _build_checkpoint(checkpoint_id: int, trigger_z: float, spawn_z: float) -> 
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	marker.add_child(label)
 
+func _build_mountain_pass_checkpoint() -> void:
+	var area := Area3D.new()
+	area.name = "MountainPassCheckpointTrigger"
+	area.position = Vector3(270.0, 25.4, -410.0)
+	area.collision_layer = 0
+	area.collision_mask = PhysicsLayers.PLAYER
+	area.monitoring = false
+	area.set_meta("level_id", MOUNTAIN_WIND_PASS_LEVEL_ID)
+	var sensor := CollisionShape3D.new()
+	sensor.name = "MountainPassCheckpointSensor"
+	var sensor_shape := BoxShape3D.new()
+	sensor_shape.size = Vector3(12.0, 3.2, 8.0)
+	sensor.shape = sensor_shape
+	area.add_child(sensor)
+	area.body_entered.connect(_on_checkpoint_body_entered.bind(4, Vector3(270.0, 25.4, -410.0)))
+	add_child(area)
+	checkpoint_areas.append(area)
+
+	var marker := Node3D.new()
+	marker.name = "MountainPassCheckpointMarker"
+	marker.position = Vector3(270.0, 24.9, -410.0)
+	marker.visible = false
+	add_child(marker)
+	var base := MeshInstance3D.new()
+	var base_mesh := CylinderMesh.new()
+	base_mesh.top_radius = 0.62
+	base_mesh.bottom_radius = 0.82
+	base_mesh.height = 0.32
+	base_mesh.radial_segments = 10
+	base_mesh.material = _material(Color("#7b817e"), 0.92)
+	base.mesh = base_mesh
+	base.position.y = 0.16
+	marker.add_child(base)
+	var beacon := MeshInstance3D.new()
+	var beacon_mesh := SphereMesh.new()
+	beacon_mesh.radius = 0.24
+	beacon_mesh.height = 0.48
+	beacon_mesh.radial_segments = 12
+	var beacon_material := _material(Color("#f0c66f"), 0.24, 0.18)
+	beacon_material.emission_enabled = true
+	beacon_material.emission = Color("#ffc96b") * 0.52
+	beacon.mesh = beacon_mesh
+	beacon.material_override = beacon_material
+	beacon.position.y = 0.72
+	marker.add_child(beacon)
+	var label := Label3D.new()
+	label.text = "PUNTO DE CONTROL"
+	label.position = Vector3(0.0, 1.45, 0.0)
+	label.font_size = 20
+	label.pixel_size = 0.006
+	label.modulate = Color("#fff0cf")
+	label.outline_size = 6
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	marker.add_child(label)
+
 func _build_forest_bridge_checkpoint() -> void:
 	var area := Area3D.new()
 	area.name = "ForestBridgeCheckpointTrigger"
@@ -889,19 +953,31 @@ func _build_forest_bridge_checkpoint() -> void:
 	marker.add_child(beacon)
 
 func set_active_level(level_id: String) -> void:
-	_active_level_id = FOREST_ROOT_BRIDGE_LEVEL_ID if level_id == FOREST_ROOT_BRIDGE_LEVEL_ID else DEFAULT_LEVEL_ID
+	if level_id == FOREST_ROOT_BRIDGE_LEVEL_ID:
+		_active_level_id = FOREST_ROOT_BRIDGE_LEVEL_ID
+	elif level_id == MOUNTAIN_WIND_PASS_LEVEL_ID:
+		_active_level_id = MOUNTAIN_WIND_PASS_LEVEL_ID
+	else:
+		_active_level_id = DEFAULT_LEVEL_ID
 	var target_heart_positions: Array[Vector3] = HEART_POSITIONS
 	var target_finish_position := DEFAULT_FINISH_POSITION
 	if _active_level_id == FOREST_ROOT_BRIDGE_LEVEL_ID:
 		target_heart_positions = FOREST_ROOT_BRIDGE_HEART_POSITIONS
 		target_finish_position = FOREST_ROOT_BRIDGE_FINISH_POSITION
+	elif _active_level_id == MOUNTAIN_WIND_PASS_LEVEL_ID:
+		target_heart_positions = MOUNTAIN_WIND_PASS_HEART_POSITIONS
+		target_finish_position = MOUNTAIN_WIND_PASS_FINISH_POSITION
 	for index: int in range(mini(heart_nodes.size(), target_heart_positions.size())):
 		heart_nodes[index].position = target_heart_positions[index]
 	if is_instance_valid(finish_area):
-		finish_area.position = Vector3(target_finish_position.x, 1.25, target_finish_position.z)
+		finish_area.position = target_finish_position
+		var finish_shape := finish_area.get_child(0) as CollisionShape3D
+		var finish_box := finish_shape.shape as BoxShape3D if is_instance_valid(finish_shape) else null
+		if is_instance_valid(finish_box):
+			finish_box.size = Vector3(14.0, 2.5, 2.4) if _active_level_id != MOUNTAIN_WIND_PASS_LEVEL_ID else Vector3(20.0, 4.0, 20.0)
 	var finish_line := get_node_or_null("FinishLine") as Node3D
 	if is_instance_valid(finish_line):
-		finish_line.position = Vector3(target_finish_position.x, 0.18, target_finish_position.z)
+		finish_line.position = Vector3(target_finish_position.x, 0.18 if _active_level_id != MOUNTAIN_WIND_PASS_LEVEL_ID else 49.0, target_finish_position.z)
 		finish_line.scale = Vector3(0.55, 1.0, 1.0) if _active_level_id == FOREST_ROOT_BRIDGE_LEVEL_ID else Vector3.ONE
 	_players_at_finish.clear()
 	for checkpoint_area: Area3D in checkpoint_areas:
@@ -910,10 +986,17 @@ func set_active_level(level_id: String) -> void:
 	var bridge_marker := get_node_or_null("ForestBridgeCheckpointMarker") as Node3D
 	if is_instance_valid(bridge_marker):
 		bridge_marker.visible = _active_level_id == FOREST_ROOT_BRIDGE_LEVEL_ID
+	var mountain_marker := get_node_or_null("MountainPassCheckpointMarker") as Node3D
+	if is_instance_valid(mountain_marker):
+		mountain_marker.visible = _active_level_id == MOUNTAIN_WIND_PASS_LEVEL_ID
 	set_active_checkpoint(0)
 
 func get_level_spawn_position(level_id: String) -> Vector3:
-	return FOREST_ROOT_BRIDGE_SPAWN_POSITION if level_id == FOREST_ROOT_BRIDGE_LEVEL_ID else DEFAULT_LEVEL_SPAWN_POSITION
+	if level_id == FOREST_ROOT_BRIDGE_LEVEL_ID:
+		return FOREST_ROOT_BRIDGE_SPAWN_POSITION
+	if level_id == MOUNTAIN_WIND_PASS_LEVEL_ID:
+		return MOUNTAIN_WIND_PASS_SPAWN_POSITION
+	return DEFAULT_LEVEL_SPAWN_POSITION
 
 func get_active_level_id() -> String:
 	return _active_level_id
