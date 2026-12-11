@@ -147,6 +147,13 @@ func _process(delta: float) -> void:
 				visual.rotate_y(delta * 1.8)
 				visual.position.y = 0.14 + sin(_pickup_animation_clock * 2.2 + float(pickup_id)) * 0.075
 
+	_discovery_animation_clock += delta
+	for discovery_value: Variant in discovery_crystals.values():
+		var crystal := discovery_value as MeshInstance3D
+		if is_instance_valid(crystal):
+			crystal.rotate_y(delta * 0.72)
+			crystal.position.y = 1.08 + sin(_discovery_animation_clock * 1.6 + float(crystal.get_instance_id() % 17)) * 0.10
+
 	# Refresh the 30-minute day cycle at 2 Hz. A half-second step is visually
 	# imperceptible at this cycle speed, while avoiding repeated procedural-sky
 	# and ambient-radiance refreshes ten times per second.
@@ -1402,6 +1409,8 @@ func _build_open_world(ground_material: StandardMaterial3D, path_material: Stand
 	await get_tree().process_frame
 	_build_depths_entrance(stone_material)
 	_build_depths_details(stone_material)
+	_report_build_progress("Marcando lugares por descubrir…", 0.92)
+	_build_discovery_sites()
 
 func _add_world_route(start: Vector3, finish: Vector3, width: float, material: Material, node_name: String) -> void:
 	var direction := finish - start
