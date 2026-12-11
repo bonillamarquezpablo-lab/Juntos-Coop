@@ -1160,9 +1160,37 @@ func _material(color: Color, roughness: float, metallic: float = 0.0) -> Standar
 # keeps the exact same mesh, transforms and instance colours, but gets its own
 # visibility bounds so Godot can frustum-cull parts of a biome independently.
 # 192 m is deliberately coarse: it improves culling without exploding draw calls.
+func _calculate_multimesh_chunk_aabb(
+	mesh_bounds: AABB,
+	source_transforms: Array[Transform3D],
+	indices: Array
+) -> AABB:
+	var bounds := AABB()
+	var has_bounds := false
+	for source_index_value in indices:
+		var source_transform: Transform3D = source_transforms[int(source_index_value)]
+		for corner_index in range(8):
+			var corner := mesh_bounds.position
+			if (corner_index & 1) != 0:
+				corner.x += mesh_bounds.size.x
+			if (corner_index & 2) != 0:
+				corner.y += mesh_bounds.size.y
+			if (corner_index & 4) != 0:
+				corner.z += mesh_bounds.size.z
+			var point: Vector3 = source_transform * corner
+			if not has_bounds:
+				bounds = AABB(point, Vector3.ZERO)
+				has_bounds = true
+			else:
+				bounds = bounds.expand(point)
+	return bounds.grow(0.75) if has_bounds else AABB()
+
+
 func _add_spatial_multimesh_batches(
 	source_name: String,
 	source: MultiMesh,
+	source_transforms: Array[Transform3D],
+	source_colors: PackedColorArray,
 	cell_size: float,
 	shadow_setting: int = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 ) -> int:
@@ -1171,10 +1199,22 @@ func _add_spatial_multimesh_batches(
 	if source.transform_format != MultiMesh.TRANSFORM_3D:
 		push_warning("JUNTOS: se omitió el particionado espacial de %s porque no usa transformaciones 3D." % source_name)
 		return 0
+	if source_transforms.size() != source.instance_count:
+		push_error("JUNTOS: %s tiene %d transformaciones para %d instancias." % [source_name, source_transforms.size(), source.instance_count])
+		return 0
+	if source.use_colors and source_colors.size() != source.instance_count:
+		push_error("JUNTOS: %s tiene %d colores para %d instancias." % [source_name, source_colors.size(), source.instance_count])
+		return 0
+	if source.use_custom_data:
+		push_error("JUNTOS: %s no puede particionarse mientras use datos personalizados no copiados." % source_name)
+		return 0
 
+	# MultiMesh transform getters are backed by RenderingServer. Headless CI uses
+	# a dummy renderer and returns identity transforms, so partition from the
+	# deterministic CPU-side arrays captured at generation time instead.
 	var cell_indices: Dictionary = {}
 	for source_index in range(source.instance_count):
-		var source_transform: Transform3D = source.get_instance_transform(source_index)
+		var source_transform: Transform3D = source_transforms[source_index]
 		var cell := Vector2i(
 			floori(source_transform.origin.x / cell_size),
 			floori(source_transform.origin.z / cell_size)
@@ -1193,23 +1233,22 @@ func _add_spatial_multimesh_batches(
 	)
 
 	var batch_count := 0
+	var mesh_bounds := source.mesh.get_aabb()
 	for cell_value in cells:
 		var cell: Vector2i = cell_value
 		var indices: Array = cell_indices[cell]
 		var batch := MultiMesh.new()
 		batch.transform_format = source.transform_format
 		batch.use_colors = source.use_colors
-		batch.use_custom_data = source.use_custom_data
 		batch.mesh = source.mesh
 		batch.instance_count = indices.size()
+		batch.custom_aabb = _calculate_multimesh_chunk_aabb(mesh_bounds, source_transforms, indices)
 
 		for destination_index in range(indices.size()):
 			var source_index := int(indices[destination_index])
-			batch.set_instance_transform(destination_index, source.get_instance_transform(source_index))
+			batch.set_instance_transform(destination_index, source_transforms[source_index])
 			if source.use_colors:
-				batch.set_instance_color(destination_index, source.get_instance_color(source_index))
-			if source.use_custom_data:
-				batch.set_instance_custom_data(destination_index, source.get_instance_custom_data(source_index))
+				batch.set_instance_color(destination_index, source_colors[source_index])
 
 		var batch_instance := MultiMeshInstance3D.new()
 		batch_instance.name = source_name if batch_count == 0 else "%s_Chunk_%02d_%02d" % [source_name, cell.x, cell.y]
@@ -1220,23 +1259,15 @@ func _add_spatial_multimesh_batches(
 		add_child(batch_instance)
 		batch_count += 1
 
-	# Record the exact source and number of submitted chunks at build time.
-	# This report is also used by smoke tests; it must not depend on deferred
-	# scene-tree group enumeration or instance visibility state.
 	_spatial_multimesh_report[source_name] = {
 		"batch_count": batch_count,
 		"instance_count": source.instance_count
 	}
-	var sample_first := source.get_instance_transform(0).origin
-	var sample_last := source.get_instance_transform(source.instance_count - 1).origin
-	var source_bounds := source.get_aabb()
-	print("JUNTOS_SPATIAL_MULTI_BUILD: %s instances=%d batches=%d cells=%s first=%s last=%s aabb=%s format=%d" % [source_name, source.instance_count, batch_count, str(cells), str(sample_first), str(sample_last), str(source_bounds), source.transform_format])
 	return batch_count
 
 
 func get_spatial_multimesh_report() -> Dictionary:
 	return _spatial_multimesh_report.duplicate(true)
-
 
 func _build_forest_edges() -> void:
 	# Two distinct silhouettes share a small number of MultiMesh submissions:
@@ -2293,6 +2324,13 @@ func _build_forest_grove() -> void:
 	crown_clusters.mesh = crown_mesh
 	crown_clusters.instance_count = tree_count * 2
 
+	var trunk_transforms: Array[Transform3D] = []
+	var crown_transforms: Array[Transform3D] = []
+	var cluster_transforms: Array[Transform3D] = []
+	var trunk_colors := PackedColorArray()
+	var crown_colors := PackedColorArray()
+	var cluster_colors := PackedColorArray()
+
 	var route_start := Vector2(-38.0, -24.0)
 	var route_end := Vector2(-230.0, -170.0)
 	var route_delta := route_end - route_start
@@ -2327,15 +2365,16 @@ func _build_forest_grove() -> void:
 		# physical obstacle; allowing the player to pass through leaves avoids
 		# the enclosed-collider trap when jumping into the crown.
 		var trunk_basis := Basis().scaled(Vector3.ONE * scale_value)
-		trunks.set_instance_transform(index, Transform3D(trunk_basis, tree_position + Vector3(0.0, 2.0 * scale_value, 0.0)))
+		var trunk_transform := Transform3D(trunk_basis, tree_position + Vector3(0.0, 2.0 * scale_value, 0.0))
+		trunks.set_instance_transform(index, trunk_transform)
+		trunk_transforms.append(trunk_transform)
 		var crown_rotation := rng.randf_range(-0.38, 0.38)
-		crowns.set_instance_transform(
-			index,
-			Transform3D(
-				Basis(Vector3.UP, crown_rotation).scaled(Vector3(3.7, 2.9, 3.7) * scale_value * tree_shape_variation),
-				tree_position + Vector3(0.0, 4.85 * scale_value, 0.0)
-			)
+		var crown_transform := Transform3D(
+			Basis(Vector3.UP, crown_rotation).scaled(Vector3(3.7, 2.9, 3.7) * scale_value * tree_shape_variation),
+			tree_position + Vector3(0.0, 4.85 * scale_value, 0.0)
 		)
+		crowns.set_instance_transform(index, crown_transform)
+		crown_transforms.append(crown_transform)
 		# Two offset foliage lobes break the repeated single-sphere silhouette.
 		for cluster_index: int in range(2):
 			var cluster_side := -1.0 if cluster_index == 0 else 1.0
@@ -2349,19 +2388,27 @@ func _build_forest_grove() -> void:
 				rng.randf_range(-0.82, 0.82) * scale_value
 			)
 			var cluster_id := index * 2 + cluster_index
-			crown_clusters.set_instance_transform(cluster_id, Transform3D(cluster_basis, cluster_position))
-			crown_clusters.set_instance_color(cluster_id, Color(0.28, 0.47, 0.26, 1.0) * rng.randf_range(0.82, 1.15))
+			var cluster_transform := Transform3D(cluster_basis, cluster_position)
+			var cluster_color := Color(0.28, 0.47, 0.26, 1.0) * rng.randf_range(0.82, 1.15)
+			crown_clusters.set_instance_transform(cluster_id, cluster_transform)
+			crown_clusters.set_instance_color(cluster_id, cluster_color)
+			cluster_transforms.append(cluster_transform)
+			cluster_colors.append(cluster_color)
 		var bark_tint := rng.randf_range(0.84, 1.10)
-		trunks.set_instance_color(index, Color(0.78, 0.63, 0.46, 1.0) * bark_tint)
+		var trunk_color := Color(0.78, 0.63, 0.46, 1.0) * bark_tint
+		trunks.set_instance_color(index, trunk_color)
+		trunk_colors.append(trunk_color)
 		var leaf_tint := rng.randf_range(0.80, 1.16)
-		crowns.set_instance_color(index, Color(0.28, 0.47, 0.26, 1.0) * leaf_tint)
+		var crown_color := Color(0.28, 0.47, 0.26, 1.0) * leaf_tint
+		crowns.set_instance_color(index, crown_color)
+		crown_colors.append(crown_color)
 		index += 1
 
 	# Coarse spatial batches preserve every tree and foliage instance while
 	# allowing off-camera parts of the forest to be rejected by the renderer.
-	_add_spatial_multimesh_batches("ForestRegionTrunks", trunks, SPATIAL_MULTIMESH_CHUNK_SIZE)
-	_add_spatial_multimesh_batches("ForestRegionCanopies", crowns, SPATIAL_MULTIMESH_CHUNK_SIZE, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
-	_add_spatial_multimesh_batches("ForestCanopyClusters", crown_clusters, SPATIAL_MULTIMESH_CHUNK_SIZE, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	_add_spatial_multimesh_batches("ForestRegionTrunks", trunks, trunk_transforms, trunk_colors, SPATIAL_MULTIMESH_CHUNK_SIZE)
+	_add_spatial_multimesh_batches("ForestRegionCanopies", crowns, crown_transforms, crown_colors, SPATIAL_MULTIMESH_CHUNK_SIZE, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	_add_spatial_multimesh_batches("ForestCanopyClusters", crown_clusters, cluster_transforms, cluster_colors, SPATIAL_MULTIMESH_CHUNK_SIZE, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 
 	# One oversized ancient oak gives the region a readable destination.
 	var landmark := Node3D.new()
@@ -2819,6 +2866,8 @@ func _build_forest_understory() -> void:
 	shrubs.use_colors = true
 	shrubs.mesh = shrub_mesh
 	shrubs.instance_count = 720
+	var shrub_transforms: Array[Transform3D] = []
+	var shrub_colors := PackedColorArray()
 
 	var route_start := Vector2(-38.0, -24.0)
 	var route_end := Vector2(-230.0, -170.0)
@@ -2846,13 +2895,16 @@ func _build_forest_understory() -> void:
 			Vector3(rng.randf_range(1.0, 1.65), scale_value, rng.randf_range(0.95, 1.55))
 		)
 		var instance_position := Vector3(position_2d.x, 0.58 * scale_value, position_2d.y)
-		shrubs.set_instance_transform(index, Transform3D(basis, instance_position))
-		var green := rng.randf_range(0.78, 1.18)
-		shrubs.set_instance_color(index, Color(0.24, 0.43, 0.25, 1.0) * green)
+		var shrub_transform := Transform3D(basis, instance_position)
+		var shrub_color := Color(0.24, 0.43, 0.25, 1.0) * rng.randf_range(0.78, 1.18)
+		shrubs.set_instance_transform(index, shrub_transform)
+		shrubs.set_instance_color(index, shrub_color)
+		shrub_transforms.append(shrub_transform)
+		shrub_colors.append(shrub_color)
 		index += 1
 
 	# Keep the full 720-plant understory but expose its local bounds to culling.
-	_add_spatial_multimesh_batches("ForestUnderstory", shrubs, SPATIAL_MULTIMESH_CHUNK_SIZE, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	_add_spatial_multimesh_batches("ForestUnderstory", shrubs, shrub_transforms, shrub_colors, SPATIAL_MULTIMESH_CHUNK_SIZE, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 
 	# Fallen trunks add scale cues and a sense of age without obstructing play.
 	var log_mesh := BoxMesh.new()
@@ -2899,6 +2951,8 @@ func _build_mountain_foothills(stone_material: Material) -> void:
 	boulders.mesh = boulder_mesh
 	boulders.use_colors = true
 	boulders.instance_count = 160
+	var boulder_transforms: Array[Transform3D] = []
+	var boulder_colors := PackedColorArray()
 
 	var ramp_start := Vector2(MOUNTAIN_CENTER.x, MOUNTAIN_CENTER.y + 12.0)
 	var ramp_end := Vector2(MOUNTAIN_CENTER.x, MOUNTAIN_CENTER.y - 232.0)
@@ -2923,14 +2977,17 @@ func _build_mountain_foothills(stone_material: Material) -> void:
 			Vector3(scale_value * rng.randf_range(1.0, 1.65), scale_value * 0.72, scale_value)
 		)
 		var boulder_transform := Transform3D(basis, Vector3(xz.x, scale_value * 0.36, xz.y))
+		var boulder_color := Color(0.58, 0.61, 0.62, 1.0) * rng.randf_range(0.76, 1.18)
 		boulders.set_instance_transform(index, boulder_transform)
+		boulders.set_instance_color(index, boulder_color)
+		boulder_transforms.append(boulder_transform)
+		boulder_colors.append(boulder_color)
 		_append_octahedron_collision_faces(boulder_collision_faces, boulder_transform, 1.15 / 2.0)
-		boulders.set_instance_color(index, Color(0.58, 0.61, 0.62, 1.0) * rng.randf_range(0.76, 1.18))
 		index += 1
 
 	# Mountain boulders remain complete; spatial batches avoid drawing the whole
 	# foothill ring when the camera only sees one section of the mountain route.
-	_add_spatial_multimesh_batches("MountainFoothillBoulders", boulders, SPATIAL_MULTIMESH_CHUNK_SIZE)
+	_add_spatial_multimesh_batches("MountainFoothillBoulders", boulders, boulder_transforms, boulder_colors, SPATIAL_MULTIMESH_CHUNK_SIZE)
 	var boulder_collision := _create_batched_static_collision(
 		"MountainBoulderCollision",
 		boulder_collision_faces
