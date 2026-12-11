@@ -550,7 +550,7 @@ func show_victory(
 	score_points: int = 0
 ) -> void:
 	_status_label.text = "NIVEL COMPLETADO · RANGO %s" % rank
-	_objective_label.text = "¡Lo habéis conseguido! Recuerdos: %d/%d · Puntos: %d." % [collectibles_found, total_collectibles, maxi(score_points, 0)]
+	_objective_label.text = "Recorrido completado · Recuerdos opcionales: %d/%d · Puntos: %d." % [collectibles_found, total_collectibles, maxi(score_points, 0)]
 	update_run_status(elapsed_seconds, 2, collectibles_found, best_time_seconds, score_points)
 	if is_instance_valid(_victory_details):
 		var time_text := _format_run_time(elapsed_seconds)
