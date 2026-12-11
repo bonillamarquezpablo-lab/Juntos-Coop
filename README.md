@@ -115,7 +115,7 @@ El APK sigue siendo de desarrollo, no una publicación para Google Play. La CI n
 
 ## Rendimiento
 
-El renderizador Mobile, materiales compartidos y MultiMesh para vegetación se conservan. Se priorizan optimizaciones basadas en mediciones, sin bajar densidad, resolución o calidad visual por defecto. El objetivo sigue siendo 60 FPS en dispositivos compatibles; no se declara conseguido en todos los móviles sin mediciones reales.
+El renderizador Mobile, materiales compartidos y MultiMesh para vegetación se conservan. Desde 0.8.32, los grandes grupos distribuidos del bosque y las rocas de montaña se dividen en celdas MultiMesh de 192 m para permitir culling por zonas sin eliminar instancias. La resolución 3D queda fijada al 100 %: no se reduce para enmascarar caídas de FPS. La telemetría separa ahora CPU, física, draw calls, primitivas y memoria gráfica. El objetivo sigue siendo 60 FPS en dispositivos compatibles; no se declara conseguido sin mediciones reales en móviles, incluyendo temperatura y sesiones prolongadas.
 
 ## Firma Android
 
