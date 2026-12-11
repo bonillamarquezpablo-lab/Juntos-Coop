@@ -207,19 +207,19 @@ func _swing_pose_for_phase(phase: float) -> Vector3:
 func _build_level() -> void:
 	_report_build_progress("Preparando los recursos del mundo…", 0.03)
 	await get_tree().process_frame
-	var ground_material := _material(Color.WHITE, 0.99)
+	var ground_material := _unique_material(Color.WHITE, 0.99)
 	ground_material.albedo_texture = _build_ground_texture()
 	ground_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	ground_material.uv1_scale = Vector3(144.0, 144.0, 1.0)
-	var path_material := _material(Color.WHITE, 0.94)
+	var path_material := _unique_material(Color.WHITE, 0.94)
 	path_material.albedo_texture = _build_path_texture()
 	path_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	path_material.uv1_scale = Vector3(24.0, 24.0, 1.0)
-	var forest_floor_material := _material(Color.WHITE, 0.98)
+	var forest_floor_material := _unique_material(Color.WHITE, 0.98)
 	forest_floor_material.albedo_texture = WorldAssetCache.get_surface_texture("forest_floor", Color("#5c764c"), 20261220, 0.48)
 	forest_floor_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	forest_floor_material.uv1_scale = Vector3(64.0, 52.0, 1.0)
-	var stone_material := _material(Color.WHITE, 0.97)
+	var stone_material := _unique_material(Color.WHITE, 0.97)
 	stone_material.albedo_texture = WorldAssetCache.get_surface_texture("stone", Color("#9aa3a3"), 20261219, 0.42)
 	stone_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	stone_material.uv1_scale = Vector3(2.4, 2.4, 1.0)
@@ -1160,6 +1160,12 @@ void fragment() {
 	material.shader = shader
 	return material
 
+func _unique_material(color: Color, roughness: float, metallic: float = 0.0) -> StandardMaterial3D:
+	# Use a private copy whenever the caller will assign a different texture,
+	# UV scale or vertex-color mode. The shared cache remains useful for props,
+	# but independent biome surfaces must never overwrite one another.
+	return _material(color, roughness, metallic).duplicate() as StandardMaterial3D
+
 func _material(color: Color, roughness: float, metallic: float = 0.0) -> StandardMaterial3D:
 	var key := "%s|%.2f|%.2f" % [color.to_html(), roughness, metallic]
 	if _materials.has(key):
@@ -1183,7 +1189,7 @@ func _build_forest_edges() -> void:
 	trunk_mesh.bottom_radius = 0.205
 	trunk_mesh.height = 3.15
 	trunk_mesh.radial_segments = 12
-	var trunk_material := _material(Color.WHITE, 0.96)
+	var trunk_material := _unique_material(Color.WHITE, 0.96)
 	trunk_material.vertex_color_use_as_albedo = true
 	trunk_mesh.material = trunk_material
 
@@ -1321,7 +1327,7 @@ func _build_forest_edges() -> void:
 	rock_mesh.height = 0.65
 	rock_mesh.radial_segments = 12
 	rock_mesh.rings = 6
-	var rock_material := _material(Color.WHITE, 0.98)
+	var rock_material := _unique_material(Color.WHITE, 0.98)
 	rock_material.vertex_color_use_as_albedo = true
 	rock_mesh.material = rock_material
 
@@ -1393,15 +1399,15 @@ func _build_open_world(ground_material: StandardMaterial3D, path_material: Stand
 	camp_material.albedo_texture = _build_path_texture()
 	camp_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	camp_material.uv1_scale = Vector3(58.0, 58.0, 1.0)
-	var mountain_floor := _material(Color.WHITE, 0.96)
+	var mountain_floor := _unique_material(Color.WHITE, 0.96)
 	mountain_floor.albedo_texture = WorldAssetCache.get_surface_texture("mountain_rock", Color("#8b8e88"), 20261221, 0.48)
 	mountain_floor.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	mountain_floor.uv1_scale = Vector3(44.0, 38.0, 1.0)
-	var shore_material := _material(Color.WHITE, 0.95)
+	var shore_material := _unique_material(Color.WHITE, 0.95)
 	shore_material.albedo_texture = WorldAssetCache.get_surface_texture("shore_sand", Color("#d8c49b"), 20261222, 0.34)
 	shore_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	shore_material.uv1_scale = Vector3(56.0, 48.0, 1.0)
-	var depths_floor := _material(Color.WHITE, 0.94)
+	var depths_floor := _unique_material(Color.WHITE, 0.94)
 	depths_floor.albedo_texture = WorldAssetCache.get_surface_texture("cave_rock", Color("#414e4e"), 20261223, 0.52)
 	depths_floor.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	depths_floor.uv1_scale = Vector3(34.0, 30.0, 1.0)
@@ -2238,7 +2244,7 @@ func _build_forest_grove() -> void:
 	trunk_mesh.bottom_radius = 0.24
 	trunk_mesh.height = 4.0
 	trunk_mesh.radial_segments = 12
-	var trunk_material := _material(Color.WHITE, 0.98)
+	var trunk_material := _unique_material(Color.WHITE, 0.98)
 	trunk_material.vertex_color_use_as_albedo = true
 	trunk_mesh.material = trunk_material
 
@@ -2660,7 +2666,7 @@ void fragment() {
 	shore_rock_mesh.radius = 0.9
 	shore_rock_mesh.height = 0.85
 	shore_rock_mesh.radial_segments = 10
-	var shore_rock_material := _material(Color.WHITE, 0.96)
+	var shore_rock_material := _unique_material(Color.WHITE, 0.96)
 	shore_rock_material.vertex_color_use_as_albedo = true
 	shore_rock_mesh.material = shore_rock_material
 	var shore_collision_faces := PackedVector3Array()
