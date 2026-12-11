@@ -37,6 +37,13 @@ func _wait_for_online_test_barrier() -> bool:
 	if not FileAccess.file_exists(other_marker_path):
 		push_error("JUNTOS_ONLINE_TEST: el otro cliente no terminó antes del timeout de sincronización.")
 		return false
+
+	# Exercise the real recovery path: client one disconnects first while
+	# client two remains connected to receive the solo-recovery state and the
+	# MultiplayerSpawner despawn notification. The second client closes only
+	# after the server has had time to process the first close handshake.
+	if client_id == "two":
+		await get_tree().create_timer(1.5).timeout
 	return true
 
 func _ready() -> void:
