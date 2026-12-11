@@ -40,6 +40,9 @@ func get_snapshot() -> Dictionary:
 	var p99_ms := _percentile(samples, 0.99)
 	var max_ms: float = float(samples.back()) if not samples.is_empty() else 0.0
 
+	# Keep CPU frame-time percentiles alongside renderer and memory counters.
+	# These values let device captures distinguish a CPU-bound scene from
+	# GPU/memory pressure without changing rendering quality or game content.
 	return {
 		"fps": Engine.get_frames_per_second(),
 		"sample_count": _sample_count,
@@ -51,7 +54,12 @@ func get_snapshot() -> Dictionary:
 		"render_objects": int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),
 		"draw_calls": int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
 		"render_primitives": int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
-		"static_memory_mb": float(Performance.get_monitor(Performance.MEMORY_STATIC)) / 1048576.0
+		"static_memory_mb": float(Performance.get_monitor(Performance.MEMORY_STATIC)) / 1048576.0,
+		"render_video_memory_mb": float(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)) / 1048576.0,
+		"render_texture_memory_mb": float(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED)) / 1048576.0,
+		"render_buffer_memory_mb": float(Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED)) / 1048576.0,
+		"node_count": int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
+		"physics_3d_active_objects": int(Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS))
 	}
 
 func _percentile(sorted_samples: Array[float], percentile: float) -> float:
