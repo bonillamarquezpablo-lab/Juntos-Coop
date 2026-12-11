@@ -11,6 +11,17 @@ signal hazard_contact(body: Node3D, damage: int)
 signal world_build_progress(stage: String, progress: float)
 signal world_build_completed
 
+const DEFAULT_LEVEL_ID: String = "forest_trial_01"
+const FOREST_ROOT_BRIDGE_LEVEL_ID: String = "forest_root_bridge"
+const DEFAULT_LEVEL_SPAWN_POSITION: Vector3 = Vector3(0.0, 0.0, 2.0)
+const FOREST_ROOT_BRIDGE_SPAWN_POSITION: Vector3 = Vector3(-230.0, 0.0, -176.0)
+const FOREST_ROOT_BRIDGE_FINISH_POSITION: Vector3 = Vector3(-338.0, 0.0, -270.0)
+const FOREST_ROOT_BRIDGE_HEART_POSITIONS: Array[Vector3] = [
+	Vector3(-220.0, 1.05, -235.0),
+	Vector3(-205.0, 1.05, -300.0),
+	Vector3(-286.0, 1.05, -222.0)
+]
+const DEFAULT_FINISH_POSITION: Vector3 = Vector3(0.0, 0.0, -54.0)
 const PAD_POSITIONS: Array[Vector3] = [Vector3(-3.1, 0.0, -11.2), Vector3(3.1, 0.0, -11.2)]
 const HEART_POSITIONS: Array[Vector3] = [Vector3(4.0, 0.85, -4.5), Vector3(-4.0, 0.85, -28.0), Vector3(4.2, 0.85, -42.0)]
 const SCORE_PICKUP_VALUE: int = 10
@@ -104,6 +115,7 @@ var _campfire_light: OmniLight3D
 var _coast_beacon_light: OmniLight3D
 var _reflection_refresh_remaining: float = 120.0
 var _world_ready: bool = false
+var _active_level_id: String = DEFAULT_LEVEL_ID
 var _world_build_progress: float = 0.0
 var _world_build_stage: String = "Preparando el mundo…"
 
@@ -774,6 +786,7 @@ func _build_checkpoints() -> void:
 func _build_checkpoint(checkpoint_id: int, trigger_z: float, spawn_z: float) -> void:
 	var area := Area3D.new()
 	area.name = "CheckpointTrigger%d" % checkpoint_id
+	area.set_meta("level_id", DEFAULT_LEVEL_ID)
 	area.position = Vector3(0.0, 1.05, trigger_z)
 	area.collision_layer = 0
 	area.collision_mask = PhysicsLayers.PLAYER
@@ -828,6 +841,82 @@ func _build_checkpoint(checkpoint_id: int, trigger_z: float, spawn_z: float) -> 
 	label.outline_size = 6
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	marker.add_child(label)
+
+func _build_forest_bridge_checkpoint() -> void:
+	var area := Area3D.new()
+	area.name = "ForestBridgeCheckpointTrigger"
+	area.position = Vector3(-205.0, 1.0, -300.0)
+	area.collision_layer = 0
+	area.collision_mask = PhysicsLayers.PLAYER
+	area.monitoring = false
+	area.set_meta("level_id", FOREST_ROOT_BRIDGE_LEVEL_ID)
+	var sensor := CollisionShape3D.new()
+	sensor.name = "ForestBridgeCheckpointSensor"
+	var sensor_shape := BoxShape3D.new()
+	sensor_shape.size = Vector3(8.0, 2.4, 5.2)
+	sensor.shape = sensor_shape
+	area.add_child(sensor)
+	area.body_entered.connect(_on_checkpoint_body_entered.bind(3, Vector3(-214.0, 0.0, -300.0)))
+	add_child(area)
+	checkpoint_areas.append(area)
+
+	var marker := Node3D.new()
+	marker.name = "ForestBridgeCheckpointMarker"
+	marker.position = Vector3(-214.0, 0.0, -300.0)
+	marker.visible = false
+	add_child(marker)
+	var base := MeshInstance3D.new()
+	var base_mesh := CylinderMesh.new()
+	base_mesh.top_radius = 0.52
+	base_mesh.bottom_radius = 0.68
+	base_mesh.height = 0.34
+	base_mesh.radial_segments = 8
+	base_mesh.material = _material(Color("#777d70"), 0.94)
+	base.mesh = base_mesh
+	base.position.y = 0.18
+	marker.add_child(base)
+	var beacon := MeshInstance3D.new()
+	var beacon_mesh := SphereMesh.new()
+	beacon_mesh.radius = 0.20
+	beacon_mesh.height = 0.40
+	beacon_mesh.radial_segments = 10
+	var beacon_material := _material(Color("#7ed7d0"), 0.28, 0.22)
+	beacon_material.emission_enabled = true
+	beacon_material.emission = Color("#58c3b9") * 0.42
+	beacon.mesh = beacon_mesh
+	beacon.material_override = beacon_material
+	beacon.position.y = 0.78
+	marker.add_child(beacon)
+
+func set_active_level(level_id: String) -> void:
+	_active_level_id = FOREST_ROOT_BRIDGE_LEVEL_ID if level_id == FOREST_ROOT_BRIDGE_LEVEL_ID else DEFAULT_LEVEL_ID
+	var target_heart_positions: Array[Vector3] = HEART_POSITIONS
+	var target_finish_position := DEFAULT_FINISH_POSITION
+	if _active_level_id == FOREST_ROOT_BRIDGE_LEVEL_ID:
+		target_heart_positions = FOREST_ROOT_BRIDGE_HEART_POSITIONS
+		target_finish_position = FOREST_ROOT_BRIDGE_FINISH_POSITION
+	for index: int in range(mini(heart_nodes.size(), target_heart_positions.size())):
+		heart_nodes[index].position = target_heart_positions[index]
+	if is_instance_valid(finish_area):
+		finish_area.position = Vector3(target_finish_position.x, 1.25, target_finish_position.z)
+	var finish_line := get_node_or_null("FinishLine") as Node3D
+	if is_instance_valid(finish_line):
+		finish_line.position = Vector3(target_finish_position.x, 0.18, target_finish_position.z)
+		finish_line.scale = Vector3(0.55, 1.0, 1.0) if _active_level_id == FOREST_ROOT_BRIDGE_LEVEL_ID else Vector3.ONE
+	_players_at_finish.clear()
+	for checkpoint_area: Area3D in checkpoint_areas:
+		if is_instance_valid(checkpoint_area):
+			checkpoint_area.monitoring = String(checkpoint_area.get_meta("level_id", DEFAULT_LEVEL_ID)) == _active_level_id
+	var bridge_marker := get_node_or_null("ForestBridgeCheckpointMarker") as Node3D
+	if is_instance_valid(bridge_marker):
+		bridge_marker.visible = _active_level_id == FOREST_ROOT_BRIDGE_LEVEL_ID
+	set_active_checkpoint(0)
+
+func get_level_spawn_position(level_id: String) -> Vector3:
+	return FOREST_ROOT_BRIDGE_SPAWN_POSITION if level_id == FOREST_ROOT_BRIDGE_LEVEL_ID else DEFAULT_LEVEL_SPAWN_POSITION
+
+func get_active_level_id() -> String:
+	return _active_level_id
 
 func _on_checkpoint_body_entered(body: Node3D, checkpoint_id: int, respawn_position: Vector3) -> void:
 	if not is_instance_valid(body) or not body.is_in_group("players"):
@@ -1080,7 +1169,7 @@ func is_player_touching_heart(player: Node3D, heart_index: int) -> bool:
 		return false
 	if not heart_nodes[heart_index].visible:
 		return false
-	return player.global_position.distance_to(HEART_POSITIONS[heart_index]) < 1.05
+	return player.global_position.distance_to(heart_nodes[heart_index].global_position) < 1.05
 
 func set_heart_collected(heart_index: int) -> void:
 	if heart_index >= 0 and heart_index < heart_nodes.size():
@@ -2233,6 +2322,7 @@ func _build_forest_landmarks() -> void:
 	rune.position = Vector3(0.0, 3.0, 0.68)
 	shrine.add_child(rune)
 	_add_label("MANANTIAL OCULTO", Vector3(-338.0, 6.1, -270.0), 0.55, Color("#d9ead0"))
+	_build_forest_bridge_checkpoint()
 
 
 func _build_forest_grove() -> void:
