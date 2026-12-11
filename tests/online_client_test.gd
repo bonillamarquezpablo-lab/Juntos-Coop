@@ -4,6 +4,38 @@ var _connected: bool = false
 var _failed: bool = false
 var _main: Node
 
+func _wait_for_online_test_barrier() -> bool:
+	var barrier_directory := OS.get_environment("JUNTOS_TEST_BARRIER_DIR").strip_edges()
+	var client_id := OS.get_environment("JUNTOS_TEST_CLIENT_ID").strip_edges()
+	if barrier_directory.is_empty() or client_id.is_empty():
+		return true
+	if client_id != "one" and client_id != "two":
+		push_error("JUNTOS_ONLINE_TEST: identificador de cliente de barrera no válido.")
+		return false
+
+	var directory_error := DirAccess.make_dir_recursive_absolute(barrier_directory)
+	if directory_error != OK and directory_error != ERR_ALREADY_EXISTS:
+		push_error("JUNTOS_ONLINE_TEST: no se pudo crear la barrera entre clientes (%s)." % error_string(directory_error))
+		return false
+
+	var own_marker_path := barrier_directory.path_join("%s.done" % client_id)
+	var own_marker := FileAccess.open(own_marker_path, FileAccess.WRITE)
+	if own_marker == null:
+		push_error("JUNTOS_ONLINE_TEST: no se pudo marcar el fin del cliente %s." % client_id)
+		return false
+	own_marker.store_string("JUNTOS_ONLINE_TEST_COMPLETE")
+	own_marker.close()
+
+	var other_id := "two" if client_id == "one" else "one"
+	var other_marker_path := barrier_directory.path_join("%s.done" % other_id)
+	var barrier_timeout := get_tree().create_timer(60.0)
+	while not FileAccess.file_exists(other_marker_path) and barrier_timeout.time_left > 0.0:
+		await get_tree().process_frame
+	if not FileAccess.file_exists(other_marker_path):
+		push_error("JUNTOS_ONLINE_TEST: el otro cliente no terminó antes del timeout de sincronización.")
+		return false
+	return true
+
 func _ready() -> void:
 	_main = get_parent()
 	if not is_instance_valid(_main) or _main.name != "Main":
@@ -87,7 +119,12 @@ func _run_online_test() -> void:
 	var remote_locomotion_seen := false
 	var remote_facing_seen := false
 	var expected_facing_yaw := atan2(-0.65, 0.75)
-	var remote_visual := remote_player.get_node("VisualRoot") as Node3D
+	var remote_visual := remote_player.get_node_or_null("VisualRoot") as Node3D
+	if not is_instance_valid(remote_visual) or not remote_visual.is_inside_tree():
+		push_error("JUNTOS_ONLINE_TEST: el nodo visual remoto no está en el árbol.")
+		await NetworkSession.shutdown_gracefully(false)
+		get_tree().quit(1)
+		return
 	var previous_rendered_position := remote_visual.global_position
 	var previous_render_time_usec := Time.get_ticks_usec()
 	var maximum_render_step := 0.0
@@ -95,6 +132,11 @@ func _run_online_test() -> void:
 	var maximum_frame_interval := 0.0
 	var movement_window := get_tree().create_timer(1.0)
 	while movement_window.time_left > 0.0:
+		if not is_instance_valid(remote_player) or not remote_player.is_inside_tree() or not is_instance_valid(remote_visual) or not remote_visual.is_inside_tree():
+			push_error("JUNTOS_ONLINE_TEST: el avatar remoto se desconectó durante la medición de movimiento.")
+			await NetworkSession.shutdown_gracefully(false)
+			get_tree().quit(1)
+			return
 		if remote_player.locomotion_speed > 0.5 and (remote_player.animation_state == &"Walk" or remote_player.animation_state == &"Run"):
 			remote_locomotion_seen = true
 		var replicated_yaw_error := absf(wrapf(remote_player.facing_yaw - expected_facing_yaw + PI, 0.0, TAU) - PI)
@@ -138,6 +180,11 @@ func _run_online_test() -> void:
 	var hit_sync_window := get_tree().create_timer(0.55)
 	var remote_hit_seen := false
 	while hit_sync_window.time_left > 0.0:
+		if not is_instance_valid(remote_player) or not remote_player.is_inside_tree() or not is_instance_valid(remote_locomotion) or not remote_locomotion.is_inside_tree():
+			push_error("JUNTOS_ONLINE_TEST: el avatar remoto se desconectó durante la sincronización de animación.")
+			await NetworkSession.shutdown_gracefully(false)
+			get_tree().quit(1)
+			return
 		if remote_player.hit_reaction_weight > 0.25 and float(remote_locomotion.get("_hit_amount")) > 0.20:
 			remote_hit_seen = true
 		await get_tree().process_frame
@@ -169,10 +216,13 @@ func _run_online_test() -> void:
 		get_tree().quit(1)
 		return
 
+	var barrier_ready := await _wait_for_online_test_barrier()
+	if not barrier_ready:
+		await NetworkSession.shutdown_gracefully(false)
+		get_tree().quit(1)
+		return
+
 	print("JUNTOS_ONLINE_TEST: PASS · código válido, dos avatares y movimiento remoto replicado (local %.2f m, remoto %.2f m)." % [local_moved, remote_moved])
-	var stagger_seconds := maxf(0.0, OS.get_environment("JUNTOS_TEST_EXIT_DELAY").to_float())
-	if stagger_seconds > 0.0:
-		await get_tree().create_timer(stagger_seconds).timeout
 	await NetworkSession.shutdown_gracefully(false)
 	print("JUNTOS_NETWORK_CLOSE: PASS")
 	get_tree().quit(0)
