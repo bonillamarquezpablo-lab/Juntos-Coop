@@ -349,7 +349,7 @@ func _show_home() -> void:
 	_active_page = "home"
 	_clear_page()
 	_add_page_heading("TU AVENTURA", "")
-	var saved_run := GameProfile.has_saved_run(GameProfile.DEFAULT_LEVEL_ID)
+	var saved_run := GameProfile.has_resumable_run()
 	if saved_run:
 		_add_action_button(_page, "CONTINUAR", _emit_continue_solo, "primary", "ContinueAdventureButton", 58.0, 17)
 	else:
@@ -372,7 +372,7 @@ func _show_play_options() -> void:
 	_active_page = "play"
 	_clear_page()
 	_add_page_heading("AVENTURA", "Continúa donde lo dejaste o empieza de nuevo.")
-	if GameProfile.has_saved_run(GameProfile.DEFAULT_LEVEL_ID):
+	if GameProfile.has_resumable_run():
 		_add_action_button(_page, "CONTINUAR AVENTURA", _emit_continue_solo, "primary", "ContinueAdventureButton")
 	_add_action_button(_page, "NUEVA PARTIDA", _emit_play_solo, "secondary", "NewGameButton")
 	_add_action_button(_page, "VOLVER", _show_home, "quiet", "BackButton")
