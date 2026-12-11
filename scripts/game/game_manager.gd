@@ -850,7 +850,13 @@ func _on_camp_station_entered(body: Node3D, station_id: String) -> void:
 	_nearby_camp_station_id = station_id
 	var station := world.get_camp_station_data(station_id)
 	if not station.is_empty() and is_instance_valid(hud):
-		var prompt_text := "VER TABLERO" if station_id == "expedition_board" else "VER MAPA"
+		var prompt_by_station: Dictionary = {
+			"expedition_board": "VER EXPEDICIONES",
+			"discovery_map": "VER RECUERDOS",
+			"market": "CONSULTAR MERCADO",
+			"workshop": "VER TALLER"
+		}
+		var prompt_text := String(prompt_by_station.get(station_id, "INTERACTUAR"))
 		hud.set_camp_interaction_available(String(station.get("title", "Interactuar")), prompt_text)
 
 func _on_camp_station_exited(body: Node3D, station_id: String) -> void:
@@ -868,6 +874,18 @@ func _interact_with_camp_station() -> void:
 			hud.show_expedition_catalog(ZONE_LEVEL_CATALOG_SCRIPT.get_zones())
 		"discovery_map":
 			hud.show_discovery_journal(world.get_discovery_catalog(), world.get_discovered_ids())
+		"market":
+			hud.show_camp_service(
+				"MERCADO DEL CAMPAMENTO",
+				"El puesto de suministros ya está abierto como punto de encuentro. El comercio con inventario y precios llegará en una actualización posterior.",
+				["Suministros: hierbas medicinales y objetos de expedición.", "Intercambios: sistema económico pendiente de implementación.", "Exploración: los recuerdos y puntos encontrados se conservan en tu perfil."]
+			)
+		"workshop":
+			hud.show_camp_service(
+				"TALLER DE HERRAMIENTAS",
+				"Este taller será el centro de fabricación y mejoras del equipo.",
+				["Fabricación: recetas y materiales por descubrir.", "Mejoras: herramientas y equipo para nuevas regiones.", "Cooperación: algunas mejoras requerirán materiales encontrados entre ambos jugadores."]
+			)
 
 func _restore_world_discoveries(discovery_ids: Array[String]) -> void:
 	for discovery_id: String in discovery_ids:
