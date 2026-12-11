@@ -7,6 +7,7 @@ signal return_to_menu_requested
 signal use_healing_item_requested
 signal camera_look_changed(delta: Vector2)
 signal camp_interaction_requested
+signal expedition_selected(level_id: String)
 
 const JOYSTICK_SCRIPT = preload("res://scripts/ui/virtual_joystick.gd")
 const NATIVE_JOYSTICK_SIZE := 210.0
@@ -695,6 +696,13 @@ func _add_camp_panel_label(text_value: String, font_size: int = 13, color: Color
 	_camp_panel_content.add_child(label)
 	return label
 
+func set_level_title(title_text: String) -> void:
+	if is_instance_valid(_status_label):
+		_status_label.text = "JUNTOS · " + title_text.to_upper()
+
+func _emit_expedition_selected(level_id: String) -> void:
+	expedition_selected.emit(level_id)
+
 func show_expedition_catalog(zones: Array[Dictionary]) -> void:
 	var total_slots := 0
 	var planned_slots := 0
@@ -722,8 +730,22 @@ func show_expedition_catalog(zones: Array[Dictionary]) -> void:
 			var status := String(level.get("status", "planned"))
 			var status_text := "DISPONIBLE" if status == "available" else "EN PREPARACIÓN"
 			var status_color := Color("#9fe1ba") if status == "available" else Color("#abb8bb")
-			_add_camp_panel_label("%s  ·  %s" % [String(level.get("title", "Expedición")), status_text], 13, status_color, true)
+			var level_title := String(level.get("title", "Expedición"))
+			_add_camp_panel_label("%s  ·  %s" % [level_title, status_text], 13, status_color, true)
 			_add_camp_panel_label(String(level.get("description", "")), 11, Color("#b8c9c7"))
+			if status == "available":
+				var level_id := String(level.get("id", ""))
+				if not level_id.is_empty():
+					var play_button := Button.new()
+					play_button.name = "ExpeditionButton_%s" % level_id
+					play_button.text = "JUGAR · %s" % level_title.to_upper()
+					play_button.custom_minimum_size.y = 42.0
+					play_button.add_theme_font_size_override("font_size", 11)
+					play_button.add_theme_color_override("font_color", Color("#fff1d2"))
+					play_button.add_theme_stylebox_override("normal", _hud_button_style())
+					play_button.add_theme_stylebox_override("hover", _hud_button_style(true))
+					play_button.pressed.connect(_emit_expedition_selected.bind(level_id))
+					_camp_panel_content.add_child(play_button)
 
 
 func show_camp_service(title_text: String, description: String, service_lines: Array[String]) -> void:
