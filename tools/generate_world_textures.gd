@@ -14,15 +14,15 @@ func _initialize() -> void:
 	var generated := [
 		{
 			"key": "ground",
-			"color": Color("#d4c9ad"),
-			"seed": 20261209,
-			"contrast": 0.42
+			"color": Color("#977b56"),
+			"seed": 20261230,
+			"contrast": 0.68
 		},
 		{
 			"key": "path",
-			"color": Color("#c9ac7e"),
-			"seed": 20261211,
-			"contrast": 0.36
+			"color": Color("#b49a70"),
+			"seed": 20261231,
+			"contrast": 0.52
 		},
 		{
 			"key": "forest_floor",
