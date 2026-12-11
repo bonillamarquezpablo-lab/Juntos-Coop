@@ -298,4 +298,6 @@ func complete_level(
 
 func clear_level_progress(level_id: String = DEFAULT_LEVEL_ID) -> void:
 	_levels.erase(level_id)
+	if _last_played_level_id == level_id:
+		_last_played_level_id = DEFAULT_LEVEL_ID
 	save_profile()
