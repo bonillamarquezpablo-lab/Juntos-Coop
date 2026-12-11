@@ -630,8 +630,12 @@ func _on_peer_disconnected(peer_id: int) -> void:
 		# to the same solo-recovery rules and tell it to unlock the gate locally.
 		if players.size() == 1:
 			_enable_solo_recovery_mode()
-			if NetworkSession.is_active():
-				rpc("apply_solo_recovery_state")
+			# Clients may initiate graceful shutdown at nearly the same time.
+			# Only send recovery state to peers whose transport is still open.
+			for remaining_peer_value: Variant in multiplayer.get_peers():
+				var remaining_peer_id := int(remaining_peer_value)
+				if NetworkSession.can_send_to_peer(remaining_peer_id):
+					rpc_id(remaining_peer_id, "apply_solo_recovery_state")
 	elif players.size() <= 1 and is_instance_valid(local_player):
 		_enable_solo_recovery_mode()
 
