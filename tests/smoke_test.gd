@@ -253,6 +253,7 @@ func _run_tests() -> void:
 	_expect(int(world.call("get_visible_hearts")) == 3, "Restablecer una sesión debe recuperar todos los coleccionables.")
 	_expect(is_instance_valid(world.get("moving_bar")), "El obstáculo móvil debe existir.")
 	var moving_bar_body := world.get("moving_bar") as AnimatableBody3D
+	world.set("_obstacle_phase", 0.0)
 	var initial_swing_rotation := moving_bar_body.rotation.z
 	world.call("_physics_process", 0.1)
 	_expect(absf(moving_bar_body.rotation.z - initial_swing_rotation) > 0.01, "La barra debe oscilar en un arco vertical visible y no girar solo en horizontal.")
