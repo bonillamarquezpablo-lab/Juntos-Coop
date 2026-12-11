@@ -284,7 +284,15 @@ func _run_tests() -> void:
 	_expect(world.get_node_or_null("CampMissionLodge/BuildingCollision") is StaticBody3D, "La casa de expediciones debe ser una estructura física.")
 	_expect(world.get_node_or_null("CampWorkshop/BuildingCollision") is StaticBody3D, "El taller debe tener paredes con colisión.")
 	_expect(world.get_node_or_null("CampMarketStall/MarketCollision") is StaticBody3D, "El puesto de mercado debe bloquear sus postes físicos.")
-	_expect(world.get_node_or_null("CampMissionLodge/BuildingSignText") is Label3D, "La casa de expediciones debe tener un rótulo legible.")
+	var lodge_sign := world.get_node_or_null("CampMissionLodge/BuildingSignText") as Label3D
+	_expect(is_instance_valid(lodge_sign), "La casa de expediciones debe tener un rótulo legible.")
+	if is_instance_valid(lodge_sign):
+		_expect(lodge_sign.position.z > 3.89, "El texto de la casa debe estar delante de la tabla y no oculto por ella.")
+		_expect(lodge_sign.text.contains("\\n"), "El rótulo largo de la casa debe distribuirse en dos líneas.")
+	var expedition_sign := world.get_node_or_null("CampStation_expedition_board/StationTitle") as Label3D
+	_expect(is_instance_valid(expedition_sign), "El tablón de expediciones debe tener un rótulo visible.")
+	if is_instance_valid(expedition_sign):
+		_expect(expedition_sign.font_size <= 24, "Los rótulos largos de estaciones deben adaptar el tamaño de letra al panel.")
 	_expect(world.get_node_or_null("CampMarketStall/MarketSign") is Label3D, "El mercado debe estar identificado visualmente.")
 	_expect(world.get_node_or_null("CampPathToLodge") != null and world.get_node_or_null("CampPathToWorkshop") != null and world.get_node_or_null("CampPathToMarket") != null, "Los servicios del campamento deben conectarse mediante senderos visibles.")
 	_expect(world.get_node_or_null("ForestRootBridge/BridgeDeckCollision") is CollisionShape3D, "El puente de raíces debe ser transitable y tener colisión en su tablero.")
@@ -606,6 +614,8 @@ func _run_tests() -> void:
 	_expect(is_instance_valid(quick_actions) and quick_actions.get_child_count() == 2, "La pantalla inicial debe agrupar cooperativo y ajustes en una única fila secundaria.")
 	_expect(initial_menu.find_child("SettingsButton", true, false).text == "⚙", "Los ajustes deben ocupar un acceso compacto, no otro botón principal.")
 	_expect(initial_menu.find_child("HostGameButton", true, false) == null and initial_menu.find_child("JoinLocalButton", true, false) == null, "Las opciones de red no deben saturar la pantalla inicial.")
+	_expect(initial_menu.find_child("MenuLandscape", true, false) is Node2D, "La portada debe incorporar un horizonte visual en lugar de dejar toda la pantalla como un degradado vacío.")
+	_expect(initial_menu.find_child("WorldOverview", true, false) is Label, "La portada debe resumir las cinco regiones y los descubrimientos del mundo.")
 	initial_menu.call("_show_play_options")
 	_expect(initial_menu.find_child("NewGameButton", true, false) is Button, "La pantalla de aventura debe ofrecer nueva partida.")
 	initial_menu.call("_show_multiplayer_options")
@@ -648,7 +658,25 @@ func _run_tests() -> void:
 	_expect(is_instance_valid(main.get("hud")), "El modo práctica debe crear el HUD.")
 	var gameplay_hud: GameHUD = main.get("hud") as GameHUD
 	_expect(gameplay_hud.find_child("PerformancePanel", true, false) is PanelContainer, "Las métricas de rendimiento deben aparecer en un panel discreto y legible.")
-	_expect(gameplay_hud.find_child("PerformanceMetrics", true, false) is Label, "El panel de rendimiento debe conservar FPS, tiempos de fotograma y draw calls.")
+	var metrics_label := gameplay_hud.find_child("PerformanceMetrics", true, false) as Label
+	_expect(is_instance_valid(metrics_label), "El panel de rendimiento debe conservar FPS, tiempos de fotograma y draw calls.")
+	var metrics_panel := gameplay_hud.find_child("PerformancePanel", true, false) as PanelContainer
+	if is_instance_valid(metrics_panel):
+		_expect(metrics_panel.custom_minimum_size.x <= 440.0, "El panel técnico debe ocupar menos espacio horizontal durante la partida.")
+	gameplay_hud.update_metrics({
+		"fps": 60,
+		"frame_ms_avg": 16.7,
+		"frame_ms_p95": 17.1,
+		"frame_ms_p99": 18.2,
+		"frame_ms_max": 21.0,
+		"draw_calls": 189,
+		"render_objects": 210,
+		"render_primitives": 84000,
+		"static_memory_mb": 117.0
+	}, 1, 0)
+	if is_instance_valid(metrics_label):
+		_expect(metrics_label.text.length() < 55, "La línea de rendimiento debe ser compacta para no tapar el escenario.")
+		_expect(metrics_label.tooltip_text.contains("P99"), "El detalle de P99 debe seguir disponible sin ocupar permanentemente el HUD.")
 	_expect(gameplay_hud.find_child("HealthBar", true, false) is ProgressBar, "El HUD debe mostrar la vida del personaje.")
 	_expect(gameplay_hud.find_child("UseHerbButton", true, false) is Button, "El inventario debe ofrecer el uso de hierbas medicinales cuando estén disponibles.")
 	_expect(gameplay_hud.find_child("ScoreDisplay", true, false) is Label, "El HUD debe mostrar los puntos recogidos durante la partida.")
