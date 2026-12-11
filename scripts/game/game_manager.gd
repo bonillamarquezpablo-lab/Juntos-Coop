@@ -1088,6 +1088,7 @@ func _restore_menu(message: String) -> void:
 	hud = null
 	_game_started = false
 	_run_timer_started = false
+	_nearby_camp_station_id = ""
 	is_solo_mode = false
 	_gate_open = false
 	_collected_hearts.clear()
