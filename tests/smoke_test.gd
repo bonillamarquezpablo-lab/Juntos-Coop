@@ -279,7 +279,8 @@ func _run_tests() -> void:
 	var gate_header_mesh := gate_header.get_child(0) as MeshInstance3D if is_instance_valid(gate_header) else null
 	var gate_header_box := gate_header_mesh.mesh as BoxMesh if is_instance_valid(gate_header_mesh) else null
 	_expect(is_instance_valid(gate_header_box) and gate_header_box.size.x <= 5.0 and gate_header_box.size.y <= 0.7, "El rótulo de la puerta debe ser compacto y no parecer una plancha flotante.")
-	_expect(world.find_child("JUNTOS", true, false) == null or world.find_child("PUERTA COOPERATIVA", true, false) is Label3D, "La puerta debe conservar un rótulo legible integrado en el acceso.")
+	var gate_header_title := gate_header.get_node_or_null("GateHeaderTitle") as Label3D if is_instance_valid(gate_header) else null
+	_expect(is_instance_valid(gate_header_title) and gate_header_title.text == "JUNTOS", "El título JUNTOS debe estar integrado en el rótulo de la puerta.")
 	_expect(world.get_node_or_null("FinishTrigger") is Area3D, "La meta debe tener una zona física de llegada, no solo una línea decorativa.")
 	var item_pickups: Dictionary = world.get("item_pickups")
 	_expect(item_pickups.size() == 2, "El recorrido debe crear una hierba medicinal y una llave antigua.")
