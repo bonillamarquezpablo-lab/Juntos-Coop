@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.8.32 Android — Culling espacial y resolución nativa (build 51)
+- Divide los grandes grupos MultiMesh del bosque (troncos, copas y sotobosque) y las rocas de las estribaciones en celdas espaciales de 192 m. Cada grupo conserva su malla, transformaciones, colores y cantidad de instancias, pero obtiene límites de visibilidad propios para permitir el descarte de zonas fuera de cámara.
+- Conserva las 480 copas principales, 960 grupos de copa complementarios, 720 plantas de sotobosque, 480 colisiones de tronco y 160 rocas de montaña; las pruebas verifican los recuentos completos después de dividir los grupos.
+- Elimina la reducción automática de resolución 3D: el renderizado permanece al 100 % de resolución nativa. Las caídas de FPS deben resolverse mediante optimización de escena/renderizado, no difuminando la imagen.
+- Amplía la telemetría de juego para distinguir tiempo de CPU, física, llamadas de dibujo, primitivas, pares de colisión y memoria de vídeo/texturas/buffers.
+- Añade regresiones para garantizar la conservación del contenido, el particionado por zonas, la resolución nativa y la disponibilidad de las nuevas métricas.
+- La CI valida código y recuentos, pero la mejora de FPS debe confirmarse en móviles físicos mediante recorridos idénticos y sesiones térmicas; no se declara un aumento de FPS sin esas mediciones.
+
 ## 0.8.31 Android — Campamento habitable y primeros hitos del bosque (build 50)
 - Amplía el Campamento Central con una casa de expediciones, un taller de herramientas y un puesto de mercado, conservando las tiendas, el refugio, la hoguera, los tablones y el mapa de recuerdos existentes.
 - Los edificios tienen paredes físicas separadas y una entrada abierta; techos, rótulos, ventanas y toldos son visuales para mantener el coste de física contenido.
