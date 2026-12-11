@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.8.29 Android — Mundo vivo, puerta legible y cámara dinámica (build 48)
+- Sustituye el gran panel marrón sin contenido sobre la puerta por un rótulo compacto de madera, con remates y el título JUNTOS integrado en el propio marco.
+- Añade movimiento de viento a las copas de árboles frondosos, coníferas y roble antiguo mediante un shader compartido en GPU. Mantiene MultiMesh, densidad, geometría, colisiones y sombras existentes, sin añadir nodos por árbol ni trabajo de animación por CPU.
+- Corrige la lectura del obstáculo móvil: ahora oscila en un arco vertical de péndulo, con una variación lateral pequeña, en lugar de girar principalmente sobre el suelo.
+- Añade una respuesta de cámara ligada a la velocidad: el campo de visión pasa suavemente de 58° en reposo a 61,5° al correr, sin cambiar la posición ni la distancia de seguimiento.
+- La pantalla de victoria indica expresamente que los recuerdos que faltan son opcionales; completar el recorrido no exige recoger los tres.
+- Añade regresiones para el rótulo de la puerta, el shader de viento por instancia, la oscilación vertical, el campo de visión por velocidad y el texto de victoria.
+- No modifica la apariencia, la geometría ni el rig del personaje; no reduce densidad visual, calidad gráfica, regiones, obstáculos, controles ni funciones cooperativas.
+
 ## 0.8.28 Android — Terreno, vegetación, puerta cooperativa y resultados (build 47)
 - Diferencia el camino principal del terreno exterior: MainPath utiliza la textura propia del sendero, mientras que el suelo del mundo aumenta el tiling para mostrar detalle a una escala más natural.
 - Añade una textura procedural de piedra para los bloques y obstáculos del recorrido, con filtrado anisotrópico.
