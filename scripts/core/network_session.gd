@@ -160,6 +160,14 @@ func is_online_server() -> bool:
 func is_online_client() -> bool:
 	return _mode == &"online_client"
 
+func can_send_to_peer(peer_id: int) -> bool:
+	if not is_active() or not multiplayer.is_server() or not multiplayer.get_peers().has(peer_id):
+		return false
+	if _peer is WebSocketMultiplayerPeer:
+		var websocket_peer := (_peer as WebSocketMultiplayerPeer).get_peer(peer_id)
+		return websocket_peer != null and websocket_peer.get_ready_state() == WebSocketPeer.STATE_OPEN
+	return true
+
 func is_lan_client() -> bool:
 	return _mode == &"lan_client"
 
