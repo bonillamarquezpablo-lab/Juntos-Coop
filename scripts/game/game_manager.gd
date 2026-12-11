@@ -818,6 +818,8 @@ func _start_level_from_catalog(level_id: String) -> void:
 func apply_level_transition(level_id: String) -> void:
 	if level_id not in [DEFAULT_LEVEL_ID, "forest_root_bridge"]:
 		return
+	if not _dedicated_server and _run_timer_started and not _victory_reached:
+		GameProfile.save_elapsed_seconds(_run_elapsed_seconds, _active_level_id)
 	_active_level_id = level_id
 	if not _dedicated_server:
 		GameProfile.begin_new_run(_active_level_id)
@@ -851,6 +853,7 @@ func apply_level_transition(level_id: String) -> void:
 		player.velocity = Vector3.ZERO
 		player.global_position = _current_checkpoint_position + Vector3(side, 0.0, 0.0)
 		player.set_checkpoint(_current_checkpoint_position)
+	_nearby_camp_station_id = ""
 	if is_instance_valid(hud):
 		hud.close_camp_panel()
 		hud.clear_camp_interaction()
