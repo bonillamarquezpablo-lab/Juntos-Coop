@@ -5,7 +5,7 @@ const PERFORMANCE_MONITOR_SCRIPT = preload("res://scripts/core/performance_monit
 const ADAPTIVE_RENDER_QUALITY_SCRIPT = preload("res://scripts/core/adaptive_render_quality.gd")
 const ZONE_LEVEL_CATALOG_SCRIPT = preload("res://scripts/core/zone_level_catalog.gd")
 const MAX_PLAYERS: int = 2
-const DEFAULT_LEVEL_ID: String = "forest_trial_01"
+const LEVEL_ID: String = "forest_trial_01"
 const CAMERA_COLLISION_INTERVAL: float = 1.0 / 30.0
 const CAMERA_CLEARANCE_RADIUS: float = 0.22
 const DEFAULT_CHECKPOINT_POSITION: Vector3 = Vector3(0.0, 0.0, 2.0)
@@ -22,7 +22,6 @@ var hud: GameHUD
 var performance_monitor: PerformanceMonitor
 var adaptive_render_quality: AdaptiveRenderQuality
 var is_solo_mode: bool = false
-var _active_level_id: String = DEFAULT_LEVEL_ID
 var _game_started: bool = false
 var _dedicated_server: bool = false
 var _gate_open: bool = false
@@ -109,7 +108,7 @@ func _process(delta: float) -> void:
 			_elapsed_save_timer += delta
 			if _elapsed_save_timer >= 10.0:
 				_elapsed_save_timer = 0.0
-				GameProfile.save_elapsed_seconds(_run_elapsed_seconds, _active_level_id)
+				GameProfile.save_elapsed_seconds(_run_elapsed_seconds, LEVEL_ID)
 	if not _game_started:
 		return
 	if not _dedicated_server and not is_instance_valid(local_player):
@@ -180,7 +179,7 @@ func _process(delta: float) -> void:
 			_metric_timer = 0.0
 			var snapshot: Dictionary = performance_monitor.get_snapshot()
 			hud.update_metrics(snapshot, players.size(), _collected_hearts.size())
-			var progress: Dictionary = GameProfile.get_level_progress(_active_level_id)
+			var progress: Dictionary = GameProfile.get_level_progress(LEVEL_ID)
 			hud.update_run_status(_run_elapsed_seconds, _current_checkpoint_id, _collected_hearts.size(), float(progress.get("best_time_seconds", 0.0)), _score_points)
 
 func _physics_process(_delta: float) -> void:
@@ -352,51 +351,43 @@ func _connect_network_signals() -> void:
 	NetworkSession.status_changed.connect(_on_network_status_changed)
 
 func _start_solo() -> void:
-	_active_level_id = DEFAULT_LEVEL_ID
-	GameProfile.begin_new_run(_active_level_id)
+	GameProfile.begin_new_run(LEVEL_ID)
 	_start_solo_from_profile(false)
 
 func _continue_solo() -> void:
-	_active_level_id = GameProfile.get_resumable_level_id()
-	if _active_level_id.is_empty() or not GameProfile.has_saved_run(_active_level_id):
+	if not GameProfile.has_saved_run(LEVEL_ID):
 		_start_solo()
 		return
 	_start_solo_from_profile(true)
 
 func _start_solo_from_profile(resume_saved_run: bool) -> void:
 	NetworkSession.shutdown(false)
-	world.set_active_level(_active_level_id)
 	is_solo_mode = true
 	players.clear()
 	_collected_hearts.clear()
 	_collected_pickups.clear()
 	_collected_score_pickups.clear()
-	_score_points = GameProfile.get_score_points(_active_level_id) if resume_saved_run else 0
+	_score_points = GameProfile.get_score_points(LEVEL_ID) if resume_saved_run else 0
 	_gate_open = true
 	_victory_reached = false
-	_current_checkpoint_id = GameProfile.get_checkpoint_id(_active_level_id)
-	_current_checkpoint_position = (
-		GameProfile.get_checkpoint_position(_active_level_id)
-		if _current_checkpoint_id > 0
-		else world.get_level_spawn_position(_active_level_id)
-	)
-	_run_elapsed_seconds = GameProfile.get_elapsed_seconds(_active_level_id) if resume_saved_run else 0.0
+	_current_checkpoint_id = GameProfile.get_checkpoint_id(LEVEL_ID)
+	_current_checkpoint_position = GameProfile.get_checkpoint_position(LEVEL_ID)
+	_run_elapsed_seconds = GameProfile.get_elapsed_seconds(LEVEL_ID) if resume_saved_run else 0.0
 	_elapsed_save_timer = 0.0
 	_run_timer_started = true
 	if resume_saved_run:
-		for collectible_id: int in GameProfile.get_collected_ids(_active_level_id):
+		for collectible_id: int in GameProfile.get_collected_ids(LEVEL_ID):
 			_collected_hearts[collectible_id] = true
-		for pickup_id: int in GameProfile.get_collected_pickup_ids(_active_level_id):
+		for pickup_id: int in GameProfile.get_collected_pickup_ids(LEVEL_ID):
 			_collected_pickups[pickup_id] = true
-		for score_pickup_id: int in GameProfile.get_collected_score_pickup_ids(_active_level_id):
+		for score_pickup_id: int in GameProfile.get_collected_score_pickup_ids(LEVEL_ID):
 			_collected_score_pickups[score_pickup_id] = true
 	InventoryService.clear()
 	if resume_saved_run:
-		InventoryService.restore(GameProfile.get_inventory_snapshot(_active_level_id))
+		InventoryService.restore(GameProfile.get_inventory_snapshot(LEVEL_ID))
 	InventoryService.set_count(&"memory_fragment", _collected_hearts.size())
 	ObjectiveTracker.begin_level(false, world.HEART_POSITIONS.size())
 	ObjectiveTracker.restore_progress(_collected_hearts.size(), true, false)
-	_apply_level_objective_text()
 	world.reset_collectibles()
 	world.reset_item_pickups()
 	world.reset_score_pickups()
@@ -417,13 +408,11 @@ func _start_solo_from_profile(resume_saved_run: bool) -> void:
 	_start_game_ui(status)
 
 func _start_host() -> void:
-	_active_level_id = DEFAULT_LEVEL_ID
-	world.set_active_level(_active_level_id)
 	var result: Error = NetworkSession.start_host()
 	if result != OK:
 		menu.show_status("No se pudo crear la partida. Prueba de nuevo.")
 		return
-	GameProfile.begin_new_run(_active_level_id)
+	GameProfile.begin_new_run(LEVEL_ID)
 	is_solo_mode = false
 	players.clear()
 	_collected_hearts.clear()
@@ -466,9 +455,7 @@ func _join_online(server_url: String, room_code: String) -> void:
 		menu.show_status("Conectando al servidor online y validando el código…")
 
 func _on_connected_to_server() -> void:
-	_active_level_id = DEFAULT_LEVEL_ID
-	world.set_active_level(_active_level_id)
-	GameProfile.begin_new_run(_active_level_id)
+	GameProfile.begin_new_run(LEVEL_ID)
 	_current_checkpoint_id = 0
 	_current_checkpoint_position = DEFAULT_CHECKPOINT_POSITION
 	_run_elapsed_seconds = 0.0
@@ -527,7 +514,7 @@ func _send_game_snapshot(peer_id: int) -> void:
 	var discovered_locations := PackedStringArray()
 	for discovery_id: Variant in _discovered_locations.keys():
 		discovered_locations.append(String(discovery_id))
-	rpc_id(peer_id, "apply_game_snapshot", _gate_open, collected, _victory_reached, _current_checkpoint_id, _current_checkpoint_position, _run_elapsed_seconds, collected_pickups, InventoryService.get_inventory(), _score_points, collected_score_pickups, discovered_locations, _active_level_id)
+	rpc_id(peer_id, "apply_game_snapshot", _gate_open, collected, _victory_reached, _current_checkpoint_id, _current_checkpoint_position, _run_elapsed_seconds, collected_pickups, InventoryService.get_inventory(), _score_points, collected_score_pickups, discovered_locations)
 
 @rpc("authority", "call_remote", "reliable")
 func apply_game_snapshot(
@@ -541,26 +528,19 @@ func apply_game_snapshot(
 	inventory_snapshot: Dictionary = {},
 	score_points: int = 0,
 	collected_score_pickups: PackedInt32Array = PackedInt32Array(),
-	discovered_locations: PackedStringArray = PackedStringArray(),
-	active_level_id: String = DEFAULT_LEVEL_ID
+	discovered_locations: PackedStringArray = PackedStringArray()
 ) -> void:
-	var requested_level := String(active_level_id)
-	_active_level_id = requested_level if requested_level in [DEFAULT_LEVEL_ID, "forest_root_bridge"] else DEFAULT_LEVEL_ID
-	world.set_active_level(_active_level_id)
 	_gate_open = gate_is_open
-	ObjectiveTracker.begin_level(not is_solo_mode, world.HEART_POSITIONS.size())
-	_apply_level_objective_text()
+	if ObjectiveTracker.get_objectives().is_empty():
+		ObjectiveTracker.begin_level(not is_solo_mode, world.HEART_POSITIONS.size())
 	_current_checkpoint_id = checkpoint_id
-	_current_checkpoint_position = checkpoint_position if checkpoint_id > 0 else world.get_level_spawn_position(_active_level_id)
+	_current_checkpoint_position = checkpoint_position
 	_run_elapsed_seconds = maxf(elapsed_seconds, 0.0)
 	_victory_reached = victory_reached
 	_run_timer_started = true
 	world.set_active_checkpoint(checkpoint_id)
-	world.set_gate_open(gate_is_open)
 	if not _dedicated_server:
-		if GameProfile.get_resumable_level_id() != _active_level_id:
-			GameProfile.begin_new_run(_active_level_id)
-		GameProfile.record_checkpoint(checkpoint_id, _current_checkpoint_position, _active_level_id)
+		GameProfile.record_checkpoint(checkpoint_id, checkpoint_position, LEVEL_ID)
 	world.set_gate_open(gate_is_open)
 	world.reset_collectibles()
 	world.reset_item_pickups()
@@ -573,12 +553,12 @@ func apply_game_snapshot(
 		_collected_hearts[heart_id] = true
 		world.set_heart_collected(heart_id)
 		if not _dedicated_server:
-			GameProfile.record_collectible(heart_id, _active_level_id)
+			GameProfile.record_collectible(heart_id, LEVEL_ID)
 	for pickup_id: int in collected_pickups:
 		_collected_pickups[pickup_id] = true
 		world.set_item_collected(pickup_id)
 		if not _dedicated_server:
-			GameProfile.record_item_pickup(pickup_id, _active_level_id)
+			GameProfile.record_item_pickup(pickup_id, LEVEL_ID)
 	for pickup_id: int in collected_score_pickups:
 		_collected_score_pickups[pickup_id] = true
 		world.set_score_pickup_collected(pickup_id)
@@ -587,19 +567,19 @@ func apply_game_snapshot(
 		restored_discovery_ids.append(discovery_id)
 	_restore_world_discoveries(restored_discovery_ids)
 	if not _dedicated_server:
-		GameProfile.restore_score_state(_score_points, _score_pickup_ids_as_array(), _active_level_id)
+		GameProfile.restore_score_state(_score_points, _score_pickup_ids_as_array(), LEVEL_ID)
 	InventoryService.restore(inventory_snapshot)
 	InventoryService.set_count(&"memory_fragment", _collected_hearts.size())
 	if not _dedicated_server:
 		for item_key: Variant in InventoryService.get_inventory().keys():
-			GameProfile.set_inventory_item_count(StringName(String(item_key)), InventoryService.get_count(StringName(String(item_key))), _active_level_id)
+			GameProfile.set_inventory_item_count(StringName(String(item_key)), InventoryService.get_count(StringName(String(item_key))), LEVEL_ID)
 	ObjectiveTracker.restore_progress(_collected_hearts.size(), gate_is_open, victory_reached)
 	for player_value in players.values():
 		if is_instance_valid(player_value):
 			(player_value as PlayerAvatar).set_checkpoint(checkpoint_position)
 	if is_instance_valid(hud):
 		if victory_reached:
-			var progress: Dictionary = GameProfile.get_level_progress(_active_level_id)
+			var progress: Dictionary = GameProfile.get_level_progress(LEVEL_ID)
 			var best_time := float(progress.get("best_time_seconds", _run_elapsed_seconds))
 			var collected_count := _collected_hearts.size()
 			var rank := "ORO" if collected_count >= 3 and _run_elapsed_seconds <= 180.0 else "PLATA" if collected_count >= 2 else "BRONCE"
@@ -764,112 +744,16 @@ func _start_game_ui(status: String) -> void:
 	hud.camera_look_changed.connect(_on_camera_look_changed)
 	hud.use_healing_item_requested.connect(_use_healing_item)
 	hud.camp_interaction_requested.connect(_interact_with_camp_station)
-	hud.expedition_selected.connect(_start_level_from_catalog)
-	hud.set_level_title(_active_level_title())
 	hud.update_exploration(world.get_discovered_count(), world.get_discovery_total())
 	var objective_summary := ObjectiveTracker.get_active_summary()
 	hud.set_network_status(status + ("\n" + objective_summary if not objective_summary.is_empty() else ""))
 	call_deferred("_find_local_player")
 
-func _active_level_title() -> String:
-	if _active_level_id == "forest_root_bridge":
-		return "NIVEL 02 · EL PUENTE DE RAÍCES"
-	return "NIVEL 01 · EL PRIMER ENCUENTRO"
-
-func _apply_level_objective_text() -> void:
-	if _active_level_id == "forest_root_bridge":
-		ObjectiveTracker.set_completed(&"activate_gate", true)
-		ObjectiveTracker.set_objective_copy(
-			&"collect_memories",
-			"Reúne los recuerdos",
-			"Recupera los tres recuerdos repartidos entre el sendero, el puente y el manantial."
-		)
-		ObjectiveTracker.set_objective_copy(
-			&"reach_finish",
-			"Despierta el manantial",
-			"Alcanza el arco del manantial oculto y completa la expedición."
-		)
-
-func _start_level_from_catalog(level_id: String) -> void:
-	if NetworkSession.is_active() and not multiplayer.is_server():
-		if is_instance_valid(hud):
-			hud.set_network_status("Solo el anfitrión puede iniciar otra expedición.")
-		return
-	var selected_level: Dictionary = {}
-	for zone: Dictionary in ZONE_LEVEL_CATALOG_SCRIPT.get_zones():
-		for level_value: Variant in zone.get("levels", []):
-			if typeof(level_value) == TYPE_DICTIONARY:
-				var candidate: Dictionary = level_value
-				if String(candidate.get("id", "")) == level_id:
-					selected_level = candidate
-					break
-		if not selected_level.is_empty():
-			break
-	if String(selected_level.get("status", "")) != "available" or String(selected_level.get("scene", "")) != "res://scenes/main.tscn":
-		if is_instance_valid(hud):
-			hud.set_network_status("Esta expedición todavía está en preparación.")
-		return
-	if NetworkSession.is_active():
-		rpc("apply_level_transition", level_id)
-	else:
-		apply_level_transition(level_id)
-
-@rpc("authority", "call_local", "reliable")
-func apply_level_transition(level_id: String) -> void:
-	if level_id not in [DEFAULT_LEVEL_ID, "forest_root_bridge"]:
-		return
-	if _victory_reached:
-		_victory_reached = false
-	_active_level_id = level_id
-	if not _dedicated_server:
-		GameProfile.begin_new_run(_active_level_id)
-	world.set_active_level(_active_level_id)
-	_run_elapsed_seconds = 0.0
-	_elapsed_save_timer = 0.0
-	_run_timer_started = true
-	_victory_reached = false
-	_collected_hearts.clear()
-	_collected_pickups.clear()
-	_collected_score_pickups.clear()
-	_score_points = 0
-	InventoryService.clear()
-	_current_checkpoint_id = 0
-	_current_checkpoint_position = world.get_level_spawn_position(_active_level_id)
-	world.reset_collectibles()
-	world.reset_item_pickups()
-	world.reset_score_pickups()
-	world.set_active_checkpoint(0)
-	_gate_open = true
-	world.set_gate_open(true)
-	ObjectiveTracker.begin_level(not is_solo_mode, world.HEART_POSITIONS.size())
-	_apply_level_objective_text()
-	var peer_ids: Array = players.keys()
-	peer_ids.sort()
-	for player_index: int in range(peer_ids.size()):
-		var player := players[peer_ids[player_index]] as PlayerAvatar
-		if not is_instance_valid(player):
-			continue
-		var side := -1.6 if player_index == 0 else 1.6
-		player.velocity = Vector3.ZERO
-		player.global_position = _current_checkpoint_position + Vector3(side, 0.0, 0.0)
-		player.set_checkpoint(_current_checkpoint_position)
-	if is_instance_valid(hud):
-		hud.close_camp_panel()
-		hud.clear_camp_interaction()
-		hud.set_level_title(_active_level_title())
-		hud.update_score(0)
-		hud.update_inventory(InventoryService.get_inventory())
-		hud.update_exploration(world.get_discovered_count(), world.get_discovery_total())
-		hud.set_network_status(ObjectiveTracker.get_active_summary())
-		hud.update_run_status(0.0, 0, 0, float(GameProfile.get_level_progress(_active_level_id).get("best_time_seconds", 0.0)), 0)
-	if is_instance_valid(local_player):
-		call_deferred("_find_local_player")
-
 func _on_pause_toggled(is_paused: bool) -> void:
 	if is_instance_valid(adaptive_render_quality):
 		adaptive_render_quality.set_active(not is_paused)
 	if is_paused and _game_started and not _victory_reached:
-		GameProfile.save_elapsed_seconds(_run_elapsed_seconds, _active_level_id)
+		GameProfile.save_elapsed_seconds(_run_elapsed_seconds, LEVEL_ID)
 
 func _get_local_peer_id() -> int:
 	return multiplayer.get_unique_id() if NetworkSession.is_active() else 1
@@ -932,7 +816,7 @@ func apply_checkpoint(checkpoint_id: int, respawn_position: Vector3) -> void:
 	AudioManager.play_checkpoint()
 	world.set_active_checkpoint(checkpoint_id)
 	if not _dedicated_server:
-		GameProfile.record_checkpoint(checkpoint_id, respawn_position, _active_level_id)
+		GameProfile.record_checkpoint(checkpoint_id, respawn_position, LEVEL_ID)
 	for player_value in players.values():
 		if is_instance_valid(player_value):
 			(player_value as PlayerAvatar).set_checkpoint(respawn_position)
@@ -956,7 +840,7 @@ func _use_healing_item() -> void:
 		return
 	InventoryService.remove_item(&"healing_herb", 1)
 	local_player.heal(40)
-	GameProfile.set_inventory_item_count(&"healing_herb", InventoryService.get_count(&"healing_herb"), _active_level_id)
+	GameProfile.set_inventory_item_count(&"healing_herb", InventoryService.get_count(&"healing_herb"), LEVEL_ID)
 	if is_instance_valid(hud):
 		hud.update_inventory(InventoryService.get_inventory())
 
@@ -1059,7 +943,7 @@ func apply_score_pickup(pickup_id: int, score_value: int) -> void:
 	world.set_score_pickup_collected(pickup_id)
 	AudioManager.play_pickup()
 	if not _dedicated_server:
-		GameProfile.record_score_pickup(pickup_id, clampi(score_value, 1, 1000), _active_level_id)
+		GameProfile.record_score_pickup(pickup_id, clampi(score_value, 1, 1000), LEVEL_ID)
 	if is_instance_valid(hud):
 		hud.update_score(_score_points)
 
@@ -1089,8 +973,8 @@ func apply_item_collected(item_id: StringName, pickup_id: int) -> void:
 	InventoryService.add_item(item_id, 1)
 	AudioManager.play_pickup()
 	if not _dedicated_server:
-		GameProfile.set_inventory_item_count(item_id, InventoryService.get_count(item_id), _active_level_id)
-		GameProfile.record_item_pickup(pickup_id, _active_level_id)
+		GameProfile.set_inventory_item_count(item_id, InventoryService.get_count(item_id), LEVEL_ID)
+		GameProfile.record_item_pickup(pickup_id, LEVEL_ID)
 	if is_instance_valid(hud):
 		hud.update_inventory(InventoryService.get_inventory())
 
@@ -1182,8 +1066,8 @@ func apply_heart_collected(heart_index: int) -> void:
 	InventoryService.add_item(&"memory_fragment", 1)
 	ObjectiveTracker.set_progress(&"collect_memories", _collected_hearts.size())
 	if not _dedicated_server:
-		GameProfile.record_collectible(heart_index, _active_level_id)
-		GameProfile.set_inventory_item_count(&"memory_fragment", InventoryService.get_count(&"memory_fragment"), _active_level_id)
+		GameProfile.record_collectible(heart_index, LEVEL_ID)
+		GameProfile.set_inventory_item_count(&"memory_fragment", InventoryService.get_count(&"memory_fragment"), LEVEL_ID)
 	if is_instance_valid(hud):
 		hud.set_objective(ObjectiveTracker.get_active_summary())
 		hud.update_inventory(InventoryService.get_inventory())
@@ -1199,7 +1083,7 @@ func apply_victory(elapsed_seconds: float = -1.0, collected_count: int = -1) -> 
 	var final_collectibles := _collected_hearts.size() if collected_count < 0 else collected_count
 	var best_time := final_time
 	if not _dedicated_server:
-		var progress: Dictionary = GameProfile.complete_level(final_time, final_collectibles, _active_level_id)
+		var progress: Dictionary = GameProfile.complete_level(final_time, final_collectibles, LEVEL_ID)
 		best_time = float(progress.get("best_time_seconds", final_time))
 	var rank := "ORO" if final_collectibles >= 3 and final_time <= 180.0 else "PLATA" if final_collectibles >= 2 else "BRONCE"
 	if is_instance_valid(hud):
@@ -1207,7 +1091,7 @@ func apply_victory(elapsed_seconds: float = -1.0, collected_count: int = -1) -> 
 
 func _restore_menu(message: String) -> void:
 	if _game_started and not _victory_reached and not _dedicated_server:
-		GameProfile.save_elapsed_seconds(_run_elapsed_seconds, _active_level_id)
+		GameProfile.save_elapsed_seconds(_run_elapsed_seconds, LEVEL_ID)
 	get_tree().paused = false
 	if is_instance_valid(adaptive_render_quality):
 		adaptive_render_quality.set_active(false)
