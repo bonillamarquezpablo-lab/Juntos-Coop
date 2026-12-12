@@ -1,5 +1,16 @@
 # Cambios
 
+## 0.8.36 — Mundo abierto y ciclo de expediciones (Android build 55)
+- La aventura nueva comienza en el campamento central, en un modo de exploración libre separado de los estados y medallas de cada expedición.
+- El tablón del campamento pasa a ser el punto de entrada a las misiones: el jugador puede explorar, descubrir las cinco regiones y elegir cuándo iniciar cualquiera de las tres expediciones ya jugables.
+- Al completar una expedición, se guarda su resultado y el jugador recibe dos opciones: continuar explorando desde donde terminó o regresar directamente al campamento.
+- La pantalla de resultado ya no congela la sesión de forma permanente ni obliga a volver al menú; al continuar se restauran joystick, salto, carrera e interacción.
+- El mundo libre oculta la línea y plataforma artificiales de meta y desactiva su sensor para evitar completar repetidamente la prueba inicial mientras se explora.
+- La partida del mundo abierto conserva su propio inventario, puntos, coleccionables, descubrimientos y punto de reaparición; las medallas de las expediciones se guardan por separado.
+- Las sesiones cooperativas, snapshots del servidor y recuperación tras desconexión conservan el modo libre o la expedición activa.
+- No se modifican los modelos, proporciones ni rigs de los personajes; se mantienen los contenidos, regiones y pruebas existentes.
+- Se incorporan regresiones para el inicio en el campamento, el final de expedición, la reactivación de controles y el retorno al mundo sin menú.
+
 ## 0.8.35 — Valle vivo y relieve real (Android build 54)
 - Rehace el entorno de la primera expedición con un campo de altura de malla y colisión estática: laderas laterales, crestas fragmentadas y una elevación montañosa en el horizonte, manteniendo el carril central y sus controles.
 - Añade una segunda línea de 88 árboles con ramas, copas frondosas compuestas y coníferas diferenciadas, agrupadas en MultiMesh para limitar draw calls.
