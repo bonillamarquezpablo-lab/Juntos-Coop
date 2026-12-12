@@ -122,6 +122,10 @@ func _process(delta: float) -> void:
 			if _elapsed_save_timer >= 10.0:
 				_elapsed_save_timer = 0.0
 				GameProfile.save_elapsed_seconds(_run_elapsed_seconds, _active_level_id)
+				if _free_exploration_mode and is_instance_valid(local_player):
+					_current_checkpoint_id = 1
+					_current_checkpoint_position = local_player.global_position
+					GameProfile.save_checkpoint_position(1, _current_checkpoint_position, OPEN_WORLD_LEVEL_ID)
 	if not _game_started:
 		return
 	if not _dedicated_server and not is_instance_valid(local_player):
@@ -934,6 +938,8 @@ func apply_level_transition(level_id: String) -> void:
 		return
 	if not _dedicated_server and _run_timer_started and not _victory_reached:
 		GameProfile.save_elapsed_seconds(_run_elapsed_seconds, _active_level_id)
+		if _free_exploration_mode and is_instance_valid(local_player):
+			GameProfile.save_checkpoint_position(1, local_player.global_position, OPEN_WORLD_LEVEL_ID)
 	_active_level_id = level_id
 	_free_exploration_mode = false
 	_expedition_completed = false
