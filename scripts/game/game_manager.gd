@@ -1422,9 +1422,9 @@ func _enter_open_world_mode(return_to_camp: bool) -> void:
 	_elapsed_save_timer = 0.0
 	ObjectiveTracker.begin_exploration(world.get_discovered_count(), world.get_discovery_total())
 	world.set_active_checkpoint(0)
+	var peer_ids: Array = players.keys()
+	peer_ids.sort()
 	if return_to_camp:
-		var peer_ids: Array = players.keys()
-		peer_ids.sort()
 		for player_index: int in range(peer_ids.size()):
 			var camp_player := players[peer_ids[player_index]] as PlayerAvatar
 			if not is_instance_valid(camp_player):
@@ -1433,12 +1433,16 @@ func _enter_open_world_mode(return_to_camp: bool) -> void:
 			camp_player.velocity = Vector3.ZERO
 			camp_player.global_position = camp_position
 			camp_player.set_checkpoint(camp_position)
+			if player_index == 0:
+				_current_checkpoint_position = camp_position
 	else:
-		for player_value: Variant in players.values():
-			var roaming_player := player_value as PlayerAvatar
+		for peer_value: Variant in peer_ids:
+			var roaming_player := players[int(peer_value)] as PlayerAvatar
 			if is_instance_valid(roaming_player):
 				roaming_player.velocity = Vector3.ZERO
 				roaming_player.set_checkpoint(roaming_player.global_position)
+				if int(peer_value) == int(peer_ids[0]) if not peer_ids.is_empty() else false:
+					_current_checkpoint_position = roaming_player.global_position
 
 	if is_instance_valid(local_player):
 		_current_checkpoint_id = 1
