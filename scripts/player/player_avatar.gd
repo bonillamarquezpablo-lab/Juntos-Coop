@@ -59,6 +59,8 @@ var _remote_last_snapshot_yaw: float = 0.0
 var _remote_snapshot_capture_initialized: bool = false
 var _remote_render_position: Vector3 = Vector3.ZERO
 var _remote_render_initialized: bool = false
+var _remote_support_resample_remaining: float = 0.0
+var _remote_support_normal: Vector3 = Vector3.UP
 var _wall_blocked_seconds: float = 0.0
 var _wall_escape_cooldown: float = 0.0
 var _stuck_recovery_seconds: float = 0.0
@@ -542,8 +544,11 @@ func _update_remote_visuals(delta: float, travelled_distance: float = -1.0) -> v
 	if travelled_distance < 0.0:
 		travelled_distance = 0.0
 	var remote_grounded := animation_state != &"Jump" and animation_state != &"Fall"
-	var support_normal := Vector3.UP
-	if is_inside_tree() and is_instance_valid(_visual_root):
+	_remote_support_resample_remaining -= delta
+	if _remote_support_resample_remaining <= 0.0 and is_inside_tree() and is_instance_valid(_visual_root):
+		# The remote rig is animated at render frequency, but surface normals only
+		# need a 30 Hz refresh. This avoids one physics ray per rendered frame.
+		_remote_support_resample_remaining = 1.0 / 30.0
 		var query := PhysicsRayQueryParameters3D.create(
 			_visual_root.global_position + Vector3.UP * 0.35,
 			_visual_root.global_position - Vector3.UP * 0.65
@@ -553,16 +558,15 @@ func _update_remote_visuals(delta: float, travelled_distance: float = -1.0) -> v
 		query.exclude = [get_rid()]
 		var support_hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
 		if not support_hit.is_empty():
-			var support_normal_value: Vector3 = support_hit["normal"]
-			support_normal = support_normal_value.normalized()
-		if hit_reaction_weight > 0.01:
-			_locomotion.notify_hit(hit_reaction_weight, hit_reaction_side)
+			_remote_support_normal = (support_hit["normal"] as Vector3).normalized()
+	if hit_reaction_weight > 0.01:
+		_locomotion.notify_hit(hit_reaction_weight, hit_reaction_side)
 	_locomotion.update_motion(
 		delta,
 		locomotion_speed,
 		animation_state,
 		_rendered_facing_yaw,
-		support_normal,
+		_remote_support_normal,
 		remote_grounded,
 		travelled_distance
 	)
