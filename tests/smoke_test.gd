@@ -812,8 +812,9 @@ func _run_tests() -> void:
 			adaptive_quality.call("_process", 0.020)
 		var reduced_scale := get_viewport().scaling_3d_scale
 		_expect(reduced_scale < 1.0 and reduced_scale >= 0.88, "La resolución 3D debe poder bajar de forma gradual cuando el móvil mantiene caídas de fotogramas.")
+		var target_frame_delta := 1.0 / float(adaptive_quality.call("get_target_fps"))
 		for _stable_frame in range(240):
-			adaptive_quality.call("_process", 1.0 / 60.0)
+			adaptive_quality.call("_process", target_frame_delta)
 		_expect(get_viewport().scaling_3d_scale >= reduced_scale, "La resolución 3D debe recuperarse cuando vuelve el margen de rendimiento.")
 		adaptive_quality.call("set_active", false)
 		_expect(absf(get_viewport().scaling_3d_scale - 1.0) < 0.001, "Al desactivar el regulador debe restaurarse la resolución nativa.")
