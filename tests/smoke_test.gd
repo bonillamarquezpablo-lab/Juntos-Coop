@@ -816,7 +816,7 @@ func _run_tests() -> void:
 	main.call("_use_healing_item")
 	_expect(test_player.health == PlayerAvatar.MAX_HEALTH, "El botón de hierba debe curar al jugador.")
 	_expect(InventoryService.get_count(&"healing_herb") == 0, "Usar la hierba debe consumir una unidad del inventario.")
-	_expect(int(GameProfile.get_inventory_snapshot("open_world").get("healing_herb", 0)) == 0, "El consumo de una hierba debe guardarse para que no reaparezca al continuar.")
+	_expect(int(GameProfile.get_inventory_snapshot("forest_trial_01").get("healing_herb", 0)) == 0, "El consumo de una hierba debe guardarse para que no reaparezca al continuar.")
 
 	_expect(is_instance_valid(main.get("hud")), "El modo práctica debe crear el HUD.")
 	var gameplay_hud: GameHUD = main.get("hud") as GameHUD
@@ -850,14 +850,14 @@ func _run_tests() -> void:
 	world.call("_on_score_pickup_body_entered", test_player, 0, WorldBuilder.SCORE_PICKUP_VALUE)
 	_expect(int(main.get("_score_points")) == WorldBuilder.SCORE_PICKUP_VALUE, "Recoger una ficha debe sumar diez puntos a la partida activa.")
 	_expect(not (score_pickups[0] as Area3D).visible, "La ficha recogida debe desaparecer inmediatamente del mundo.")
-	_expect(GameProfile.get_score_points("open_world") == WorldBuilder.SCORE_PICKUP_VALUE, "Los puntos recogidos deben guardarse en el perfil.")
+	_expect(GameProfile.get_score_points("forest_trial_01") == WorldBuilder.SCORE_PICKUP_VALUE, "Los puntos recogidos deben guardarse en el perfil.")
 	world.call("_on_score_pickup_body_entered", test_player, 0, WorldBuilder.SCORE_PICKUP_VALUE)
 	_expect(int(main.get("_score_points")) == WorldBuilder.SCORE_PICKUP_VALUE, "La misma ficha no puede conceder puntos dos veces.")
 	_expect((gameplay_hud.get("_score_label") as Label).text.contains("10"), "El HUD debe reflejar inmediatamente los puntos recogidos.")
 	gameplay_hud.call("update_score", 50)
 	_expect((gameplay_hud.get("_score_label") as Label).text.contains("50"), "El marcador del HUD debe actualizarse al recoger puntos.")
 	_expect(InventoryService.get_count(&"memory_fragment") == 0, "Una partida nueva debe empezar con el inventario vacío.")
-	_expect(ObjectiveTracker.get_active_objective().get("id") == &"discover_world", "Una partida nueva debe comenzar en mundo abierto con el objetivo de descubrir regiones.")
+	_expect(ObjectiveTracker.get_active_objective().get("id") == &"collect_memories", "Al entrar a una expedición desde el mundo abierto debe activarse su objetivo de recuerdos.")
 	# Use an isolated HUD for the victory layout regression. show_victory()
 	# deliberately hides gameplay controls, so it must not hide the live HUD
 	# that the touch-input regression tests exercise later in this same run.
@@ -879,6 +879,7 @@ func _run_tests() -> void:
 	_expect(not bool(run_hud.get("_jump_button").visible) and not bool(run_hud.get("_sprint_button").visible), "Los controles se ocultan temporalmente mientras se muestra el resultado.")
 	_expect(run_hud.find_child("VictoryContinueButton", true, false) is Button, "El panel de resultados debe permitir seguir explorando sin volver al menú.")
 	_expect(run_hud.find_child("VictoryCampButton", true, false) is Button, "El panel de resultados debe ofrecer el regreso directo al campamento.")
+	_expect(run_hud.find_child("VictoryReturnButton", true, false) == null, "La pantalla de expedición completada no debe expulsar al jugador al menú.")
 	var victory_objective_text := str(run_hud.get("_objective_label").text)
 	run_hud.call("dismiss_victory")
 	_expect(not bool(run_hud.get("_victory_panel").visible), "Continuar explorando debe cerrar el panel de resultado.")
