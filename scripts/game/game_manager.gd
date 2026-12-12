@@ -1436,12 +1436,13 @@ func _enter_open_world_mode(return_to_camp: bool) -> void:
 			if player_index == 0:
 				_current_checkpoint_position = camp_position
 	else:
+		var first_peer_id := int(peer_ids[0]) if not peer_ids.is_empty() else -1
 		for peer_value: Variant in peer_ids:
 			var roaming_player := players[int(peer_value)] as PlayerAvatar
 			if is_instance_valid(roaming_player):
 				roaming_player.velocity = Vector3.ZERO
 				roaming_player.set_checkpoint(roaming_player.global_position)
-				if int(peer_value) == int(peer_ids[0]) if not peer_ids.is_empty() else false:
+				if int(peer_value) == first_peer_id:
 					_current_checkpoint_position = roaming_player.global_position
 
 	if is_instance_valid(local_player):
