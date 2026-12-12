@@ -46,6 +46,7 @@ var _skeleton_bone_names: Array[String] = []
 
 var _bound: bool = false
 var _phase: float = 0.0
+var _last_cycle_distance: float = 2.65
 var _idle_clock: float = 0.0
 var _gait_blend: float = 0.0
 var _run_weight: float = 0.0
@@ -122,6 +123,9 @@ func bind_rig(rig: Dictionary) -> bool:
 	if _bound:
 		_bound = _build_runtime_skeleton(rig.get("bones", []))
 	return _bound
+
+func get_step_cycle_distance() -> float:
+	return _last_cycle_distance
 
 func notify_landing(impact_speed: float = 0.0) -> void:
 	# A stronger initial compression and a critically damped recovery make
@@ -259,8 +263,8 @@ func _animate_fingers(fingers: Array[Dictionary], curl: float, spread: float, de
 		var digit_index := int(finger.get("index", 2))
 		var digit_profile := 1.0 + float(digit_index - 2) * 0.055
 		var phase_offset := float(digit_index) * 0.83 + (0.31 if hand_side > 0.0 else -0.31)
-		var flex_wave := sin(_phase * 0.82 + phase_offset) * (0.025 + _gait_blend * 0.060)
-		var spread_wave := cos(_phase * 0.56 + phase_offset) * (0.012 + _gait_blend * 0.026)
+		var flex_wave := sin(_phase * 0.82 + phase_offset) * (0.045 + _gait_blend * 0.095)
+		var spread_wave := cos(_phase * 0.56 + phase_offset) * (0.018 + _gait_blend * 0.038)
 		var digit_curl := clampf(curl * digit_profile + flex_wave, 0.015, 1.05)
 		var proximal_target := digit_curl * (0.76 if thumb else 1.0)
 		var middle_target := digit_curl * (0.76 + 0.045 * sin(phase_offset + _phase * 0.65))
@@ -370,7 +374,8 @@ func update_motion(
 	# which caused visible skating during slow walks and acceleration.
 	# Step length/cadence follows actual speed; the run pose blend is kept
 	# separate so a low-intensity jog does not inherit a full-sprint stride.
-	var cycle_distance := lerpf(1.65, 3.35, speed_ratio)
+	_last_cycle_distance = lerpf(2.65, 3.60, run_weight)
+	var cycle_distance := _last_cycle_distance
 	var swing_fraction := lerpf(WALK_SWING_FRACTION, RUN_SWING_FRACTION, run_weight)
 	# Advance the feet using measured displacement from move_and_slide(), not
 	# an estimated speed. This is the key anti-skate correction: the gait phase
@@ -574,14 +579,14 @@ func update_motion(
 
 	# Wrist articulation, digit flexion and toe-off add secondary motion without
 	# changing the collision capsule or the established limb lengths.
-	var wrist_secondary := sin(_phase * 2.0 + 0.65) * 0.026 * gait
+	var wrist_secondary := sin(_phase * 2.0 + 0.65) * 0.038 * gait
 	var left_wrist_target := Vector3(
-		0.10 + right_step * 0.22 * gait - hit_roll * 0.25 + run_weight * 0.055 - falling_balance * 0.055 + wrist_secondary,
+		0.10 + right_step * 0.28 * gait - hit_roll * 0.25 + run_weight * 0.055 - falling_balance * 0.055 + wrist_secondary,
 		sin(_phase * 0.52 + 0.4) * 0.045 * gait,
 		-0.085 - turn_weight * 0.045 + shoulder_roll_wave * 0.35
 	)
 	var right_wrist_target := Vector3(
-		0.10 + left_step * 0.22 * gait + hit_roll * 0.25 + run_weight * 0.055 - falling_balance * 0.055 - wrist_secondary,
+		0.10 + left_step * 0.28 * gait + hit_roll * 0.25 + run_weight * 0.055 - falling_balance * 0.055 - wrist_secondary,
 		-sin(_phase * 0.52 + 0.4) * 0.045 * gait,
 		0.085 - turn_weight * 0.045 - shoulder_roll_wave * 0.35
 	)
@@ -589,14 +594,14 @@ func update_motion(
 	_right_wrist.rotation = _right_wrist.rotation.lerp(right_wrist_target, 1.0 - exp(-delta * 9.5))
 	var idle_hand_motion := sin(_idle_clock * 1.7) * 0.030 * (1.0 - gait)
 	var finger_curl := clampf(
-		0.10 + run_weight * 0.42 + gait * 0.16 + _hit_amount * 0.20
+		0.13 + run_weight * 0.48 + gait * 0.19 + _hit_amount * 0.24
 			- air_amount * 0.035 + idle_hand_motion,
 		0.04,
 		0.82
 	)
 	var finger_spread := clampf(
-		0.22 + air_amount * 0.18 + _hit_amount * 0.14
-			+ (1.0 - run_weight) * 0.06 - run_weight * 0.04,
+		0.24 + air_amount * 0.20 + _hit_amount * 0.16
+			+ (1.0 - run_weight) * 0.08 - run_weight * 0.05,
 		0.08,
 		0.56
 	)

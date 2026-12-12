@@ -6,9 +6,17 @@ class_name PerformanceMonitor
 var _frame_times_ms: PackedFloat32Array = PackedFloat32Array()
 var _write_index: int = 0
 var _sample_count: int = 0
+var _target_fps: int = 120
+var _render_scale: float = 1.0
 
 func _ready() -> void:
 	_frame_times_ms.resize(maxi(sample_capacity, 30))
+
+func set_target_fps(value: int) -> void:
+	_target_fps = clampi(value, 30, 120)
+
+func set_render_scale(value: float) -> void:
+	_render_scale = clampf(value, 0.5, 1.0)
 
 func reset() -> void:
 	_write_index = 0
@@ -42,6 +50,11 @@ func get_snapshot() -> Dictionary:
 
 	return {
 		"fps": Engine.get_frames_per_second(),
+		"target_fps": _target_fps,
+		"target_frame_ms": 1000.0 / float(maxi(_target_fps, 1)),
+		"target_fps_achievement": clampf((1000.0 / average_ms) / float(maxi(_target_fps, 1)), 0.0, 1.5) if average_ms > 0.0 else 0.0,
+		"render_scale": _render_scale,
+		"device_profile": MobilePerformanceProfile.get_device_profile(),
 		"sample_count": _sample_count,
 		"frame_ms_avg": average_ms,
 		"frame_ms_p50": p50_ms,

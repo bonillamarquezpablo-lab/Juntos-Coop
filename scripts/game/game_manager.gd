@@ -64,6 +64,9 @@ func _ready() -> void:
 		adaptive_render_quality = ADAPTIVE_RENDER_QUALITY_SCRIPT.new()
 		adaptive_render_quality.name = "AdaptiveRenderQuality"
 		add_child(adaptive_render_quality)
+		var target_fps := MobilePerformanceProfile.get_target_fps()
+		performance_monitor.set_target_fps(target_fps)
+		adaptive_render_quality.set_target_fps(target_fps)
 	player_spawner.spawn_function = Callable(self, "_spawn_player")
 	_connect_network_signals()
 	world.checkpoint_activated.connect(_on_checkpoint_activated)
@@ -194,6 +197,7 @@ func _process(delta: float) -> void:
 		_metric_timer += delta
 		if _metric_timer >= 0.5:
 			_metric_timer = 0.0
+			performance_monitor.set_render_scale(adaptive_render_quality.get_render_scale() if is_instance_valid(adaptive_render_quality) else 1.0)
 			var snapshot: Dictionary = performance_monitor.get_snapshot()
 			hud.update_metrics(snapshot, players.size(), _collected_hearts.size())
 			var progress: Dictionary = GameProfile.get_level_progress(_active_level_id)

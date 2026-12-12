@@ -59,6 +59,11 @@ var _remote_last_snapshot_yaw: float = 0.0
 var _remote_snapshot_capture_initialized: bool = false
 var _remote_render_position: Vector3 = Vector3.ZERO
 var _remote_render_initialized: bool = false
+var _remote_support_resample_remaining: float = 0.0
+var _remote_support_normal: Vector3 = Vector3.UP
+var _visual_grounded: bool = true
+var _visual_support_normal: Vector3 = Vector3.UP
+var _visual_distance_rate: float = 0.0
 var _wall_blocked_seconds: float = 0.0
 var _wall_escape_cooldown: float = 0.0
 var _stuck_recovery_seconds: float = 0.0
@@ -88,6 +93,9 @@ func _ready() -> void:
 	floor_block_on_wall = true
 	_last_safe_position = global_position
 	_build_character()
+	reset_physics_interpolation()
+	if is_instance_valid(_visual_root):
+		_visual_root.reset_physics_interpolation()
 	_visual_sample_position = global_position
 	_visual_sample_initialized = true
 	add_to_group("players")
@@ -103,13 +111,30 @@ func _process(delta: float) -> void:
 		return
 	# Local avatars follow the physics body. Remote avatars use the independent
 	# presentation transform updated by the snapshot interpolator above.
-	_visual_root.global_position = global_position
+	# Render the visual rig at the interpolated physics transform. The capsule
+	# remains authoritative at 60 Hz while the model can be displayed at 90/120.
+	var interpolated_transform := get_global_transform_interpolated()
+	_visual_root.global_position = interpolated_transform.origin
 	if not _facing_initialized:
 		_rendered_facing_yaw = facing_yaw
 		_facing_initialized = true
 	else:
 		_rendered_facing_yaw = lerp_angle(_rendered_facing_yaw, facing_yaw, 1.0 - exp(-delta * 13.0))
 	_visual_root.rotation.y = _rendered_facing_yaw
+
+	# Solve the procedural rig at render frequency rather than 60 Hz physics.
+	# Movement is still simulated by CharacterBody3D at fixed physics ticks;
+	# only the visible skeleton is evaluated at the display's 90/120 Hz cadence.
+	if is_instance_valid(_locomotion):
+		_locomotion.update_motion(
+			delta,
+			locomotion_speed,
+			animation_state,
+			_rendered_facing_yaw,
+			_visual_support_normal,
+			_visual_grounded,
+			_visual_distance_rate * delta
+		)
 
 func set_move_input(value: Vector2, camera_yaw: float = 0.0) -> void:
 	_move_input = value.limit_length(1.0)
@@ -311,19 +336,10 @@ func _physics_process(delta: float) -> void:
 			_set_animation(&"Idle")
 	_was_airborne = not grounded
 
-	# Update the rig only after resolving this frame's physical state. The old
-	# order made animation one physics tick late at takeoff and touchdown.
-	if is_instance_valid(_locomotion):
-		var visual_support_normal := get_floor_normal() if grounded else Vector3.UP
-		_locomotion.update_motion(
-			delta,
-			locomotion_speed,
-			animation_state,
-			facing_yaw,
-			visual_support_normal,
-			grounded,
-			travelled_distance
-		)
+	# Publish solved ground data to the render-rate animation driver.
+	_visual_grounded = grounded
+	_visual_support_normal = get_floor_normal() if grounded else Vector3.UP
+	_visual_distance_rate = travelled_distance / maxf(delta, 0.001)
 
 	if global_position.y < -8.0:
 		respawn(checkpoint_position)
@@ -357,6 +373,10 @@ func respawn(at_position: Vector3) -> void:
 	if NetworkSession.is_active() and active_peer != null and not is_multiplayer_authority():
 		return
 	global_position = at_position
+	reset_physics_interpolation()
+	if is_instance_valid(_visual_root):
+		_visual_root.global_position = at_position
+		_visual_root.reset_physics_interpolation()
 	health = MAX_HEALTH
 	_damage_cooldown = 0.0
 	hit_reaction_weight = 0.0
@@ -365,6 +385,9 @@ func respawn(at_position: Vector3) -> void:
 	velocity = Vector3.ZERO
 	_sprint_input = false
 	locomotion_speed = 0.0
+	_visual_distance_rate = 0.0
+	_visual_grounded = true
+	_visual_support_normal = Vector3.UP
 	_was_airborne = false
 	_landing_timer = 0.0
 	_jump_buffer_remaining = 0.0
@@ -532,8 +555,11 @@ func _update_remote_visuals(delta: float, travelled_distance: float = -1.0) -> v
 	if travelled_distance < 0.0:
 		travelled_distance = 0.0
 	var remote_grounded := animation_state != &"Jump" and animation_state != &"Fall"
-	var support_normal := Vector3.UP
-	if is_inside_tree() and is_instance_valid(_visual_root):
+	_remote_support_resample_remaining -= delta
+	if _remote_support_resample_remaining <= 0.0 and is_inside_tree() and is_instance_valid(_visual_root):
+		# The remote rig is animated at render frequency, but surface normals only
+		# need a 30 Hz refresh. This avoids one physics ray per rendered frame.
+		_remote_support_resample_remaining = 1.0 / 30.0
 		var query := PhysicsRayQueryParameters3D.create(
 			_visual_root.global_position + Vector3.UP * 0.35,
 			_visual_root.global_position - Vector3.UP * 0.65
@@ -543,16 +569,16 @@ func _update_remote_visuals(delta: float, travelled_distance: float = -1.0) -> v
 		query.exclude = [get_rid()]
 		var support_hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
 		if not support_hit.is_empty():
-			var support_normal_value: Vector3 = support_hit["normal"]
-			support_normal = support_normal_value.normalized()
-		if hit_reaction_weight > 0.01:
-			_locomotion.notify_hit(hit_reaction_weight, hit_reaction_side)
+			var remote_support_value: Vector3 = support_hit["normal"]
+			_remote_support_normal = remote_support_value.normalized()
+	if hit_reaction_weight > 0.01:
+		_locomotion.notify_hit(hit_reaction_weight, hit_reaction_side)
 	_locomotion.update_motion(
 		delta,
 		locomotion_speed,
 		animation_state,
 		_rendered_facing_yaw,
-		support_normal,
+		_remote_support_normal,
 		remote_grounded,
 		travelled_distance
 	)
