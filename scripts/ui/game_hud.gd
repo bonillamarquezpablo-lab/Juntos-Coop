@@ -41,6 +41,9 @@ var _discovery_description_label: Label
 var _discovery_progress_label: Label
 var _discovery_timer: float = 0.0
 var _camp_interact_button: Button
+var _return_to_camp_button: Button
+var _pause_return_camp_button: Button
+var _world_exploration_mode: bool = false
 var _camp_panel: PanelContainer
 var _camp_panel_title: Label
 var _camp_panel_subtitle: Label
@@ -584,17 +587,15 @@ func _build_discovery_toast() -> void:
 	column.add_child(_discovery_progress_label)
 
 func set_camp_interaction_available(station_title: String, prompt_text: String = "INTERACTUAR") -> void:
-	if not is_instance_valid(_camp_interact_button):
-		return
 	_camp_station_prompt_text = station_title
-	_camp_interact_button.text = "E  ·  %s" % prompt_text.to_upper()
-	_camp_interact_button.tooltip_text = station_title
-	_camp_interact_button.visible = not is_paused and not _camp_panel_open
+	if is_instance_valid(_camp_interact_button):
+		_camp_interact_button.text = "E  ·  %s" % prompt_text.to_upper()
+		_camp_interact_button.tooltip_text = station_title
+	_refresh_camp_action_visibility()
 
 func clear_camp_interaction() -> void:
 	_camp_station_prompt_text = ""
-	if is_instance_valid(_camp_interact_button):
-		_camp_interact_button.visible = false
+	_refresh_camp_action_visibility()
 	if _camp_panel_open:
 		close_camp_panel()
 
@@ -620,6 +621,26 @@ func _build_camp_interaction_ui() -> void:
 	_camp_interact_button.pressed.connect(func() -> void: camp_interaction_requested.emit())
 	_camp_interact_button.visible = false
 	_root.add_child(_camp_interact_button)
+
+	_return_to_camp_button = Button.new()
+	_return_to_camp_button.name = "ReturnToCampButton"
+	_return_to_camp_button.text = "⌂  CAMPAMENTO"
+	_return_to_camp_button.anchor_left = 1.0
+	_return_to_camp_button.anchor_right = 1.0
+	_return_to_camp_button.anchor_top = 1.0
+	_return_to_camp_button.anchor_bottom = 1.0
+	_return_to_camp_button.offset_left = -472.0
+	_return_to_camp_button.offset_right = -326.0
+	_return_to_camp_button.offset_top = -112.0
+	_return_to_camp_button.offset_bottom = -30.0
+	_return_to_camp_button.custom_minimum_size = Vector2(146.0, 82.0)
+	_return_to_camp_button.add_theme_font_size_override("font_size", 12)
+	_return_to_camp_button.add_theme_color_override("font_color", Color("#fff1d2"))
+	_return_to_camp_button.add_theme_stylebox_override("normal", _hud_button_style())
+	_return_to_camp_button.add_theme_stylebox_override("hover", _hud_button_style(true))
+	_return_to_camp_button.pressed.connect(func() -> void: return_to_camp_requested.emit())
+	_return_to_camp_button.visible = false
+	_root.add_child(_return_to_camp_button)
 
 	_camp_panel = PanelContainer.new()
 	_camp_panel.name = "CampHubPanel"
@@ -684,8 +705,7 @@ func _open_camp_panel(title_text: String, subtitle_text: String) -> void:
 		child.queue_free()
 	_camp_panel_open = true
 	_camp_panel.visible = true
-	if is_instance_valid(_camp_interact_button):
-		_camp_interact_button.visible = false
+	_refresh_camp_action_visibility()
 
 func _add_camp_panel_label(text_value: String, font_size: int = 13, color: Color = Color.WHITE, bold: bool = false) -> Label:
 	var label := Label.new()
@@ -796,8 +816,7 @@ func close_camp_panel() -> void:
 	_camp_panel_open = false
 	if is_instance_valid(_camp_panel):
 		_camp_panel.visible = false
-	if is_instance_valid(_camp_interact_button):
-		_camp_interact_button.visible = not is_paused and not _camp_station_prompt_text.is_empty()
+	_refresh_camp_action_visibility()
 
 func set_network_status(message: String) -> void:
 	if is_instance_valid(_objective_label):
@@ -864,36 +883,31 @@ func show_victory(
 	rank: String = "BRONCE",
 	score_points: int = 0
 ) -> void:
+	# Results are informational, never a modal that freezes the character or
+	# hides the touch controls. The manager has already returned the session
+	# to the persistent open world before displaying this summary.
+	_world_exploration_mode = true
 	_status_label.text = "EXPEDICIÓN COMPLETADA · RANGO %s" % rank
-	_objective_label.text = "La expedición queda registrada. El mundo sigue abierto · Recuerdos %d/%d · Puntos %d." % [collectibles_found, total_collectibles, maxi(score_points, 0)]
+	_objective_label.text = "Recuerdos %d/%d · Puntos %d. El mundo sigue abierto: continúa explorando o pulsa CAMPAMENTO para regresar." % [
+		collectibles_found, total_collectibles, maxi(score_points, 0)
+	]
 	update_run_status(elapsed_seconds, 2, collectibles_found, best_time_seconds, score_points)
 	if is_instance_valid(_victory_details):
 		var time_text := _format_run_time(elapsed_seconds)
 		var best_text := _format_run_time(best_time_seconds) if best_time_seconds > 0.0 else "--:--"
-		_victory_details.text = "Tiempo  %s     Récord  %s\nRecuerdos  %d/%d     Puntos  %d" % [
+		_victory_details.text = "Tiempo  %s     Récord  %s\\nRecuerdos  %d/%d     Puntos  %d" % [
 			time_text, best_text, collectibles_found, total_collectibles, maxi(score_points, 0)
 		]
 	if is_instance_valid(_victory_panel):
-		_victory_panel.visible = true
-	# Results temporarily cover the controls. The expedition is complete, not
-	# the game session: the player can resume roaming or return to the hub.
+		_victory_panel.visible = false
+	if is_instance_valid(_camp_panel):
+		_camp_panel.visible = false
+	_camp_panel_open = false
 	move_vector = Vector2.ZERO
 	sprint_active = false
 	jump_held = false
 	_jump_pending = false
-	if is_instance_valid(_native_move_joystick):
-		_native_move_joystick.visible = false
-	if is_instance_valid(_joystick):
-		_joystick.visible = false
-	if is_instance_valid(_jump_button):
-		_jump_button.visible = false
-	if is_instance_valid(_sprint_button):
-		_sprint_button.visible = false
-	if is_instance_valid(_camp_interact_button):
-		_camp_interact_button.visible = false
-	if is_instance_valid(_camp_panel):
-		_camp_panel.visible = false
-	_camp_panel_open = false
+	_refresh_camp_action_visibility()
 
 func dismiss_victory() -> void:
 	if is_instance_valid(_victory_panel):
@@ -911,12 +925,26 @@ func dismiss_victory() -> void:
 		_jump_button.visible = true
 	if is_instance_valid(_sprint_button):
 		_sprint_button.visible = true
-	if is_instance_valid(_camp_interact_button):
-		_camp_interact_button.visible = not is_paused and not _camp_panel_open and not _camp_station_prompt_text.is_empty()
+	_world_exploration_mode = true
 	if is_instance_valid(_status_label):
 		_status_label.text = "JUNTOS · MUNDO ABIERTO"
 	if is_instance_valid(_objective_label):
 		_objective_label.text = "Explora libremente las cinco regiones. Las expediciones se eligen en el tablón del campamento."
+	_refresh_camp_action_visibility()
+
+func set_world_exploration_mode(enabled: bool) -> void:
+	_world_exploration_mode = enabled
+	_refresh_camp_action_visibility()
+
+func _refresh_camp_action_visibility() -> void:
+	var actions_available := not is_paused and not _camp_panel_open
+	var station_available := actions_available and not _camp_station_prompt_text.is_empty()
+	if is_instance_valid(_camp_interact_button):
+		_camp_interact_button.visible = station_available
+	if is_instance_valid(_return_to_camp_button):
+		_return_to_camp_button.visible = actions_available and _world_exploration_mode and not station_available
+	if is_instance_valid(_pause_return_camp_button):
+		_pause_return_camp_button.visible = _world_exploration_mode
 
 func _build_victory_panel() -> void:
 	_victory_panel = PanelContainer.new()
@@ -996,8 +1024,7 @@ func _toggle_pause() -> void:
 		_clear_control_state()
 	if is_instance_valid(_native_move_joystick) and _native_move_joystick.visible:
 		_native_move_joystick.mouse_filter = Control.MOUSE_FILTER_IGNORE if is_paused else Control.MOUSE_FILTER_STOP
-	if is_instance_valid(_camp_interact_button):
-		_camp_interact_button.visible = not is_paused and not _camp_panel_open and not _camp_station_prompt_text.is_empty()
+	_refresh_camp_action_visibility()
 	_pause_panel.visible = is_paused
 	get_tree().paused = is_paused
 	pause_toggled.emit(is_paused)
@@ -1033,6 +1060,20 @@ func _build_pause_panel() -> void:
 	column.add_child(resume)
 	_add_pause_setting_slider(column, "Sensibilidad del joystick", "MovementSensitivity", "movement_sensitivity", 0.65, 1.25, 0.05, 1.0)
 	_add_pause_setting_slider(column, "Respuesta de cámara", "CameraResponse", "camera_response", 4.0, 14.0, 0.5, 9.0)
+	_pause_return_camp_button = Button.new()
+	_pause_return_camp_button.name = "PauseReturnToCampButton"
+	_pause_return_camp_button.text = "REGRESAR AL CAMPAMENTO"
+	_pause_return_camp_button.custom_minimum_size.y = 42.0
+	_pause_return_camp_button.add_theme_stylebox_override("normal", _hud_button_style())
+	_pause_return_camp_button.add_theme_stylebox_override("hover", _hud_button_style(true))
+	_pause_return_camp_button.pressed.connect(func() -> void:
+		pause_toggled.emit(false)
+		is_paused = false
+		_pause_panel.visible = false
+		get_tree().paused = false
+		return_to_camp_requested.emit()
+	)
+	column.add_child(_pause_return_camp_button)
 	var exit_button := Button.new()
 	exit_button.name = "ReturnToMenuButton"
 	exit_button.text = "VOLVER AL MENÚ"
