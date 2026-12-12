@@ -1,0 +1,135 @@
+extends Node
+class_name MobilePerformanceProfile
+
+# Device-aware render targets. These are frame-production targets, not a
+# promise that the OS/GPU can sustain them under every thermal or battery state.
+const MAX_GAME_FPS: int = 120
+const XIAOMI_12X_GAME_FPS: int = 90
+
+var _target_fps: int = MAX_GAME_FPS
+var _preferred_display_hz: float = 0.0
+var _device_model: String = "unknown"
+var _device_manufacturer: String = "unknown"
+var _profile_name: String = "high-refresh"
+var _refresh_request_applied: bool = false
+
+func _ready() -> void:
+	_configure_device_profile()
+
+func get_target_fps() -> int:
+	return _target_fps
+
+func get_preferred_display_hz() -> float:
+	return _preferred_display_hz
+
+func get_device_profile() -> Dictionary:
+	return {
+		"profile": _profile_name,
+		"manufacturer": _device_manufacturer,
+		"model": _device_model,
+		"target_fps": _target_fps,
+		"preferred_display_hz": _preferred_display_hz,
+		"refresh_request_applied": _refresh_request_applied
+	}
+
+func _configure_device_profile() -> void:
+	_target_fps = clampi(int(ProjectSettings.get_setting("application/run/max_fps", 120)), 60, MAX_GAME_FPS)
+	if not OS.has_feature("android"):
+		_target_fps = MAX_GAME_FPS
+		Engine.max_fps = _target_fps
+		return
+
+	var android_runtime: Object = Engine.get_singleton("AndroidRuntime")
+	if android_runtime == null:
+		_target_fps = mini(MAX_GAME_FPS, maxi(60, int(round(DisplayServer.screen_get_refresh_rate()))))
+		Engine.max_fps = _target_fps
+		_profile_name = "android-refresh-fallback"
+		return
+
+	var build_class: Object = JavaClassWrapper.wrap("android.os.Build")
+	_device_manufacturer = str(build_class.MANUFACTURER).to_lower()
+	_device_model = str(build_class.MODEL).to_lower()
+	var device_codename := str(build_class.DEVICE).to_lower()
+	var xiaomi_12x := (
+		_device_manufacturer.contains("xiaomi")
+		and (
+			_device_model.contains("12x")
+			or _device_model.contains("2201123")
+			or device_codename.contains("psyche")
+		)
+	)
+
+	var activity: Object = android_runtime.getActivity()
+	if activity == null:
+		_target_fps = XIAOMI_12X_GAME_FPS if xiaomi_12x else MAX_GAME_FPS
+		Engine.max_fps = _target_fps
+		_profile_name = "android-request-fallback"
+		return
+
+	var display: Object = activity.getWindowManager().getDefaultDisplay()
+	var maximum_supported_hz := _get_max_supported_refresh_rate(display)
+	if xiaomi_12x:
+		_target_fps = XIAOMI_12X_GAME_FPS
+		_profile_name = "xiaomi-12x-balanced-90"
+	else:
+		_target_fps = mini(MAX_GAME_FPS, int(floor(maximum_supported_hz))) if maximum_supported_hz >= 60.0 else 60
+		_profile_name = "android-adaptive-%dfps" % _target_fps
+
+	# A 12X can render at a 90 fps game cap while the panel itself uses its
+	# supported 120 Hz mode. Some firmware exposes only 60/120 display modes.
+	# The game cap and the display refresh preference are intentionally distinct.
+	_preferred_display_hz = minf(maximum_supported_hz, float(MAX_GAME_FPS))
+	if _preferred_display_hz < 60.0:
+		_preferred_display_hz = float(_target_fps)
+
+	Engine.max_fps = _target_fps
+	_request_display_refresh_rate(android_runtime, activity, _preferred_display_hz)
+
+func _get_max_supported_refresh_rate(display: Object) -> float:
+	if display == null:
+		return 0.0
+	var best_rate := 0.0
+	var modes: Variant = display.getSupportedModes()
+	if modes is Array:
+		for mode: Variant in modes:
+			if mode == null:
+				continue
+			var refresh_rate := float(mode.getRefreshRate())
+			if refresh_rate > best_rate and refresh_rate <= float(MAX_GAME_FPS) + 0.5:
+				best_rate = refresh_rate
+	if best_rate <= 0.0:
+		best_rate = float(display.getRefreshRate())
+	return best_rate
+
+func _request_display_refresh_rate(android_runtime: Object, activity: Object, refresh_rate: float) -> void:
+	if refresh_rate < 60.0 or android_runtime == null or activity == null:
+		return
+	var apply_request := Callable(self, "_apply_preferred_refresh_rate").bind(refresh_rate)
+	var runnable: Object = android_runtime.createRunnableFromGodotCallable(apply_request)
+	if runnable == null:
+		return
+	activity.runOnUiThread(runnable)
+
+func _apply_preferred_refresh_rate(refresh_rate: float) -> void:
+	if not OS.has_feature("android") or refresh_rate < 60.0:
+		return
+	var android_runtime: Object = Engine.get_singleton("AndroidRuntime")
+	if android_runtime == null:
+		return
+	var activity: Object = android_runtime.getActivity()
+	if activity == null:
+		return
+	var window: Object = activity.getWindow()
+	if window == null:
+		return
+	var attributes: Object = window.getAttributes()
+	if attributes == null:
+		return
+	attributes.preferredRefreshRate = refresh_rate
+	window.setAttributes(attributes)
+	var java_exception: Object = JavaClassWrapper.get_exception()
+	if java_exception == null:
+		_refresh_request_applied = true
+	else:
+		push_warning("JUNTOS_REFRESH_REQUEST: Android no aceptó la preferencia de %.1f Hz: %s" % [refresh_rate, str(java_exception)])
+		JavaClassWrapper.get_exception()
