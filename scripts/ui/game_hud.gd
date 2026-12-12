@@ -508,6 +508,9 @@ func update_metrics(snapshot: Dictionary, player_count: int, hearts_collected: i
 	if not is_instance_valid(_metrics_label):
 		return
 	var fps := int(snapshot.get("fps", 0))
+	var target_fps := int(snapshot.get("target_fps", fps))
+	var target_achievement := float(snapshot.get("target_fps_achievement", 0.0))
+	var render_scale := float(snapshot.get("render_scale", 1.0))
 	var average_ms := float(snapshot.get("frame_ms_avg", 0.0))
 	var p95_ms := float(snapshot.get("frame_ms_p95", 0.0))
 	var p99_ms := float(snapshot.get("frame_ms_p99", 0.0))
@@ -517,16 +520,20 @@ func update_metrics(snapshot: Dictionary, player_count: int, hearts_collected: i
 	# Keep the persistent HUD informative without laying a long diagnostics
 	# sentence over the world. The complete sample remains available on demand
 	# through the label tooltip and the Inspector report.
-	_metrics_label.text = "%d FPS · %.1f ms · P95 %.1f · Draw %d" % [fps, average_ms, p95_ms, draw_calls]
+	_metrics_label.text = "%d/%d FPS · %.1f ms · P95 %.1f" % [fps, target_fps, average_ms, p95_ms]
 	_metrics_label.tooltip_text = (
-		"Rendimiento\nFPS: %d\nMedia: %.2f ms\nP95: %.2f ms\nP99: %.2f ms\nPico: %.2f ms\n"
+		"Rendimiento\nFPS reales: %d\nObjetivo del dispositivo: %d FPS\nCumplimiento: %.0f %%\n"
+		+ "Media: %.2f ms\nP95: %.2f ms\nP99: %.2f ms\nPico: %.2f ms\nEscala 3D: %.2f\n"
 		+ "Objetos: %d\nDraw calls: %d\nPrimitivas: %d\nMemoria estática: %.1f MB"
 	) % [
 		fps,
+		target_fps,
+		target_achievement * 100.0,
 		average_ms,
 		p95_ms,
 		p99_ms,
 		max_ms,
+		render_scale,
 		int(snapshot.get("render_objects", 0)),
 		draw_calls,
 		int(snapshot.get("render_primitives", 0)),
