@@ -138,6 +138,15 @@ func get_resumable_level_id() -> String:
 func has_resumable_run() -> bool:
 	return not get_resumable_level_id().is_empty()
 
+func activate_saved_run(level_id: String) -> bool:
+	# Select an existing in-progress save as the current adventure without
+	# resetting its collectibles, inventory, checkpoint or elapsed time.
+	if not has_saved_run(level_id):
+		return false
+	_last_played_level_id = level_id
+	save_profile()
+	return true
+
 func begin_new_run(level_id: String = DEFAULT_LEVEL_ID) -> void:
 	_last_played_level_id = level_id
 	var state := _level_state(level_id)
