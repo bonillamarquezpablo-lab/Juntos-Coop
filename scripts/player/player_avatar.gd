@@ -88,6 +88,9 @@ func _ready() -> void:
 	floor_block_on_wall = true
 	_last_safe_position = global_position
 	_build_character()
+	reset_physics_interpolation()
+	if is_instance_valid(_visual_root):
+		_visual_root.reset_physics_interpolation()
 	_visual_sample_position = global_position
 	_visual_sample_initialized = true
 	add_to_group("players")
@@ -103,7 +106,10 @@ func _process(delta: float) -> void:
 		return
 	# Local avatars follow the physics body. Remote avatars use the independent
 	# presentation transform updated by the snapshot interpolator above.
-	_visual_root.global_position = global_position
+	# Render the visual rig at the interpolated physics transform. The capsule
+	# remains authoritative at 60 Hz while the model can be displayed at 90/120.
+	var interpolated_transform := get_global_transform_interpolated()
+	_visual_root.global_position = interpolated_transform.origin
 	if not _facing_initialized:
 		_rendered_facing_yaw = facing_yaw
 		_facing_initialized = true
@@ -357,6 +363,10 @@ func respawn(at_position: Vector3) -> void:
 	if NetworkSession.is_active() and active_peer != null and not is_multiplayer_authority():
 		return
 	global_position = at_position
+	reset_physics_interpolation()
+	if is_instance_valid(_visual_root):
+		_visual_root.global_position = at_position
+		_visual_root.reset_physics_interpolation()
 	health = MAX_HEALTH
 	_damage_cooldown = 0.0
 	hit_reaction_weight = 0.0
