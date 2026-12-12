@@ -2,7 +2,7 @@
 
 ## Visión
 
-Una aventura 3D cooperativa para exactamente dos personas, pensada primero para dos móviles Android. La diversión principal nace de ayudarse y coordinarse. Se combinarán:
+Una aventura 3D cooperativa para una o dos personas, pensada primero para móviles Android. La experiencia principal ocurre en un mundo continuo al que se llega desde un campamento central. La exploración, los descubrimientos y la preparación forman el bucle permanente; las expediciones son actividades opcionales a las que se entra desde el tablón y de las que se regresa al mundo sin cerrar la sesión. La diversión principal nace de ayudarse, coordinarse y descubrir el entorno. Se combinarán:
 
 - **Aventura cooperativa:** niveles con mecanismos, rutas y puzles que exigen colaboración.
 - **Pruebas de obstáculos:** recorridos cortos con saltos, plataformas móviles, trampas y puntos de control.
@@ -14,8 +14,10 @@ Una aventura 3D cooperativa para exactamente dos personas, pensada primero para 
 1. Los dos jugadores deben ser importantes: evitar que uno pueda resolver siempre todo por el otro.
 2. Las mecánicas deben ser comprensibles con controles táctiles.
 3. La cooperación debe ser divertida incluso cuando se falla: reintentos rápidos y puntos de control razonables.
-4. Los niveles deben ofrecer variedad sin exigir un mundo enorme desde el principio.
-5. Rendimiento móvil y legibilidad visual son requisitos de diseño, no tareas finales.
+4. El mundo debe seguir siendo explorable después de completar cualquier expedición; ninguna misión debe convertirse en un callejón sin salida ni obligar a volver al menú.
+5. Las expediciones deben ser actividades opcionales iniciadas desde el campamento, con salida clara de regreso al mundo abierto y progreso guardado por separado.
+6. El campamento es el centro persistente de la aventura: tablón de expediciones, mapa de descubrimientos, mercado, taller y puntos de reunión.
+7. Rendimiento móvil y legibilidad visual son requisitos de diseño, no tareas finales.
 
 ## Creador de personajes: alcance por etapas
 
@@ -33,6 +35,16 @@ Una aventura 3D cooperativa para exactamente dos personas, pensada primero para 
 - Validar los modelos importados para evitar que un avatar rompa la escena o perjudique el rendimiento.
 
 No se intentará permitir cualquier modelo 3D arbitrario desde el primer prototipo: primero se construirá un sistema modular estable.
+
+## Bucle principal y estructura de juego
+
+1. **Entrar al mundo:** una partida nueva coloca al grupo en el campamento central, con movimiento libre desde el primer momento.
+2. **Explorar:** las cinco regiones permanecen conectadas. Los descubrimientos, recursos y puntos de interés se encuentran recorriendo el mundo, no solo siguiendo un pasillo.
+3. **Elegir una expedición:** el tablón del campamento presenta las misiones jugables, su región y sus objetivos. Empezar una expedición no borra el inventario ni los descubrimientos del mundo abierto.
+4. **Completar la misión:** al llegar a la meta se registra la medalla, el tiempo y los recuerdos opcionales. La pantalla de resultado ofrece continuar explorando desde la zona de llegada o volver al campamento.
+5. **Seguir jugando:** completar una misión nunca cierra la sesión. El menú es una salida voluntaria, no el único modo de abandonar un nivel.
+
+El guardado del mundo abierto es independiente del guardado de cada expedición: posición de reaparición, inventario, suministros, puntos y descubrimientos no se mezclan con las medallas ni los coleccionables temporales de una misión.
 
 ## Primer prototipo jugable
 

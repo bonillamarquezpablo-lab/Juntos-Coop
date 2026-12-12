@@ -4,6 +4,8 @@ class_name GameHUD
 signal jump_requested
 signal pause_toggled(is_paused: bool)
 signal return_to_menu_requested
+signal continue_exploring_requested
+signal return_to_camp_requested
 signal use_healing_item_requested
 signal camera_look_changed(delta: Vector2)
 signal camp_interaction_requested
@@ -862,8 +864,8 @@ func show_victory(
 	rank: String = "BRONCE",
 	score_points: int = 0
 ) -> void:
-	_status_label.text = "NIVEL COMPLETADO · RANGO %s" % rank
-	_objective_label.text = "Recorrido completado · Recuerdos opcionales: %d/%d · Puntos: %d." % [collectibles_found, total_collectibles, maxi(score_points, 0)]
+	_status_label.text = "EXPEDICIÓN COMPLETADA · RANGO %s" % rank
+	_objective_label.text = "La expedición queda registrada. El mundo sigue abierto · Recuerdos %d/%d · Puntos %d." % [collectibles_found, total_collectibles, maxi(score_points, 0)]
 	update_run_status(elapsed_seconds, 2, collectibles_found, best_time_seconds, score_points)
 	if is_instance_valid(_victory_details):
 		var time_text := _format_run_time(elapsed_seconds)
@@ -873,9 +875,8 @@ func show_victory(
 		]
 	if is_instance_valid(_victory_panel):
 		_victory_panel.visible = true
-	# A finished run is a results screen, not a live control layout. Keep the
-	# pause button available, but remove movement controls so stray touches
-	# cannot move the player behind the result panel.
+	# Results temporarily cover the controls. The expedition is complete, not
+	# the game session: the player can resume roaming or return to the hub.
 	move_vector = Vector2.ZERO
 	sprint_active = false
 	jump_held = false
@@ -894,6 +895,29 @@ func show_victory(
 		_camp_panel.visible = false
 	_camp_panel_open = false
 
+func dismiss_victory() -> void:
+	if is_instance_valid(_victory_panel):
+		_victory_panel.visible = false
+	move_vector = Vector2.ZERO
+	sprint_active = false
+	jump_held = false
+	_jump_pending = false
+	var is_mobile_platform := OS.get_name() == "Android" or OS.get_name() == "iOS"
+	if is_instance_valid(_native_move_joystick):
+		_native_move_joystick.visible = is_mobile_platform
+	if is_instance_valid(_joystick):
+		_joystick.visible = not is_mobile_platform
+	if is_instance_valid(_jump_button):
+		_jump_button.visible = true
+	if is_instance_valid(_sprint_button):
+		_sprint_button.visible = true
+	if is_instance_valid(_camp_interact_button):
+		_camp_interact_button.visible = not is_paused and not _camp_panel_open and not _camp_station_prompt_text.is_empty()
+	if is_instance_valid(_status_label):
+		_status_label.text = "JUNTOS · MUNDO ABIERTO"
+	if is_instance_valid(_objective_label):
+		_objective_label.text = "Explora libremente las cinco regiones. Las expediciones se eligen en el tablón del campamento."
+
 func _build_victory_panel() -> void:
 	_victory_panel = PanelContainer.new()
 	_victory_panel.name = "VictoryPanel"
@@ -903,9 +927,9 @@ func _build_victory_panel() -> void:
 	_victory_panel.anchor_bottom = 0.5
 	_victory_panel.offset_left = -238.0
 	_victory_panel.offset_right = 238.0
-	_victory_panel.offset_top = -126.0
-	_victory_panel.offset_bottom = 126.0
-	_victory_panel.custom_minimum_size = Vector2(476.0, 252.0)
+	_victory_panel.offset_top = -166.0
+	_victory_panel.offset_bottom = 166.0
+	_victory_panel.custom_minimum_size = Vector2(476.0, 332.0)
 	_victory_panel.add_theme_stylebox_override("panel", _hud_panel_style())
 	_victory_panel.visible = false
 	_root.add_child(_victory_panel)
@@ -915,14 +939,14 @@ func _build_victory_panel() -> void:
 	_victory_panel.add_child(column)
 	var title := Label.new()
 	title.name = "VictoryTitle"
-	title.text = "¡NIVEL COMPLETADO!"
+	title.text = "¡EXPEDICIÓN COMPLETADA!"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 25)
 	title.add_theme_color_override("font_color", Color("#ffe0a2"))
 	column.add_child(title)
 	var subtitle := Label.new()
 	subtitle.name = "VictorySubtitle"
-	subtitle.text = "Habéis superado el recorrido cooperativo."
+	subtitle.text = "El progreso se ha guardado. El mundo continúa abierto."
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	subtitle.add_theme_font_size_override("font_size", 13)
 	subtitle.add_theme_color_override("font_color", Color("#b8d5d3"))
@@ -934,16 +958,27 @@ func _build_victory_panel() -> void:
 	_victory_details.add_theme_color_override("font_color", Color("#fff1d2"))
 	_victory_details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_victory_details)
-	var return_button := Button.new()
-	return_button.name = "VictoryReturnButton"
-	return_button.text = "VOLVER AL MENÚ"
-	return_button.custom_minimum_size = Vector2(220.0, 42.0)
-	return_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	return_button.add_theme_font_size_override("font_size", 14)
-	return_button.add_theme_stylebox_override("normal", _hud_button_style())
-	return_button.add_theme_stylebox_override("hover", _hud_button_style(true))
-	return_button.pressed.connect(func() -> void: return_to_menu_requested.emit())
-	column.add_child(return_button)
+	var continue_button := Button.new()
+	continue_button.name = "VictoryContinueButton"
+	continue_button.text = "CONTINUAR EXPLORANDO"
+	continue_button.custom_minimum_size = Vector2(270.0, 44.0)
+	continue_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	continue_button.add_theme_font_size_override("font_size", 14)
+	continue_button.add_theme_stylebox_override("normal", _hud_button_style(true))
+	continue_button.add_theme_stylebox_override("hover", _hud_button_style(true))
+	continue_button.pressed.connect(func() -> void: continue_exploring_requested.emit())
+	column.add_child(continue_button)
+
+	var camp_button := Button.new()
+	camp_button.name = "VictoryCampButton"
+	camp_button.text = "VOLVER AL CAMPAMENTO"
+	camp_button.custom_minimum_size = Vector2(270.0, 40.0)
+	camp_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	camp_button.add_theme_font_size_override("font_size", 13)
+	camp_button.add_theme_stylebox_override("normal", _hud_button_style())
+	camp_button.add_theme_stylebox_override("hover", _hud_button_style(true))
+	camp_button.pressed.connect(func() -> void: return_to_camp_requested.emit())
+	column.add_child(camp_button)
 
 func _format_run_time(seconds: float) -> String:
 	var total_seconds := maxi(int(floor(maxf(seconds, 0.0))), 0)

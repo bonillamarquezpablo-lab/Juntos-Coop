@@ -4,6 +4,7 @@ signal objectives_changed(objectives: Array)
 
 const OBJECTIVE_ORDER_COOP: Array[StringName] = [&"activate_gate", &"collect_memories", &"reach_finish"]
 const OBJECTIVE_ORDER_SOLO: Array[StringName] = [&"collect_memories", &"reach_finish"]
+const OBJECTIVE_ORDER_EXPLORATION: Array[StringName] = [&"discover_world"]
 
 var _objectives: Dictionary = {}
 var _objective_order: Array[StringName] = []
@@ -35,6 +36,21 @@ func begin_level(cooperative: bool, collectible_target: int) -> void:
 			"progress": 0,
 			"target": 1,
 			"completed": false
+		}
+	}
+	_emit_changed()
+
+func begin_exploration(discoveries_found: int, discovery_target: int) -> void:
+	var safe_target := maxi(discovery_target, 1)
+	_objective_order = OBJECTIVE_ORDER_EXPLORATION.duplicate()
+	_objectives = {
+		"discover_world": {
+			"id": &"discover_world",
+			"title": "Explora el mundo",
+			"description": "Descubre lugares en las cinco regiones y encuentra el tablón para elegir expediciones.",
+			"progress": clampi(discoveries_found, 0, safe_target),
+			"target": safe_target,
+			"completed": discoveries_found >= safe_target
 		}
 	}
 	_emit_changed()
@@ -105,6 +121,8 @@ func get_active_objective() -> Dictionary:
 func get_active_summary() -> String:
 	var active := get_active_objective()
 	if active.is_empty():
+		if _objectives.has("discover_world"):
+			return "Has descubierto todos los lugares. Sigue explorando libremente."
 		return "Todos los objetivos completados. Alcanza la meta."
 	return "%s (%d/%d)" % [
 		String(active.get("description", "")),

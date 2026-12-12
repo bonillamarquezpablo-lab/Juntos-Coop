@@ -1678,6 +1678,31 @@ func get_level_spawn_position(level_id: String) -> Vector3:
 func get_active_level_id() -> String:
 	return _active_level_id
 
+func get_camp_spawn_position(player_index: int = 0) -> Vector3:
+	# Two safe spawn points sit in the open clearing beside the campfire, away
+	# from tents, cabin walls and the expedition course entrance.
+	return Vector3(-7.0 if player_index % 2 == 0 else 5.0, 0.0, 12.0)
+
+func set_free_exploration_mode(enabled: bool) -> void:
+	# Expeditions are optional activities inside the persistent world. In hub
+	# mode, hide the artificial finish strip/plaza and disable the run trigger;
+	# the actual terrain and all routes remain available to walk beyond them.
+	if is_instance_valid(finish_area):
+		finish_area.monitoring = not enabled
+	var finish_line := get_node_or_null("FinishLine") as Node3D
+	if is_instance_valid(finish_line):
+		finish_line.visible = not enabled
+	var finish_plaza := get_node_or_null("FinishPlaza") as Node3D
+	if is_instance_valid(finish_plaza):
+		finish_plaza.visible = not enabled
+	if enabled:
+		# Hide mission-only memories while roaming. When returning to a mission,
+		# leave visibility untouched so the snapshot can restore collected IDs.
+		for heart in heart_nodes:
+			if is_instance_valid(heart):
+				heart.visible = false
+		set_gate_open(true)
+
 func _on_checkpoint_body_entered(body: Node3D, checkpoint_id: int, respawn_position: Vector3) -> void:
 	if not is_instance_valid(body) or not body.is_in_group("players"):
 		return

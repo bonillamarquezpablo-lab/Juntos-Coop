@@ -6,6 +6,7 @@ const ADAPTIVE_RENDER_QUALITY_SCRIPT = preload("res://scripts/core/adaptive_rend
 const ZONE_LEVEL_CATALOG_SCRIPT = preload("res://scripts/core/zone_level_catalog.gd")
 const MAX_PLAYERS: int = 2
 const DEFAULT_LEVEL_ID: String = "forest_trial_01"
+const OPEN_WORLD_LEVEL_ID: String = "open_world"
 const CAMERA_COLLISION_INTERVAL: float = 1.0 / 30.0
 const CAMERA_CLEARANCE_RADIUS: float = 0.22
 const DEFAULT_CHECKPOINT_POSITION: Vector3 = Vector3(0.0, 0.0, 2.0)
@@ -22,7 +23,7 @@ var hud: GameHUD
 var performance_monitor: PerformanceMonitor
 var adaptive_render_quality: AdaptiveRenderQuality
 var is_solo_mode: bool = false
-var _active_level_id: String = DEFAULT_LEVEL_ID
+var _active_level_id: String = OPEN_WORLD_LEVEL_ID
 var _game_started: bool = false
 var _dedicated_server: bool = false
 var _gate_open: bool = false
@@ -32,6 +33,8 @@ var _collected_score_pickups: Dictionary = {}
 var _discovered_locations: Dictionary = {}
 var _score_points: int = 0
 var _victory_reached: bool = false
+var _free_exploration_mode: bool = false
+var _expedition_completed: bool = false
 var _metric_timer: float = 0.0
 var _pad_visual_state: Array[bool] = [false, false]
 var _camera_look_target: Vector3 = Vector3.ZERO
@@ -79,6 +82,15 @@ func _ready() -> void:
 		# with the exact same ready barrier used by local players.
 		if not world.is_world_ready():
 			await world.world_build_completed
+		_active_level_id = OPEN_WORLD_LEVEL_ID
+		_free_exploration_mode = true
+		_current_checkpoint_id = 1
+		_current_checkpoint_position = world.get_camp_spawn_position(0)
+		_run_timer_started = false
+		world.set_active_level(DEFAULT_LEVEL_ID)
+		world.set_free_exploration_mode(true)
+		world.set_gate_open(true)
+		ObjectiveTracker.begin_exploration(world.get_discovered_count(), world.get_discovery_total())
 		var result := NetworkSession.start_online_server(
 			NetworkSession.get_server_port_from_environment(),
 			NetworkSession.get_server_bind_address_from_environment()
@@ -110,6 +122,10 @@ func _process(delta: float) -> void:
 			if _elapsed_save_timer >= 10.0:
 				_elapsed_save_timer = 0.0
 				GameProfile.save_elapsed_seconds(_run_elapsed_seconds, _active_level_id)
+				if _free_exploration_mode and is_instance_valid(local_player):
+					_current_checkpoint_id = 1
+					_current_checkpoint_position = local_player.global_position
+					GameProfile.save_checkpoint_position(1, _current_checkpoint_position, OPEN_WORLD_LEVEL_ID)
 	if not _game_started:
 		return
 	if not _dedicated_server and not is_instance_valid(local_player):
@@ -352,8 +368,9 @@ func _connect_network_signals() -> void:
 	NetworkSession.status_changed.connect(_on_network_status_changed)
 
 func _start_solo() -> void:
-	_active_level_id = DEFAULT_LEVEL_ID
+	_active_level_id = OPEN_WORLD_LEVEL_ID
 	GameProfile.begin_new_run(_active_level_id)
+	GameProfile.record_checkpoint(1, world.get_camp_spawn_position(0), _active_level_id)
 	_start_solo_from_profile(false)
 
 func _continue_solo() -> void:
@@ -361,11 +378,18 @@ func _continue_solo() -> void:
 	if _active_level_id.is_empty() or not GameProfile.has_saved_run(_active_level_id):
 		_start_solo()
 		return
+	if _active_level_id not in [OPEN_WORLD_LEVEL_ID, DEFAULT_LEVEL_ID, "forest_root_bridge", "mountain_wind_pass"]:
+		_start_solo()
+		return
 	_start_solo_from_profile(true)
 
 func _start_solo_from_profile(resume_saved_run: bool) -> void:
 	NetworkSession.shutdown(false)
-	world.set_active_level(_active_level_id)
+	var open_world := _active_level_id == OPEN_WORLD_LEVEL_ID
+	world.set_active_level(DEFAULT_LEVEL_ID if open_world else _active_level_id)
+	world.set_free_exploration_mode(open_world)
+	_free_exploration_mode = open_world
+	_expedition_completed = false
 	is_solo_mode = true
 	players.clear()
 	_collected_hearts.clear()
@@ -374,10 +398,11 @@ func _start_solo_from_profile(resume_saved_run: bool) -> void:
 	_score_points = GameProfile.get_score_points(_active_level_id) if resume_saved_run else 0
 	_gate_open = true
 	_victory_reached = false
-	_current_checkpoint_id = GameProfile.get_checkpoint_id(_active_level_id)
+	_current_checkpoint_id = GameProfile.get_checkpoint_id(_active_level_id) if resume_saved_run else (1 if open_world else 0)
 	_current_checkpoint_position = (
 		GameProfile.get_checkpoint_position(_active_level_id)
 		if _current_checkpoint_id > 0
+		else world.get_camp_spawn_position(0) if open_world
 		else world.get_level_spawn_position(_active_level_id)
 	)
 	_run_elapsed_seconds = GameProfile.get_elapsed_seconds(_active_level_id) if resume_saved_run else 0.0
@@ -394,12 +419,16 @@ func _start_solo_from_profile(resume_saved_run: bool) -> void:
 	if resume_saved_run:
 		InventoryService.restore(GameProfile.get_inventory_snapshot(_active_level_id))
 	InventoryService.set_count(&"memory_fragment", _collected_hearts.size())
-	ObjectiveTracker.begin_level(false, world.HEART_POSITIONS.size())
-	ObjectiveTracker.restore_progress(_collected_hearts.size(), true, false)
-	_apply_level_objective_text()
+	if open_world:
+		ObjectiveTracker.begin_exploration(world.get_discovered_count(), world.get_discovery_total())
+	else:
+		ObjectiveTracker.begin_level(false, world.HEART_POSITIONS.size())
+		ObjectiveTracker.restore_progress(_collected_hearts.size(), true, false)
+		_apply_level_objective_text()
 	world.reset_collectibles()
 	world.reset_item_pickups()
 	world.reset_score_pickups()
+	world.set_free_exploration_mode(open_world)
 	for collectible_id: Variant in _collected_hearts.keys():
 		world.set_heart_collected(int(collectible_id))
 	for pickup_id: Variant in _collected_pickups.keys():
@@ -413,17 +442,26 @@ func _start_solo_from_profile(resume_saved_run: bool) -> void:
 	player.set_checkpoint(_current_checkpoint_position)
 	add_child(player)
 	local_player = player
-	var status := "Partida recuperada · Punto de control %d." % _current_checkpoint_id if resume_saved_run else "Nueva partida · Explora, recoge los recuerdos y alcanza la meta."
+	var status := (
+		"Partida recuperada · Campamento central." if resume_saved_run and open_world
+		else "Partida recuperada · Punto de control %d." % _current_checkpoint_id if resume_saved_run
+		else "Bienvenido al campamento. Explora el mundo y elige expediciones en el tablón."
+	)
 	_start_game_ui(status)
 
 func _start_host() -> void:
-	_active_level_id = DEFAULT_LEVEL_ID
-	world.set_active_level(_active_level_id)
+	_active_level_id = OPEN_WORLD_LEVEL_ID
+	world.set_active_level(DEFAULT_LEVEL_ID)
+	world.set_free_exploration_mode(true)
+	_free_exploration_mode = true
+	_expedition_completed = false
 	var result: Error = NetworkSession.start_host()
 	if result != OK:
 		menu.show_status("No se pudo crear la partida. Prueba de nuevo.")
 		return
 	GameProfile.begin_new_run(_active_level_id)
+	_current_checkpoint_position = world.get_camp_spawn_position(0)
+	GameProfile.record_checkpoint(1, _current_checkpoint_position, _active_level_id)
 	is_solo_mode = false
 	players.clear()
 	_collected_hearts.clear()
@@ -434,16 +472,16 @@ func _start_host() -> void:
 	world.reset_collectibles()
 	world.reset_item_pickups()
 	world.reset_score_pickups()
-	_current_checkpoint_id = 0
-	_current_checkpoint_position = DEFAULT_CHECKPOINT_POSITION
+	world.set_free_exploration_mode(true)
+	_current_checkpoint_id = 1
 	_run_elapsed_seconds = 0.0
 	_elapsed_save_timer = 0.0
 	_run_timer_started = true
-	ObjectiveTracker.begin_level(true, world.HEART_POSITIONS.size())
+	ObjectiveTracker.begin_exploration(world.get_discovered_count(), world.get_discovery_total())
 	world.set_active_checkpoint(0)
-	_gate_open = false
+	_gate_open = true
 	_victory_reached = false
-	world.set_gate_open(false)
+	world.set_gate_open(true)
 	player_spawner.spawn(multiplayer.get_unique_id())
 	var addresses := NetworkSession.get_local_ipv4_addresses()
 	var status := "Esperando a tu compañero…"
@@ -466,11 +504,15 @@ func _join_online(server_url: String, room_code: String) -> void:
 		menu.show_status("Conectando al servidor online y validando el código…")
 
 func _on_connected_to_server() -> void:
-	_active_level_id = DEFAULT_LEVEL_ID
-	world.set_active_level(_active_level_id)
+	_active_level_id = OPEN_WORLD_LEVEL_ID
+	world.set_active_level(DEFAULT_LEVEL_ID)
+	world.set_free_exploration_mode(true)
+	_free_exploration_mode = true
+	_expedition_completed = false
 	GameProfile.begin_new_run(_active_level_id)
-	_current_checkpoint_id = 0
-	_current_checkpoint_position = DEFAULT_CHECKPOINT_POSITION
+	_current_checkpoint_id = 1
+	_current_checkpoint_position = world.get_camp_spawn_position(0)
+	GameProfile.record_checkpoint(_current_checkpoint_id, _current_checkpoint_position, _active_level_id)
 	_run_elapsed_seconds = 0.0
 	_elapsed_save_timer = 0.0
 	_run_timer_started = true
@@ -482,9 +524,11 @@ func _on_connected_to_server() -> void:
 	world.reset_collectibles()
 	world.reset_item_pickups()
 	world.reset_score_pickups()
-	ObjectiveTracker.begin_level(true, world.HEART_POSITIONS.size())
+	world.set_free_exploration_mode(true)
+	world.set_gate_open(true)
+	ObjectiveTracker.begin_exploration(world.get_discovered_count(), world.get_discovery_total())
 	is_solo_mode = false
-	_start_game_ui("Conectado. Esperando a que aparezca el otro jugador…")
+	_start_game_ui("Conectado al mundo abierto. Esperando a tu compañero…")
 	call_deferred("_find_local_player")
 
 func _on_peer_connected(peer_id: int) -> void:
@@ -492,8 +536,9 @@ func _on_peer_connected(peer_id: int) -> void:
 		return
 	if is_solo_mode:
 		is_solo_mode = false
-		ObjectiveTracker.begin_level(true, world.HEART_POSITIONS.size())
-		ObjectiveTracker.restore_progress(_collected_hearts.size(), _gate_open, _victory_reached)
+		if not _free_exploration_mode:
+			ObjectiveTracker.begin_level(true, world.HEART_POSITIONS.size())
+			ObjectiveTracker.restore_progress(_collected_hearts.size(), _gate_open, _victory_reached)
 		if NetworkSession.is_active():
 			rpc("apply_coop_rejoin_state")
 	if _dedicated_server and not _run_timer_started:
@@ -503,7 +548,10 @@ func _on_peer_connected(peer_id: int) -> void:
 		_collected_score_pickups.clear()
 		world.reset_score_pickups()
 		InventoryService.clear()
-		ObjectiveTracker.begin_level(true, world.HEART_POSITIONS.size())
+		if _free_exploration_mode:
+			ObjectiveTracker.begin_exploration(world.get_discovered_count(), world.get_discovery_total())
+		else:
+			ObjectiveTracker.begin_level(true, world.HEART_POSITIONS.size())
 	player_spawner.spawn(peer_id)
 	_send_game_snapshot(peer_id)
 	if is_instance_valid(hud):
@@ -545,18 +593,24 @@ func apply_game_snapshot(
 	active_level_id: String = DEFAULT_LEVEL_ID
 ) -> void:
 	var requested_level := String(active_level_id)
-	_active_level_id = requested_level if requested_level in [DEFAULT_LEVEL_ID, "forest_root_bridge", "mountain_wind_pass"] else DEFAULT_LEVEL_ID
-	world.set_active_level(_active_level_id)
+	_active_level_id = requested_level if requested_level in [OPEN_WORLD_LEVEL_ID, DEFAULT_LEVEL_ID, "forest_root_bridge", "mountain_wind_pass"] else OPEN_WORLD_LEVEL_ID
+	_free_exploration_mode = _active_level_id == OPEN_WORLD_LEVEL_ID
+	world.set_active_level(DEFAULT_LEVEL_ID if _free_exploration_mode else _active_level_id)
+	world.set_free_exploration_mode(_free_exploration_mode)
 	if not _dedicated_server and GameProfile.get_resumable_level_id() != _active_level_id:
 		GameProfile.begin_new_run(_active_level_id)
 	_gate_open = gate_is_open
-	ObjectiveTracker.begin_level(not is_solo_mode, world.HEART_POSITIONS.size())
-	_apply_level_objective_text()
+	if _free_exploration_mode:
+		ObjectiveTracker.begin_exploration(world.get_discovered_count(), world.get_discovery_total())
+	else:
+		ObjectiveTracker.begin_level(not is_solo_mode, world.HEART_POSITIONS.size())
+		_apply_level_objective_text()
 	_current_checkpoint_id = checkpoint_id
-	_current_checkpoint_position = checkpoint_position if checkpoint_id > 0 else world.get_level_spawn_position(_active_level_id)
+	_current_checkpoint_position = checkpoint_position if checkpoint_id > 0 else world.get_camp_spawn_position(0) if _free_exploration_mode else world.get_level_spawn_position(_active_level_id)
 	_run_elapsed_seconds = maxf(elapsed_seconds, 0.0)
 	_victory_reached = victory_reached
-	_run_timer_started = true
+	_expedition_completed = victory_reached
+	_run_timer_started = not victory_reached
 	world.set_active_checkpoint(checkpoint_id)
 	world.set_gate_open(gate_is_open)
 	if not _dedicated_server:
@@ -581,10 +635,13 @@ func apply_game_snapshot(
 	for pickup_id: int in collected_score_pickups:
 		_collected_score_pickups[pickup_id] = true
 		world.set_score_pickup_collected(pickup_id)
+	world.set_free_exploration_mode(_free_exploration_mode)
 	var restored_discovery_ids: Array[String] = []
 	for discovery_id: String in discovered_locations:
 		restored_discovery_ids.append(discovery_id)
 	_restore_world_discoveries(restored_discovery_ids)
+	if _free_exploration_mode:
+		ObjectiveTracker.set_progress(&"discover_world", world.get_discovered_count())
 	if not _dedicated_server:
 		GameProfile.restore_score_state(_score_points, _score_pickup_ids_as_array(), _active_level_id)
 	InventoryService.restore(inventory_snapshot)
@@ -592,7 +649,10 @@ func apply_game_snapshot(
 	if not _dedicated_server:
 		for item_key: Variant in InventoryService.get_inventory().keys():
 			GameProfile.set_inventory_item_count(StringName(String(item_key)), InventoryService.get_count(StringName(String(item_key))), _active_level_id)
-	ObjectiveTracker.restore_progress(_collected_hearts.size(), gate_is_open, victory_reached)
+	if _free_exploration_mode:
+		ObjectiveTracker.set_progress(&"discover_world", world.get_discovered_count())
+	else:
+		ObjectiveTracker.restore_progress(_collected_hearts.size(), gate_is_open, victory_reached)
 	var snapshot_peer_ids: Array = players.keys()
 	snapshot_peer_ids.sort()
 	for player_index: int in range(snapshot_peer_ids.size()):
@@ -658,8 +718,11 @@ func apply_solo_recovery_state() -> void:
 @rpc("authority", "call_remote", "reliable")
 func apply_coop_rejoin_state() -> void:
 	is_solo_mode = false
-	ObjectiveTracker.begin_level(true, world.HEART_POSITIONS.size())
-	ObjectiveTracker.restore_progress(_collected_hearts.size(), _gate_open, _victory_reached)
+	if _free_exploration_mode:
+		ObjectiveTracker.begin_exploration(world.get_discovered_count(), world.get_discovery_total())
+	else:
+		ObjectiveTracker.begin_level(true, world.HEART_POSITIONS.size())
+		ObjectiveTracker.restore_progress(_collected_hearts.size(), _gate_open, _victory_reached)
 	if is_instance_valid(hud):
 		hud.set_objective(ObjectiveTracker.get_active_summary())
 		hud.set_network_status("Tu compañero ha vuelto. La aventura cooperativa continúa.")
@@ -674,8 +737,11 @@ func _enable_solo_recovery_mode() -> void:
 		_pad_visual_state = [true, true]
 		world.set_pad_active(0, true)
 		world.set_pad_active(1, true)
-	ObjectiveTracker.begin_level(false, world.HEART_POSITIONS.size())
-	ObjectiveTracker.restore_progress(_collected_hearts.size(), _gate_open, _victory_reached)
+	if _free_exploration_mode:
+		ObjectiveTracker.begin_exploration(world.get_discovered_count(), world.get_discovery_total())
+	else:
+		ObjectiveTracker.begin_level(false, world.HEART_POSITIONS.size())
+		ObjectiveTracker.restore_progress(_collected_hearts.size(), _gate_open, _victory_reached)
 	if is_instance_valid(hud):
 		hud.set_objective(ObjectiveTracker.get_active_summary())
 		hud.set_network_status("Modo de recuperación: sigues jugando sin perder la partida.")
@@ -783,6 +849,8 @@ func _start_game_ui(status: String) -> void:
 	add_child(hud)
 	hud.update_score(_score_points)
 	hud.return_to_menu_requested.connect(_return_to_menu)
+	hud.continue_exploring_requested.connect(_on_continue_exploring_requested)
+	hud.return_to_camp_requested.connect(_on_return_to_camp_requested)
 	hud.pause_toggled.connect(_on_pause_toggled)
 	hud.camera_look_changed.connect(_on_camera_look_changed)
 	hud.use_healing_item_requested.connect(_use_healing_item)
@@ -795,6 +863,8 @@ func _start_game_ui(status: String) -> void:
 	call_deferred("_find_local_player")
 
 func _active_level_title() -> String:
+	if _active_level_id == OPEN_WORLD_LEVEL_ID:
+		return "MUNDO ABIERTO · CAMPAMENTO CENTRAL"
 	if _active_level_id == "forest_root_bridge":
 		return "NIVEL 02 · EL PUENTE DE RAÍCES"
 	if _active_level_id == "mountain_wind_pass":
@@ -871,10 +941,15 @@ func apply_level_transition(level_id: String) -> void:
 		return
 	if not _dedicated_server and _run_timer_started and not _victory_reached:
 		GameProfile.save_elapsed_seconds(_run_elapsed_seconds, _active_level_id)
+		if _free_exploration_mode and is_instance_valid(local_player):
+			GameProfile.save_checkpoint_position(1, local_player.global_position, OPEN_WORLD_LEVEL_ID)
 	_active_level_id = level_id
+	_free_exploration_mode = false
+	_expedition_completed = false
 	if not _dedicated_server:
 		GameProfile.begin_new_run(_active_level_id)
 	world.set_active_level(_active_level_id)
+	world.set_free_exploration_mode(false)
 	_run_elapsed_seconds = 0.0
 	_elapsed_save_timer = 0.0
 	_run_timer_started = true
@@ -890,8 +965,8 @@ func apply_level_transition(level_id: String) -> void:
 	world.reset_item_pickups()
 	world.reset_score_pickups()
 	world.set_active_checkpoint(0)
-	_gate_open = true
-	world.set_gate_open(true)
+	_gate_open = is_solo_mode or _active_level_id != DEFAULT_LEVEL_ID
+	world.set_gate_open(_gate_open)
 	ObjectiveTracker.begin_level(not is_solo_mode, world.HEART_POSITIONS.size())
 	_apply_level_objective_text()
 	var peer_ids: Array = players.keys()
@@ -1083,6 +1158,8 @@ func apply_world_discovery(discovery_id: String) -> void:
 	world.set_location_discovered(discovery_id)
 	if not _dedicated_server:
 		GameProfile.record_world_discovery(discovery_id)
+	if _free_exploration_mode:
+		ObjectiveTracker.set_progress(&"discover_world", world.get_discovered_count())
 	if is_instance_valid(hud):
 		hud.show_discovery(
 			String(discovery.get("zone_name", "Mundo")),
@@ -1149,7 +1226,7 @@ func apply_item_collected(item_id: StringName, pickup_id: int) -> void:
 func _update_objectives() -> void:
 	# Once results are shown, objective polling must stop. Otherwise the last
 	# active objective overwrites the victory summary on the next physics tick.
-	if _victory_reached:
+	if _victory_reached or _free_exploration_mode or _expedition_completed:
 		return
 	if not _gate_open and not is_solo_mode:
 		var first_owner := -1
@@ -1183,7 +1260,7 @@ func _update_objectives() -> void:
 				break
 
 	var required_players: int = 1 if is_solo_mode else MAX_PLAYERS
-	if not _victory_reached and players.size() >= required_players:
+	if not _victory_reached and not _free_exploration_mode and not _expedition_completed and players.size() >= required_players:
 		var arrived := 0
 		for player_value in players.values():
 			var player: PlayerAvatar = player_value
@@ -1245,6 +1322,8 @@ func apply_victory(elapsed_seconds: float = -1.0, collected_count: int = -1) -> 
 	if _victory_reached:
 		return
 	_victory_reached = true
+	_expedition_completed = true
+	_run_timer_started = false
 	AudioManager.play_victory()
 	ObjectiveTracker.set_completed(&"reach_finish", true)
 	var final_time := _run_elapsed_seconds if elapsed_seconds < 0.0 else elapsed_seconds
@@ -1253,9 +1332,137 @@ func apply_victory(elapsed_seconds: float = -1.0, collected_count: int = -1) -> 
 	if not _dedicated_server:
 		var progress: Dictionary = GameProfile.complete_level(final_time, final_collectibles, _active_level_id)
 		best_time = float(progress.get("best_time_seconds", final_time))
+		# The mission medal is now permanent; a relaunch from this point should
+		# resume the open world rather than reopen a closed finish corridor.
+		if not GameProfile.has_saved_run(OPEN_WORLD_LEVEL_ID):
+			GameProfile.begin_new_run(OPEN_WORLD_LEVEL_ID)
+			GameProfile.record_checkpoint(1, world.get_camp_spawn_position(0), OPEN_WORLD_LEVEL_ID)
+		GameProfile.activate_saved_run(OPEN_WORLD_LEVEL_ID)
 	var rank := "ORO" if final_collectibles >= 3 and final_time <= 180.0 else "PLATA" if final_collectibles >= 2 else "BRONCE"
 	if is_instance_valid(hud):
 		hud.show_victory(final_time, final_collectibles, world.HEART_POSITIONS.size(), best_time, rank, _score_points)
+
+func _on_continue_exploring_requested() -> void:
+	_request_open_world_transition(false)
+
+func _on_return_to_camp_requested() -> void:
+	_request_open_world_transition(true)
+
+func _request_open_world_transition(return_to_camp: bool) -> void:
+	if NetworkSession.is_active():
+		if multiplayer.is_server():
+			rpc("apply_open_world_transition", return_to_camp)
+		else:
+			rpc_id(1, "request_open_world_transition", return_to_camp)
+			if is_instance_valid(hud):
+				hud.set_network_status("Solicitud enviada al anfitrión…")
+	else:
+		apply_open_world_transition(return_to_camp)
+
+@rpc("any_peer", "call_remote", "reliable")
+func request_open_world_transition(return_to_camp: bool) -> void:
+	if not multiplayer.is_server() or not _victory_reached:
+		return
+	var sender_id := multiplayer.get_remote_sender_id()
+	if sender_id <= 1 or not players.has(sender_id):
+		return
+	rpc("apply_open_world_transition", return_to_camp)
+
+@rpc("authority", "call_local", "reliable")
+func apply_open_world_transition(return_to_camp: bool = false) -> void:
+	if not _victory_reached:
+		return
+	_enter_open_world_mode(return_to_camp)
+
+func _enter_open_world_mode(return_to_camp: bool) -> void:
+	# The expedition result stays saved under its own ID. The open world has a
+	# separate profile entry, so returning to exploration never overwrites a medal.
+	_active_level_id = OPEN_WORLD_LEVEL_ID
+	_free_exploration_mode = true
+	# Keep the just-completed expedition recorded for this session. A new
+	# mission clears the flag when its own objectives begin.
+	_expedition_completed = true
+	_victory_reached = false
+	world.set_active_level(DEFAULT_LEVEL_ID)
+	world.set_free_exploration_mode(true)
+	world.set_gate_open(true)
+	_gate_open = true
+
+	if not _dedicated_server:
+		if not GameProfile.has_saved_run(OPEN_WORLD_LEVEL_ID):
+			GameProfile.begin_new_run(OPEN_WORLD_LEVEL_ID)
+			GameProfile.record_checkpoint(1, world.get_camp_spawn_position(0), OPEN_WORLD_LEVEL_ID)
+		_score_points = GameProfile.get_score_points(OPEN_WORLD_LEVEL_ID)
+		_current_checkpoint_id = maxi(GameProfile.get_checkpoint_id(OPEN_WORLD_LEVEL_ID), 1)
+		_current_checkpoint_position = GameProfile.get_checkpoint_position(OPEN_WORLD_LEVEL_ID)
+		_run_elapsed_seconds = GameProfile.get_elapsed_seconds(OPEN_WORLD_LEVEL_ID)
+		_collected_pickups.clear()
+		_collected_score_pickups.clear()
+		for pickup_id: int in GameProfile.get_collected_pickup_ids(OPEN_WORLD_LEVEL_ID):
+			_collected_pickups[pickup_id] = true
+		for pickup_id: int in GameProfile.get_collected_score_pickup_ids(OPEN_WORLD_LEVEL_ID):
+			_collected_score_pickups[pickup_id] = true
+		InventoryService.clear()
+		InventoryService.restore(GameProfile.get_inventory_snapshot(OPEN_WORLD_LEVEL_ID))
+	else:
+		_current_checkpoint_id = 1
+		_current_checkpoint_position = world.get_camp_spawn_position(0)
+
+	_collected_hearts.clear()
+	world.reset_collectibles()
+	world.reset_item_pickups()
+	world.reset_score_pickups()
+	world.set_free_exploration_mode(true)
+	for pickup_id: Variant in _collected_pickups.keys():
+		world.set_item_collected(int(pickup_id))
+	for pickup_id: Variant in _collected_score_pickups.keys():
+		world.set_score_pickup_collected(int(pickup_id))
+
+	_run_timer_started = true
+	_elapsed_save_timer = 0.0
+	ObjectiveTracker.begin_exploration(world.get_discovered_count(), world.get_discovery_total())
+	world.set_active_checkpoint(0)
+	var peer_ids: Array = players.keys()
+	peer_ids.sort()
+	if return_to_camp:
+		for player_index: int in range(peer_ids.size()):
+			var camp_player := players[peer_ids[player_index]] as PlayerAvatar
+			if not is_instance_valid(camp_player):
+				continue
+			var camp_position := world.get_camp_spawn_position(player_index)
+			camp_player.velocity = Vector3.ZERO
+			camp_player.global_position = camp_position
+			camp_player.set_checkpoint(camp_position)
+			if player_index == 0:
+				_current_checkpoint_position = camp_position
+	else:
+		var first_peer_id := int(peer_ids[0]) if not peer_ids.is_empty() else -1
+		for peer_value: Variant in peer_ids:
+			var roaming_player := players[int(peer_value)] as PlayerAvatar
+			if is_instance_valid(roaming_player):
+				roaming_player.velocity = Vector3.ZERO
+				roaming_player.set_checkpoint(roaming_player.global_position)
+				if int(peer_value) == first_peer_id:
+					_current_checkpoint_position = roaming_player.global_position
+
+	if is_instance_valid(local_player):
+		_current_checkpoint_id = 1
+		_current_checkpoint_position = local_player.global_position
+		if not _dedicated_server:
+			GameProfile.save_checkpoint_position(1, _current_checkpoint_position, OPEN_WORLD_LEVEL_ID)
+	if not _dedicated_server:
+		GameProfile.activate_saved_run(OPEN_WORLD_LEVEL_ID)
+	if is_instance_valid(hud):
+		hud.dismiss_victory()
+		hud.set_level_title(_active_level_title())
+		hud.set_objective(
+			"Exploración libre · Descubre las cinco regiones y acepta nuevas expediciones en el tablón del campamento."
+		)
+		hud.update_score(_score_points)
+		hud.update_inventory(InventoryService.get_inventory())
+		hud.update_exploration(world.get_discovered_count(), world.get_discovery_total())
+	if is_instance_valid(local_player) and is_instance_valid(main_camera):
+		call_deferred("_find_local_player")
 
 func _restore_menu(message: String) -> void:
 	if _game_started and not _victory_reached and not _dedicated_server:
@@ -1281,9 +1488,12 @@ func _restore_menu(message: String) -> void:
 	_collected_score_pickups.clear()
 	_score_points = 0
 	_victory_reached = false
+	_free_exploration_mode = false
+	_expedition_completed = false
 	_pad_visual_state = [false, false]
 	InventoryService.clear()
 	ObjectiveTracker.reset()
+	world.set_free_exploration_mode(false)
 	world.set_active_checkpoint(_current_checkpoint_id)
 	world.set_gate_open(false)
 	world.reset_collectibles()

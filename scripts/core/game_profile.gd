@@ -138,6 +138,15 @@ func get_resumable_level_id() -> String:
 func has_resumable_run() -> bool:
 	return not get_resumable_level_id().is_empty()
 
+func activate_saved_run(level_id: String) -> bool:
+	# Select an existing in-progress save as the current adventure without
+	# resetting its collectibles, inventory, checkpoint or elapsed time.
+	if not has_saved_run(level_id):
+		return false
+	_last_played_level_id = level_id
+	save_profile()
+	return true
+
 func begin_new_run(level_id: String = DEFAULT_LEVEL_ID) -> void:
 	_last_played_level_id = level_id
 	var state := _level_state(level_id)
@@ -173,6 +182,17 @@ func record_checkpoint(checkpoint_id: int, position: Vector3, level_id: String =
 	_levels[level_id] = state
 	save_profile()
 	return true
+
+func save_checkpoint_position(checkpoint_id: int, position: Vector3, level_id: String = DEFAULT_LEVEL_ID) -> void:
+	# Exploration mode reuses its single safe checkpoint as an autosaved return
+	# position. Unlike record_checkpoint(), this method intentionally updates
+	# the position even when the checkpoint ID remains the same.
+	var state := _level_state(level_id)
+	state["started"] = true
+	state["checkpoint_id"] = maxi(checkpoint_id, 0)
+	state["checkpoint_position"] = position
+	_levels[level_id] = state
+	save_profile()
 
 func get_collected_ids(level_id: String = DEFAULT_LEVEL_ID) -> Array[int]:
 	var result: Array[int] = []
