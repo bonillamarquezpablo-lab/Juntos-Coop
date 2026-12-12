@@ -5,7 +5,7 @@ class_name AdaptiveRenderQuality
 # is healthy, and only make small 3D-buffer adjustments after sustained load.
 # The 2D HUD and all scene assets remain at their original quality.
 const WINDOW_SECONDS: float = 0.55
-const MIN_SCALE: float = 0.84
+const MIN_SCALE: float = 0.90
 const MAX_SCALE: float = 1.0
 const SCALE_STEP_DOWN: float = 0.02
 const SCALE_STEP_UP: float = 0.01
@@ -74,7 +74,7 @@ func _process(delta: float) -> void:
 		# React sooner to sustained GPU pressure, but lower resolution in
 		# measured steps. Geometry, shadows, textures and HUD remain intact.
 		_set_render_scale(maxf(MIN_SCALE, _render_scale - SCALE_STEP_DOWN))
-	elif average_frame_ms <= frame_budget_ms * RECOVER_BUDGET_RATIO and slow_frame_ratio <= 0.05
+	elif average_frame_ms <= frame_budget_ms * RECOVER_BUDGET_RATIO and slow_frame_ratio <= 0.05:
 		# Recover more slowly than we downscale to avoid visible oscillation.
 		_set_render_scale(minf(MAX_SCALE, _render_scale + SCALE_STEP_UP))
 	_reset_window()
