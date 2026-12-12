@@ -558,7 +558,8 @@ func _update_remote_visuals(delta: float, travelled_distance: float = -1.0) -> v
 		query.exclude = [get_rid()]
 		var support_hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
 		if not support_hit.is_empty():
-			_remote_support_normal = (support_hit["normal"] as Vector3).normalized()
+			var remote_support_value: Vector3 = support_hit["normal"]
+			_remote_support_normal = remote_support_value.normalized()
 	if hit_reaction_weight > 0.01:
 		_locomotion.notify_hit(hit_reaction_weight, hit_reaction_side)
 	_locomotion.update_motion(
