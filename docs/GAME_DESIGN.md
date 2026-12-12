@@ -41,8 +41,8 @@ No se intentará permitir cualquier modelo 3D arbitrario desde el primer prototi
 1. **Entrar al mundo:** una partida nueva coloca al grupo en el campamento central, con movimiento libre desde el primer momento.
 2. **Explorar:** las cinco regiones permanecen conectadas. Los descubrimientos, recursos y puntos de interés se encuentran recorriendo el mundo, no solo siguiendo un pasillo.
 3. **Elegir una expedición:** el tablón del campamento presenta las misiones jugables, su región y sus objetivos. Empezar una expedición no borra el inventario ni los descubrimientos del mundo abierto.
-4. **Completar la misión:** al llegar a la meta se registra la medalla, el tiempo y los recuerdos opcionales. La pantalla de resultado ofrece continuar explorando desde la zona de llegada o volver al campamento.
-5. **Seguir jugando:** completar una misión nunca cierra la sesión. El menú es una salida voluntaria, no el único modo de abandonar un nivel.
+4. **Completar la misión:** al llegar a la meta se registra la medalla, el tiempo y los recuerdos opcionales; la partida vuelve automáticamente al mundo abierto, con los controles todavía activos y el personaje en la zona de llegada.
+5. **Seguir jugando:** el HUD conserva un resumen no modal del resultado y un acceso táctil permanente al campamento. Desde el botón de campamento, el menú de pausa o la tecla M se puede regresar al centro de operaciones. Completar una misión nunca cierra la sesión; el menú es una salida voluntaria.
 
 El guardado del mundo abierto es independiente del guardado de cada expedición: posición de reaparición, inventario, suministros, puntos y descubrimientos no se mezclan con las medallas ni los coleccionables temporales de una misión.
 
