@@ -183,6 +183,17 @@ func record_checkpoint(checkpoint_id: int, position: Vector3, level_id: String =
 	save_profile()
 	return true
 
+func save_checkpoint_position(checkpoint_id: int, position: Vector3, level_id: String = DEFAULT_LEVEL_ID) -> void:
+	# Exploration mode reuses its single safe checkpoint as an autosaved return
+	# position. Unlike record_checkpoint(), this method intentionally updates
+	# the position even when the checkpoint ID remains the same.
+	var state := _level_state(level_id)
+	state["started"] = true
+	state["checkpoint_id"] = maxi(checkpoint_id, 0)
+	state["checkpoint_position"] = position
+	_levels[level_id] = state
+	save_profile()
+
 func get_collected_ids(level_id: String = DEFAULT_LEVEL_ID) -> Array[int]:
 	var result: Array[int] = []
 	var values: Variant = _level_state(level_id).get("collectibles", [])
