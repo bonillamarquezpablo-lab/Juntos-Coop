@@ -39,7 +39,7 @@ func _configure_device_profile() -> void:
 		Engine.max_fps = _target_fps
 		return
 
-	var android_runtime: Object = Engine.get_singleton("AndroidRuntime")
+	var android_runtime: Object = Engine.get_singleton("AndroidRuntime") if Engine.has_singleton("AndroidRuntime") else null
 	if android_runtime == null:
 		_target_fps = mini(MAX_GAME_FPS, maxi(60, int(round(DisplayServer.screen_get_refresh_rate()))))
 		Engine.max_fps = _target_fps
@@ -94,6 +94,16 @@ func _get_max_supported_refresh_rate(display: Object) -> float:
 		for mode: Variant in modes:
 			if mode == null:
 				continue
+			var refresh_rate := float(mode.getRefreshRate())
+			if refresh_rate > best_rate and refresh_rate <= float(MAX_GAME_FPS) + 0.5:
+				best_rate = refresh_rate
+	else:
+		# JNI may expose the Display.Mode[] as a Java array instead of a
+		# GDScript Array. java.lang.reflect.Array handles both API variants.
+		var java_array := JavaClassWrapper.wrap("java.lang.reflect.Array")
+		var mode_count := int(java_array.getLength(modes))
+		for mode_index in range(mode_count):
+			var mode: Object = java_array.get(modes, mode_index)
 			var refresh_rate := float(mode.getRefreshRate())
 			if refresh_rate > best_rate and refresh_rate <= float(MAX_GAME_FPS) + 0.5:
 				best_rate = refresh_rate
