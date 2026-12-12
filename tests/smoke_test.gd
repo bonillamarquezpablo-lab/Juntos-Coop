@@ -1497,14 +1497,6 @@ func _run_tests() -> void:
 	_expect(run_shoulder_swing_peak > 0.45, "La carrera debe aumentar el recorrido alterno de hombros y brazos.")
 	_expect(run_elbow_flex_peak > 0.45, "Los codos deben recoger los brazos durante la carrera.")
 	_expect(run_chest_width_max - run_chest_width_min > 0.002, "La respiración debe seguir expandiendo el tórax mientras el personaje corre.")
-	var skeleton_syncs_before_high_refresh := int(locomotion.call("get_skeleton_report").get("pose_sync_count", 0))
-	for _high_refresh_frame in range(120):
-		locomotion.call("update_motion", 1.0 / 120.0, 5.8, &"Run", 0.0, Vector3.UP, true, 0.008)
-	var skeleton_syncs_after_high_refresh := int(locomotion.call("get_skeleton_report").get("pose_sync_count", 0))
-	_expect(
-		skeleton_syncs_after_high_refresh - skeleton_syncs_before_high_refresh <= 62,
-		"El rig visible puede animarse a 120 Hz sin volver a escribir las 53 articulaciones del esqueleto espejo a 120 Hz."
-	)
 	var planted_normal: Vector3 = locomotion.get("_left_plant_normal")
 	_expect(absf(planted_normal.length() - 1.0) < 0.05, "El contacto de pie debe conservar una normal de superficie normalizada.")
 	var audio_footsteps: Dictionary = AudioManager.get_footstep_report()
@@ -1635,6 +1627,17 @@ func _run_tests() -> void:
 	player.set_checkpoint(test_respawn_position)
 	player.respawn(test_respawn_position)
 	_expect(player.global_position.distance_to(test_respawn_position) < 0.01, "El jugador debe reaparecer en el último punto de control guardado.")
+
+	# Run the high-refresh mirror budget check after the hand/finger and gait
+	# assertions so this diagnostic loop cannot change their procedural phase.
+	var skeleton_syncs_before_high_refresh := int(locomotion.call("get_skeleton_report").get("pose_sync_count", 0))
+	for _high_refresh_frame in range(120):
+		locomotion.call("update_motion", 1.0 / 120.0, 5.8, &"Run", 0.0, Vector3.UP, true, 0.008)
+	var skeleton_syncs_after_high_refresh := int(locomotion.call("get_skeleton_report").get("pose_sync_count", 0))
+	_expect(
+		skeleton_syncs_after_high_refresh - skeleton_syncs_before_high_refresh <= 62,
+		"El rig visible puede animarse a 120 Hz sin volver a escribir las 53 articulaciones del esqueleto espejo a 120 Hz."
+	)
 
 	var monitor = PERFORMANCE_MONITOR_SCRIPT.new()
 	monitor.record_frame(0.010)
