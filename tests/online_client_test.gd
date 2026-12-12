@@ -122,9 +122,12 @@ func _run_online_test() -> void:
 		get_tree().quit(1)
 		return
 
+	# The second peer can still receive the authoritative spawn snapshot
+	# after both MultiplayerSpawner entries exist. Let that initial transform
+	# settle before opening the one-second velocity measurement window.
+	await get_tree().create_timer(0.75).timeout
 	var local_start_z := local_player.position.z
 	var remote_start_z := remote_player.position.z
-	await get_tree().create_timer(0.15).timeout
 	hud.move_vector = Vector2(0.65, -0.75)
 	var remote_locomotion_seen := false
 	var remote_facing_seen := false
