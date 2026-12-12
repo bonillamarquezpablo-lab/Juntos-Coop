@@ -771,6 +771,10 @@ func _run_tests() -> void:
 	_expect(bool(main.get("_free_exploration_mode")), "La primera sesión debe comenzar en modo de exploración libre.")
 	_expect(ObjectiveTracker.get_active_objective().get("id") == &"discover_world", "El objetivo inicial debe ser descubrir el mundo, no completar una carrera obligatoria.")
 	_expect(absf((main.get("local_player") as PlayerAvatar).global_position.distance_to(world.get_camp_spawn_position(0))) < 3.0, "El jugador debe aparecer junto al campamento central.")
+	var open_world_finish := world.get_node_or_null("FinishTrigger") as Area3D
+	_expect(is_instance_valid(open_world_finish) and not open_world_finish.monitoring, "La zona de meta artificial debe quedar desactivada durante la exploración libre.")
+	_expect(not bool((world.get_node("FinishLine") as Node3D).visible), "La línea de meta no debe cortar la continuidad del mundo abierto.")
+	_expect(not bool((world.get_node("FinishPlaza") as Node3D).visible), "La plataforma de meta debe desaparecer visualmente fuera de una expedición.")
 	main.call("apply_level_transition", "forest_root_bridge")
 	_expect(String(main.get("_active_level_id")) == "forest_root_bridge", "El selector debe cambiar el identificador de nivel activo.")
 	_expect(world.get_active_level_id() == "forest_root_bridge", "El gestor debe activar el mundo y la meta de la expedición seleccionada.")
@@ -795,6 +799,7 @@ func _run_tests() -> void:
 	_expect(ObjectiveTracker.get_objective(&"collect_memories").get("title") == "Reúne los recuerdos", "El segundo nivel debe tener su objetivo propio de recuerdos.")
 	main.call("apply_level_transition", "forest_trial_01")
 	_expect(String(main.get("_active_level_id")) == "forest_trial_01" and world.get_active_level_id() == "forest_trial_01", "El selector debe poder volver al recorrido inicial sin recargar la escena.")
+	_expect((world.get_node("FinishTrigger") as Area3D).monitoring, "Al iniciar una expedición, su zona de llegada debe reactivarse.")
 	var adaptive_quality: Node = main.get("adaptive_render_quality") as Node
 	_expect(is_instance_valid(adaptive_quality), "La partida debe crear el regulador adaptativo de resolución 3D.")
 	if is_instance_valid(adaptive_quality):
@@ -1593,6 +1598,8 @@ func _run_tests() -> void:
 	_expect(not bool(gameplay_hud.get("_victory_panel").visible), "El regreso al mundo debe cerrar el panel de resultado.")
 	_expect(bool(gameplay_hud.get("_jump_button").visible) and bool(gameplay_hud.get("_sprint_button").visible), "El regreso al mundo debe volver a habilitar los controles.")
 	_expect((main.get("local_player") as PlayerAvatar).global_position.distance_to(world.get_camp_spawn_position(0)) < 0.1, "La opción de campamento debe devolver al jugador al centro de operaciones.")
+	_expect(GameProfile.get_resumable_level_id() == "open_world", "Tras salir de una expedición, la partida reanudable debe volver a ser el mundo abierto.")
+	_expect(GameProfile.get_checkpoint_position("open_world").distance_to(world.get_camp_spawn_position(0)) < 0.1, "El regreso al campamento debe actualizar la posición persistente, aunque conserve el mismo ID de punto de control.")
 	var test_respawn_position := Vector3(0.0, 0.0, -32.0)
 	player.set_checkpoint(test_respawn_position)
 	player.respawn(test_respawn_position)
