@@ -1687,8 +1687,8 @@ func set_free_exploration_mode(enabled: bool) -> void:
 	# Expeditions are optional activities inside the persistent world. In hub
 	# mode, hide the artificial finish strip/plaza and disable the run trigger;
 	# the actual terrain and all routes remain available to walk beyond them.
-	if is_instance_valid(finish_area) and finish_area.monitoring == enabled:
-		finish_area.set_deferred("monitoring", not enabled)
+	if is_instance_valid(finish_area):
+		finish_area.monitoring = not enabled
 	var finish_line := get_node_or_null("FinishLine") as Node3D
 	if is_instance_valid(finish_line):
 		finish_line.visible = not enabled
