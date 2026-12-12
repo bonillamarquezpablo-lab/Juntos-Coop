@@ -1332,6 +1332,12 @@ func apply_victory(elapsed_seconds: float = -1.0, collected_count: int = -1) -> 
 	if not _dedicated_server:
 		var progress: Dictionary = GameProfile.complete_level(final_time, final_collectibles, _active_level_id)
 		best_time = float(progress.get("best_time_seconds", final_time))
+		# The mission medal is now permanent; a relaunch from this point should
+		# resume the open world rather than reopen a closed finish corridor.
+		if not GameProfile.has_saved_run(OPEN_WORLD_LEVEL_ID):
+			GameProfile.begin_new_run(OPEN_WORLD_LEVEL_ID)
+			GameProfile.record_checkpoint(1, world.get_camp_spawn_position(0), OPEN_WORLD_LEVEL_ID)
+		GameProfile.activate_saved_run(OPEN_WORLD_LEVEL_ID)
 	var rank := "ORO" if final_collectibles >= 3 and final_time <= 180.0 else "PLATA" if final_collectibles >= 2 else "BRONCE"
 	if is_instance_valid(hud):
 		hud.show_victory(final_time, final_collectibles, world.HEART_POSITIONS.size(), best_time, rank, _score_points)
