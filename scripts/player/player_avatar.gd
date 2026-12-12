@@ -61,6 +61,9 @@ var _remote_render_position: Vector3 = Vector3.ZERO
 var _remote_render_initialized: bool = false
 var _remote_support_resample_remaining: float = 0.0
 var _remote_support_normal: Vector3 = Vector3.UP
+var _visual_grounded: bool = true
+var _visual_support_normal: Vector3 = Vector3.UP
+var _visual_distance_rate: float = 0.0
 var _wall_blocked_seconds: float = 0.0
 var _wall_escape_cooldown: float = 0.0
 var _stuck_recovery_seconds: float = 0.0
@@ -118,6 +121,20 @@ func _process(delta: float) -> void:
 	else:
 		_rendered_facing_yaw = lerp_angle(_rendered_facing_yaw, facing_yaw, 1.0 - exp(-delta * 13.0))
 	_visual_root.rotation.y = _rendered_facing_yaw
+
+	# Solve the procedural rig at render frequency rather than 60 Hz physics.
+	# Movement is still simulated by CharacterBody3D at fixed physics ticks;
+	# only the visible skeleton is evaluated at the display's 90/120 Hz cadence.
+	if is_instance_valid(_locomotion):
+		_locomotion.update_motion(
+			delta,
+			locomotion_speed,
+			animation_state,
+			_rendered_facing_yaw,
+			_visual_support_normal,
+			_visual_grounded,
+			_visual_distance_rate * delta
+		)
 
 func set_move_input(value: Vector2, camera_yaw: float = 0.0) -> void:
 	_move_input = value.limit_length(1.0)
@@ -319,19 +336,10 @@ func _physics_process(delta: float) -> void:
 			_set_animation(&"Idle")
 	_was_airborne = not grounded
 
-	# Update the rig only after resolving this frame's physical state. The old
-	# order made animation one physics tick late at takeoff and touchdown.
-	if is_instance_valid(_locomotion):
-		var visual_support_normal := get_floor_normal() if grounded else Vector3.UP
-		_locomotion.update_motion(
-			delta,
-			locomotion_speed,
-			animation_state,
-			facing_yaw,
-			visual_support_normal,
-			grounded,
-			travelled_distance
-		)
+	# Publish solved ground data to the render-rate animation driver.
+	_visual_grounded = grounded
+	_visual_support_normal = get_floor_normal() if grounded else Vector3.UP
+	_visual_distance_rate = travelled_distance / maxf(delta, 0.001)
 
 	if global_position.y < -8.0:
 		respawn(checkpoint_position)
@@ -377,6 +385,9 @@ func respawn(at_position: Vector3) -> void:
 	velocity = Vector3.ZERO
 	_sprint_input = false
 	locomotion_speed = 0.0
+	_visual_distance_rate = 0.0
+	_visual_grounded = true
+	_visual_support_normal = Vector3.UP
 	_was_airborne = false
 	_landing_timer = 0.0
 	_jump_buffer_remaining = 0.0
