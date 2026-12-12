@@ -84,6 +84,9 @@ func _ready() -> void:
 			await world.world_build_completed
 		_active_level_id = OPEN_WORLD_LEVEL_ID
 		_free_exploration_mode = true
+		_current_checkpoint_id = 1
+		_current_checkpoint_position = world.get_camp_spawn_position(0)
+		_run_timer_started = false
 		world.set_active_level(DEFAULT_LEVEL_ID)
 		world.set_free_exploration_mode(true)
 		world.set_gate_open(true)
@@ -541,7 +544,10 @@ func _on_peer_connected(peer_id: int) -> void:
 		_collected_score_pickups.clear()
 		world.reset_score_pickups()
 		InventoryService.clear()
-		ObjectiveTracker.begin_level(true, world.HEART_POSITIONS.size())
+		if _free_exploration_mode:
+			ObjectiveTracker.begin_exploration(world.get_discovered_count(), world.get_discovery_total())
+		else:
+			ObjectiveTracker.begin_level(true, world.HEART_POSITIONS.size())
 	player_spawner.spawn(peer_id)
 	_send_game_snapshot(peer_id)
 	if is_instance_valid(hud):
@@ -724,8 +730,11 @@ func _enable_solo_recovery_mode() -> void:
 		_pad_visual_state = [true, true]
 		world.set_pad_active(0, true)
 		world.set_pad_active(1, true)
-	ObjectiveTracker.begin_level(false, world.HEART_POSITIONS.size())
-	ObjectiveTracker.restore_progress(_collected_hearts.size(), _gate_open, _victory_reached)
+	if _free_exploration_mode:
+		ObjectiveTracker.begin_exploration(world.get_discovered_count(), world.get_discovery_total())
+	else:
+		ObjectiveTracker.begin_level(false, world.HEART_POSITIONS.size())
+		ObjectiveTracker.restore_progress(_collected_hearts.size(), _gate_open, _victory_reached)
 	if is_instance_valid(hud):
 		hud.set_objective(ObjectiveTracker.get_active_summary())
 		hud.set_network_status("Modo de recuperación: sigues jugando sin perder la partida.")
@@ -1414,8 +1423,13 @@ func _enter_open_world_mode(return_to_camp: bool) -> void:
 				player.velocity = Vector3.ZERO
 				player.set_checkpoint(player.global_position)
 
-	if not _dedicated_server and is_instance_valid(local_player):
-		GameProfile.record_checkpoint(1, local_player.global_position, OPEN_WORLD_LEVEL_ID)
+	if is_instance_valid(local_player):
+		_current_checkpoint_id = 1
+		_current_checkpoint_position = local_player.global_position
+		if not _dedicated_server:
+			GameProfile.record_checkpoint(1, _current_checkpoint_position, OPEN_WORLD_LEVEL_ID)
+	if not _dedicated_server:
+		GameProfile.activate_saved_run(OPEN_WORLD_LEVEL_ID)
 	if is_instance_valid(hud):
 		hud.dismiss_victory()
 		hud.set_level_title(_active_level_title())
