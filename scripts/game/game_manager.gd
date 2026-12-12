@@ -649,7 +649,10 @@ func apply_game_snapshot(
 	if not _dedicated_server:
 		for item_key: Variant in InventoryService.get_inventory().keys():
 			GameProfile.set_inventory_item_count(StringName(String(item_key)), InventoryService.get_count(StringName(String(item_key))), _active_level_id)
-	ObjectiveTracker.restore_progress(_collected_hearts.size(), gate_is_open, victory_reached)
+	if _free_exploration_mode:
+		ObjectiveTracker.set_progress(&"discover_world", world.get_discovered_count())
+	else:
+		ObjectiveTracker.restore_progress(_collected_hearts.size(), gate_is_open, victory_reached)
 	var snapshot_peer_ids: Array = players.keys()
 	snapshot_peer_ids.sort()
 	for player_index: int in range(snapshot_peer_ids.size()):
@@ -1433,7 +1436,7 @@ func _enter_open_world_mode(return_to_camp: bool) -> void:
 		_current_checkpoint_id = 1
 		_current_checkpoint_position = local_player.global_position
 		if not _dedicated_server:
-			GameProfile.record_checkpoint(1, _current_checkpoint_position, OPEN_WORLD_LEVEL_ID)
+			GameProfile.save_checkpoint_position(1, _current_checkpoint_position, OPEN_WORLD_LEVEL_ID)
 	if not _dedicated_server:
 		GameProfile.activate_saved_run(OPEN_WORLD_LEVEL_ID)
 	if is_instance_valid(hud):
