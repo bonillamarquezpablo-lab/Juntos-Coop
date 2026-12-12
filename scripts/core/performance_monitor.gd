@@ -52,7 +52,7 @@ func get_snapshot() -> Dictionary:
 		"fps": Engine.get_frames_per_second(),
 		"target_fps": _target_fps,
 		"target_frame_ms": 1000.0 / float(maxi(_target_fps, 1)),
-		"target_fps_achievement": clampf((1000.0 / average_frame_ms) / float(maxi(_target_fps, 1)), 0.0, 1.5) if average_frame_ms > 0.0 else 0.0,
+		"target_fps_achievement": clampf((1000.0 / average_ms) / float(maxi(_target_fps, 1)), 0.0, 1.5) if average_ms > 0.0 else 0.0,
 		"render_scale": _render_scale,
 		"device_profile": MobilePerformanceProfile.get_device_profile(),
 		"sample_count": _sample_count,
