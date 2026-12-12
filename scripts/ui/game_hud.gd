@@ -888,14 +888,14 @@ func show_victory(
 	# to the persistent open world before displaying this summary.
 	_world_exploration_mode = true
 	_status_label.text = "EXPEDICIÓN COMPLETADA · RANGO %s" % rank
-	_objective_label.text = "Recuerdos %d/%d · Puntos %d. El mundo sigue abierto: continúa explorando o pulsa CAMPAMENTO para regresar." % [
+	_objective_label.text = "Recuerdos %d/%d · %d puntos. Mundo libre: explora o pulsa CAMPAMENTO." % [
 		collectibles_found, total_collectibles, maxi(score_points, 0)
 	]
 	update_run_status(elapsed_seconds, 2, collectibles_found, best_time_seconds, score_points)
 	if is_instance_valid(_victory_details):
 		var time_text := _format_run_time(elapsed_seconds)
 		var best_text := _format_run_time(best_time_seconds) if best_time_seconds > 0.0 else "--:--"
-		_victory_details.text = "Tiempo  %s     Récord  %s\\nRecuerdos  %d/%d     Puntos  %d" % [
+		_victory_details.text = "Tiempo  %s     Récord  %s\nRecuerdos  %d/%d     Puntos  %d" % [
 			time_text, best_text, collectibles_found, total_collectibles, maxi(score_points, 0)
 		]
 	if is_instance_valid(_victory_panel):
