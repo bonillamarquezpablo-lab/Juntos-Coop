@@ -1,5 +1,17 @@
 # Cambios
 
+## 0.8.38 — Alto refresco y animación de locomoción (Android build 57)
+- Elimina el techo fijo de 60 FPS y permite hasta 120 FPS en el renderizado.
+- Añade perfiles de render: objetivo de 90 FPS para Xiaomi 12X y hasta 120 FPS para Galaxy S26 Ultra; otros Android se ajustan a los modos de pantalla que informa el sistema.
+- Solicita a Android el modo de refresco alto mediante AndroidRuntime y WindowManager.LayoutParams.preferredRefreshRate. El sistema puede moderar la frecuencia por temperatura, batería o política del dispositivo.
+- Activa la interpolación física global para suavizar la presentación a 90/120 FPS manteniendo simulación, colisiones y red en 60 ticks por segundo.
+- Recalibra la distancia de ciclo de la zancada en función de la intención de caminar/correr, para reducir cadencias rápidas y deslizamiento visual.
+- Refuerza la articulación de dedos y muñecas, manteniendo flexión independiente de falanges, respuesta al salto y contramovimiento de brazos.
+- Ajusta la escala 3D dinámica por presupuesto de frame objetivo, con reducción gradual y recuperación lenta; el HUD permanece a resolución completa.
+- Amplía telemetría con FPS objetivo, presupuesto por fotograma, cumplimiento del objetivo y escala 3D.
+- No modifica mallas, proporciones ni rigs del personaje, ni reduce contenido del mundo.
+- Incluye regresiones para FPS máximo, interpolación y calibración de la cadencia.
+
 ## 0.8.37 — Expediciones sin callejones sin salida (Android build 56)
 - Al completar una expedición, el progreso, el tiempo, los recuerdos y la medalla se guardan y la partida pasa automáticamente al mundo abierto, sin congelar al personaje ni exigir cerrar una pantalla de resultado.
 - El resultado queda resumido en el HUD mientras los controles táctiles siguen activos y el jugador conserva la posición de llegada para continuar explorando.
