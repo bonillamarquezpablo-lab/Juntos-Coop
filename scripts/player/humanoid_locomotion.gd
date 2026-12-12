@@ -11,6 +11,10 @@ const RUN_SWING_FRACTION: float = 0.64
 const HIP_LENGTH: float = 0.46
 const KNEE_LENGTH: float = 0.42
 const FOOT_SOLE_OFFSET: float = 0.13
+# The procedural Node3D rig is rendered at 90/120 Hz. Its diagnostic/future-skin
+# Skeleton3D mirror does not drive the visible geometry, so 60 Hz synchronization
+# preserves the full visual cadence without duplicating 53 bone writes per frame.
+const SKELETON_SYNC_INTERVAL_SECONDS: float = 1.0 / 60.0
 
 var _visual_root: Node3D
 var _pelvis: Node3D
@@ -43,6 +47,8 @@ var _right_fingers: Array[Dictionary] = []
 var _skeleton: Skeleton3D
 var _skeleton_bone_bindings: Array[Dictionary] = []
 var _skeleton_bone_names: Array[String] = []
+var _skeleton_sync_accumulator: float = 0.0
+var _skeleton_pose_sync_count: int = 0
 
 var _bound: bool = false
 var _phase: float = 0.0
@@ -161,6 +167,8 @@ func get_skeleton_report() -> Dictionary:
 		"bone_count": _skeleton.get_bone_count() if is_instance_valid(_skeleton) else 0,
 		"bone_names": _skeleton_bone_names.duplicate(),
 		"pose_synced": is_instance_valid(_skeleton),
+		"pose_sync_count": _skeleton_pose_sync_count,
+		"pose_sync_limit_hz": 60,
 		"finger_joints": _left_fingers.size() + _right_fingers.size(),
 		"finger_bone_count": finger_bone_count,
 		"animated_joint_count": _skeleton_bone_bindings.size(),
@@ -224,12 +232,14 @@ func _build_runtime_skeleton(bindings: Array) -> bool:
 				return false
 			_skeleton.set_bone_parent(bone_index, int(bone_indices[parent_name]))
 		var rest_transform: Transform3D = node.transform
+		var inverse_rest_transform := rest_transform.affine_inverse()
 		_skeleton.set_bone_rest(bone_index, rest_transform)
 		_skeleton.set_bone_pose(bone_index, Transform3D.IDENTITY)
 		_skeleton_bone_bindings.append({
 			"index": bone_index,
 			"node": node,
-			"rest": rest_transform
+			"rest": rest_transform,
+			"inverse_rest": inverse_rest_transform
 		})
 		_skeleton_bone_names.append(bone_name)
 		bone_indices[bone_name] = bone_index
@@ -243,11 +253,12 @@ func _sync_skeleton_pose() -> void:
 		var node := binding.get("node") as Node3D
 		if not is_instance_valid(node):
 			continue
-		var rest_transform: Transform3D = binding["rest"]
+		var inverse_rest_transform: Transform3D = binding["inverse_rest"]
 		var current_transform: Transform3D = node.transform
-		var pose_transform := rest_transform.affine_inverse() * current_transform
+		var pose_transform := inverse_rest_transform * current_transform
 		_skeleton.set_bone_pose(int(binding["index"]), pose_transform)
 	_skeleton.force_update_all_bone_transforms()
+	_skeleton_pose_sync_count += 1
 
 func _animate_fingers(fingers: Array[Dictionary], curl: float, spread: float, delta: float, hand_side: float) -> void:
 	# Each digit follows its own delayed flex cycle. The three phalanges do not
@@ -650,7 +661,10 @@ func update_motion(
 		1.0 - exp(-delta * 9.0)
 	)
 
-	_sync_skeleton_pose()
+	_skeleton_sync_accumulator = minf(_skeleton_sync_accumulator + delta, 0.10)
+	if _skeleton_sync_accumulator >= SKELETON_SYNC_INTERVAL_SECONDS:
+		_skeleton_sync_accumulator = fposmod(_skeleton_sync_accumulator, SKELETON_SYNC_INTERVAL_SECONDS)
+		_sync_skeleton_pose()
 	_previous_speed = _smoothed_speed
 	_previous_facing_yaw = facing_yaw
 
