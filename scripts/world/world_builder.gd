@@ -1695,10 +1695,12 @@ func set_free_exploration_mode(enabled: bool) -> void:
 	var finish_plaza := get_node_or_null("FinishPlaza") as Node3D
 	if is_instance_valid(finish_plaza):
 		finish_plaza.visible = not enabled
-	for heart in heart_nodes:
-		if is_instance_valid(heart):
-			heart.visible = not enabled
 	if enabled:
+		# Hide mission-only memories while roaming. When returning to a mission,
+		# leave visibility untouched so the snapshot can restore collected IDs.
+		for heart in heart_nodes:
+			if is_instance_valid(heart):
+				heart.visible = false
 		set_gate_open(true)
 
 func _on_checkpoint_body_entered(body: Node3D, checkpoint_id: int, respawn_position: Vector3) -> void:
