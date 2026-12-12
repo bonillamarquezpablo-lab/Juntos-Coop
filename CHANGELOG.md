@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.8.39 — Rendimiento móvil y locomoción de alta frecuencia (Android build 58)
+- El mundo cachea las referencias visuales de objetos, monedas y cristales al construir las regiones. El bucle de 90/120 Hz deja de crear arrays temporales con Dictionary.keys()/values() y de resolver NodePath para cada objeto en cada fotograma.
+- La animación visible del rig procedural sigue evaluándose a la frecuencia de presentación. El Skeleton3D espejo/futuro skinning se sincroniza como máximo a 60 Hz y cachea las matrices inversas de descanso para evitar 53 inversiones repetidas por actualización.
+- La resolución 3D adaptativa reacciona antes a caídas sostenidas, desciende en pasos pequeños hasta un mínimo acotado del 86% y recupera resolución cuando vuelve el margen. La geometría, los objetos, las sombras, la densidad de vegetación y el HUD 2D no se eliminan ni se desactivan.
+- El HUD de diagnóstico muestra la frecuencia actual de pantalla y separa el tiempo total de fotograma, el tiempo de proceso del motor y el coste de física, además de P95/P99 y escala 3D.
+- Mantiene los objetivos de dispositivo: 90 FPS para Xiaomi 12X y hasta 120 FPS para pantallas compatibles como Galaxy S26 Ultra. Son objetivos de configuración; el rendimiento sostenido requiere medición térmica y de FPS en los teléfonos reales.
+- Añade regresiones para las listas de animación cacheadas, el límite de sincronización del esqueleto espejo, la recuperación de resolución y los nuevos valores de telemetría.
+- No cambia los modelos, las proporciones, la geometría ni los rigs de personaje; mantiene los contenidos y la densidad visual.
 ## 0.8.38 — Alto refresco y animación de locomoción (Android build 57)
 - Elimina el techo fijo de 60 FPS y permite hasta 120 FPS en el renderizado.
 - Añade perfiles de render: objetivo de 90 FPS para Xiaomi 12X y hasta 120 FPS para Galaxy S26 Ultra; otros Android se ajustan a los modos de pantalla que informa el sistema.
