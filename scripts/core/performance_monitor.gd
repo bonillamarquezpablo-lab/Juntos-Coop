@@ -47,6 +47,8 @@ func get_snapshot() -> Dictionary:
 	var p95_ms := _percentile(samples, 0.95)
 	var p99_ms := _percentile(samples, 0.99)
 	var max_ms: float = float(samples.back()) if not samples.is_empty() else 0.0
+	var engine_process_ms := float(Performance.get_monitor(Performance.TIME_PROCESS)) * 1000.0
+	var physics_process_ms := float(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0
 
 	return {
 		"fps": Engine.get_frames_per_second(),
@@ -61,6 +63,8 @@ func get_snapshot() -> Dictionary:
 		"frame_ms_p95": p95_ms,
 		"frame_ms_p99": p99_ms,
 		"frame_ms_max": max_ms,
+		"engine_process_ms": engine_process_ms,
+		"physics_process_ms": physics_process_ms,
 		"render_objects": int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),
 		"draw_calls": int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
 		"render_primitives": int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
