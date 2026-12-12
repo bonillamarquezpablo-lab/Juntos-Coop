@@ -877,7 +877,7 @@ func _run_tests() -> void:
 	run_hud.call("show_victory", 65.0, 2, 3, 59.0, "PLATA", 40)
 	_expect(run_hud.get("_status_label").text.contains("PLATA"), "El aviso de resultado debe mostrar el rango obtenido.")
 	_expect(run_hud.get("_objective_label").text.contains("2/3"), "El aviso de resultado debe mostrar cuántos coleccionables se consiguieron.")
-	_expect(run_hud.get("_objective_label").text.contains("mundo sigue abierto"), "El resultado debe aclarar que los recuerdos restantes son opcionales y no bloquean la finalización.")
+	_expect(run_hud.get("_objective_label").text.contains("Mundo libre"), "El resultado debe aclarar que los recuerdos restantes son opcionales y no bloquean la finalización.")
 	_expect(run_hud.get("_objective_label").text.contains("40"), "El aviso de resultado debe mostrar la puntuación final.")
 	_expect(run_hud.find_child("VictoryPanel", true, false) is PanelContainer and not bool(run_hud.get("_victory_panel").visible), "El resultado debe ser no modal y no bloquear el mundo.")
 	_expect((run_hud.get("_score_label") as Label).text.contains("40"), "El resumen de victoria no debe restablecer la puntuación a cero.")
@@ -1588,13 +1588,15 @@ func _run_tests() -> void:
 	_expect(float(locomotion.get("_takeoff_amount")) > 0.0, "El salto debe iniciar una anticipación corporal amortiguada.")
 	_expect(pelvis.position.y < 1.10, "La pelvis debe bajar brevemente para preparar la impulsión del salto.")
 
-	# Enter the physical finish zone with the actual player body.
+	# Enter the physical finish zone with the actual player body. The game loop
+	# must detect the arrival and return to the persistent world automatically.
 	player.global_position = Vector3(0.0, 0.0, -54.0)
+	player.velocity = Vector3.ZERO
+	player.force_update_transform()
 	for _finish_frame in range(3):
 		await get_tree().physics_frame
-	_expect(world.call("is_player_at_finish", player), "La zona física de meta debe detectar al jugador que llega dentro de los límites.")
-	main.call("apply_victory", 65.0, 2)
-	_expect(not bool(main.get("_victory_reached")) and bool(main.get("_expedition_completed")), "La meta debe registrar el resultado y liberar al jugador automáticamente.")
+	_expect(bool(main.get("_expedition_completed")), "Entrar en la zona física de meta debe completar la expedición automáticamente.")
+	_expect(not bool(main.get("_victory_reached")), "La finalización automática no debe dejar al jugador congelado por un panel modal.")
 	_expect(String(main.get("_active_level_id")) == "open_world" and bool(main.get("_free_exploration_mode")), "Completar una expedición debe volver automáticamente al mundo abierto.")
 	main.call("apply_open_world_transition", true)
 	_expect(String(main.get("_active_level_id")) == "open_world" and bool(main.get("_free_exploration_mode")), "El retorno manual también debe mantener la partida dentro del mundo abierto.")
