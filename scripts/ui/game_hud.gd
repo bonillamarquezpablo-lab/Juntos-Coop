@@ -511,6 +511,7 @@ func update_metrics(snapshot: Dictionary, player_count: int, hearts_collected: i
 	var target_fps := int(snapshot.get("target_fps", fps))
 	var target_achievement := float(snapshot.get("target_fps_achievement", 0.0))
 	var render_scale := float(snapshot.get("render_scale", 1.0))
+	var device_profile: Dictionary = snapshot.get("device_profile", {})
 	var average_ms := float(snapshot.get("frame_ms_avg", 0.0))
 	var p95_ms := float(snapshot.get("frame_ms_p95", 0.0))
 	var p99_ms := float(snapshot.get("frame_ms_p99", 0.0))
@@ -528,7 +529,7 @@ func update_metrics(snapshot: Dictionary, player_count: int, hearts_collected: i
 	) % [
 		fps,
 		target_fps,
-		float((snapshot.get("device_profile", {}) as Dictionary).get("preferred_display_hz", 0.0)),
+		float(device_profile.get("preferred_display_hz", 0.0)),
 		target_achievement * 100.0,
 		average_ms,
 		p95_ms,
