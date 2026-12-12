@@ -1379,7 +1379,9 @@ func _enter_open_world_mode(return_to_camp: bool) -> void:
 	# separate profile entry, so returning to exploration never overwrites a medal.
 	_active_level_id = OPEN_WORLD_LEVEL_ID
 	_free_exploration_mode = true
-	_expedition_completed = false
+	# Keep the just-completed expedition recorded for this session. A new
+	# mission clears the flag when its own objectives begin.
+	_expedition_completed = true
 	_victory_reached = false
 	world.set_active_level(DEFAULT_LEVEL_ID)
 	world.set_free_exploration_mode(true)
@@ -1424,19 +1426,19 @@ func _enter_open_world_mode(return_to_camp: bool) -> void:
 		var peer_ids: Array = players.keys()
 		peer_ids.sort()
 		for player_index: int in range(peer_ids.size()):
-			var player := players[peer_ids[player_index]] as PlayerAvatar
-			if not is_instance_valid(player):
+			var camp_player := players[peer_ids[player_index]] as PlayerAvatar
+			if not is_instance_valid(camp_player):
 				continue
 			var camp_position := world.get_camp_spawn_position(player_index)
-			player.velocity = Vector3.ZERO
-			player.global_position = camp_position
-			player.set_checkpoint(camp_position)
+			camp_player.velocity = Vector3.ZERO
+			camp_player.global_position = camp_position
+			camp_player.set_checkpoint(camp_position)
 	else:
 		for player_value: Variant in players.values():
-			var player := player_value as PlayerAvatar
-			if is_instance_valid(player):
-				player.velocity = Vector3.ZERO
-				player.set_checkpoint(player.global_position)
+			var roaming_player := player_value as PlayerAvatar
+			if is_instance_valid(roaming_player):
+				roaming_player.velocity = Vector3.ZERO
+				roaming_player.set_checkpoint(roaming_player.global_position)
 
 	if is_instance_valid(local_player):
 		_current_checkpoint_id = 1
