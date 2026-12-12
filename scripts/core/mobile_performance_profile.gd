@@ -1,6 +1,4 @@
 extends Node
-class_name MobilePerformanceProfile
-
 # Device-aware render targets. These are frame-production targets, not a
 # promise that the OS/GPU can sustain them under every thermal or battery state.
 const MAX_GAME_FPS: int = 120
@@ -39,14 +37,14 @@ func _configure_device_profile() -> void:
 		Engine.max_fps = _target_fps
 		return
 
-	var android_runtime: Object = Engine.get_singleton("AndroidRuntime") if Engine.has_singleton("AndroidRuntime") else null
+	var android_runtime: Variant = Engine.get_singleton("AndroidRuntime") if Engine.has_singleton("AndroidRuntime") else null
 	if android_runtime == null:
 		_target_fps = mini(MAX_GAME_FPS, maxi(60, int(round(DisplayServer.screen_get_refresh_rate()))))
 		Engine.max_fps = _target_fps
 		_profile_name = "android-refresh-fallback"
 		return
 
-	var build_class: Object = JavaClassWrapper.wrap("android.os.Build")
+	var build_class: Variant = JavaClassWrapper.wrap("android.os.Build")
 	_device_manufacturer = str(build_class.MANUFACTURER).to_lower()
 	_device_model = str(build_class.MODEL).to_lower()
 	var device_codename := str(build_class.DEVICE).to_lower()
@@ -59,14 +57,14 @@ func _configure_device_profile() -> void:
 		)
 	)
 
-	var activity: Object = android_runtime.getActivity()
+	var activity: Variant = android_runtime.getActivity()
 	if activity == null:
 		_target_fps = XIAOMI_12X_GAME_FPS if xiaomi_12x else MAX_GAME_FPS
 		Engine.max_fps = _target_fps
 		_profile_name = "android-request-fallback"
 		return
 
-	var display: Object = activity.getWindowManager().getDefaultDisplay()
+	var display: Variant = activity.getWindowManager().getDefaultDisplay()
 	var maximum_supported_hz := _get_max_supported_refresh_rate(display)
 	if xiaomi_12x:
 		_target_fps = XIAOMI_12X_GAME_FPS
@@ -85,7 +83,7 @@ func _configure_device_profile() -> void:
 	Engine.max_fps = _target_fps
 	_request_display_refresh_rate(android_runtime, activity, _preferred_display_hz)
 
-func _get_max_supported_refresh_rate(display: Object) -> float:
+func _get_max_supported_refresh_rate(display: Variant) -> float:
 	if display == null:
 		return 0.0
 	var best_rate := 0.0
@@ -103,7 +101,7 @@ func _get_max_supported_refresh_rate(display: Object) -> float:
 		var java_array := JavaClassWrapper.wrap("java.lang.reflect.Array")
 		var mode_count := int(java_array.getLength(modes))
 		for mode_index in range(mode_count):
-			var mode: Object = java_array.get(modes, mode_index)
+			var mode: Variant = java_array.get(modes, mode_index)
 			var refresh_rate := float(mode.getRefreshRate())
 			if refresh_rate > best_rate and refresh_rate <= float(MAX_GAME_FPS) + 0.5:
 				best_rate = refresh_rate
@@ -111,11 +109,11 @@ func _get_max_supported_refresh_rate(display: Object) -> float:
 		best_rate = float(display.getRefreshRate())
 	return best_rate
 
-func _request_display_refresh_rate(android_runtime: Object, activity: Object, refresh_rate: float) -> void:
+func _request_display_refresh_rate(android_runtime: Variant, activity: Variant, refresh_rate: float) -> void:
 	if refresh_rate < 60.0 or android_runtime == null or activity == null:
 		return
 	var apply_request := Callable(self, "_apply_preferred_refresh_rate").bind(refresh_rate)
-	var runnable: Object = android_runtime.createRunnableFromGodotCallable(apply_request)
+	var runnable: Variant = android_runtime.createRunnableFromGodotCallable(apply_request)
 	if runnable == null:
 		return
 	activity.runOnUiThread(runnable)
@@ -123,16 +121,16 @@ func _request_display_refresh_rate(android_runtime: Object, activity: Object, re
 func _apply_preferred_refresh_rate(refresh_rate: float) -> void:
 	if not OS.has_feature("android") or refresh_rate < 60.0:
 		return
-	var android_runtime: Object = Engine.get_singleton("AndroidRuntime")
+	var android_runtime: Variant = Engine.get_singleton("AndroidRuntime")
 	if android_runtime == null:
 		return
-	var activity: Object = android_runtime.getActivity()
+	var activity: Variant = android_runtime.getActivity()
 	if activity == null:
 		return
-	var window: Object = activity.getWindow()
+	var window: Variant = activity.getWindow()
 	if window == null:
 		return
-	var attributes: Object = window.getAttributes()
+	var attributes: Variant = window.getAttributes()
 	if attributes == null:
 		return
 	attributes.preferredRefreshRate = refresh_rate
