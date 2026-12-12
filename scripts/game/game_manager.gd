@@ -608,9 +608,9 @@ func apply_game_snapshot(
 	_current_checkpoint_id = checkpoint_id
 	_current_checkpoint_position = checkpoint_position if checkpoint_id > 0 else world.get_camp_spawn_position(0) if _free_exploration_mode else world.get_level_spawn_position(_active_level_id)
 	_run_elapsed_seconds = maxf(elapsed_seconds, 0.0)
-	_victory_reached = victory_reached
+	_victory_reached = victory_reached and not _free_exploration_mode
 	_expedition_completed = victory_reached
-	_run_timer_started = not victory_reached
+	_run_timer_started = not _victory_reached
 	world.set_active_checkpoint(checkpoint_id)
 	world.set_gate_open(gate_is_open)
 	if not _dedicated_server:
@@ -663,7 +663,7 @@ func apply_game_snapshot(
 		player.velocity = Vector3.ZERO
 		player.global_position = _current_checkpoint_position + Vector3(side, 0.0, 0.0)
 		player.set_checkpoint(_current_checkpoint_position)
-	if victory_reached and not _free_exploration_mode:
+	if _victory_reached:
 		var completed_progress := GameProfile.complete_level(_run_elapsed_seconds, _collected_hearts.size(), _active_level_id)
 		var completed_best := float(completed_progress.get("best_time_seconds", _run_elapsed_seconds))
 		var completed_rank := "ORO" if _collected_hearts.size() >= 3 and _run_elapsed_seconds <= 180.0 else "PLATA" if _collected_hearts.size() >= 2 else "BRONCE"
@@ -1331,6 +1331,7 @@ func apply_victory(elapsed_seconds: float = -1.0, collected_count: int = -1) -> 
 	var final_time := _run_elapsed_seconds if elapsed_seconds < 0.0 else elapsed_seconds
 	var final_collectibles := _collected_hearts.size() if collected_count < 0 else collected_count
 	var best_time := final_time
+	var final_score_points := _score_points
 	if not _dedicated_server:
 		var progress: Dictionary = GameProfile.complete_level(final_time, final_collectibles, _active_level_id)
 		best_time = float(progress.get("best_time_seconds", final_time))
@@ -1346,7 +1347,7 @@ func apply_victory(elapsed_seconds: float = -1.0, collected_count: int = -1) -> 
 	# the result remains visible in the HUD while movement stays enabled.
 	_enter_open_world_mode(false)
 	if is_instance_valid(hud):
-		hud.show_victory(final_time, final_collectibles, world.HEART_POSITIONS.size(), best_time, rank, _score_points)
+		hud.show_victory(final_time, final_collectibles, world.HEART_POSITIONS.size(), best_time, rank, final_score_points)
 
 func _on_continue_exploring_requested() -> void:
 	_request_open_world_transition(false)
