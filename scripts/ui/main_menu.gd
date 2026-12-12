@@ -371,10 +371,10 @@ func _show_home() -> void:
 func _show_play_options() -> void:
 	_active_page = "play"
 	_clear_page()
-	_add_page_heading("AVENTURA", "Continúa donde lo dejaste o empieza de nuevo.")
+	_add_page_heading("AVENTURA", "Empieza en el campamento, explora el mundo y elige cuándo iniciar una expedición.")
 	if GameProfile.has_resumable_run():
 		_add_action_button(_page, "CONTINUAR AVENTURA", _emit_continue_solo, "primary", "ContinueAdventureButton")
-	_add_action_button(_page, "NUEVA PARTIDA", _emit_play_solo, "secondary", "NewGameButton")
+	_add_action_button(_page, "EMPEZAR EN EL CAMPAMENTO", _emit_play_solo, "secondary", "NewGameButton")
 	_add_action_button(_page, "VOLVER", _show_home, "quiet", "BackButton")
 	_add_status()
 
