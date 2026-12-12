@@ -522,12 +522,13 @@ func update_metrics(snapshot: Dictionary, player_count: int, hearts_collected: i
 	# through the label tooltip and the Inspector report.
 	_metrics_label.text = "%d/%d FPS · %.1f ms · P95 %.1f" % [fps, target_fps, average_ms, p95_ms]
 	_metrics_label.tooltip_text = (
-		"Rendimiento\nFPS reales: %d\nObjetivo del dispositivo: %d FPS\nCumplimiento: %.0f %%\n"
+		"Rendimiento\nFPS reales: %d\nObjetivo del dispositivo: %d FPS\nPantalla solicitada: %.0f Hz\nCumplimiento: %.0f %%\n"
 		+ "Media: %.2f ms\nP95: %.2f ms\nP99: %.2f ms\nPico: %.2f ms\nEscala 3D: %.2f\n"
 		+ "Objetos: %d\nDraw calls: %d\nPrimitivas: %d\nMemoria estática: %.1f MB"
 	) % [
 		fps,
 		target_fps,
+		float((snapshot.get("device_profile", {}) as Dictionary).get("preferred_display_hz", 0.0)),
 		target_achievement * 100.0,
 		average_ms,
 		p95_ms,
