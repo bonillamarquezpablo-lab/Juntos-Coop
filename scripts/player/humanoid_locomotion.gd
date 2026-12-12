@@ -46,6 +46,7 @@ var _skeleton_bone_names: Array[String] = []
 
 var _bound: bool = false
 var _phase: float = 0.0
+var _last_cycle_distance: float = 2.65
 var _idle_clock: float = 0.0
 var _gait_blend: float = 0.0
 var _run_weight: float = 0.0
@@ -122,6 +123,9 @@ func bind_rig(rig: Dictionary) -> bool:
 	if _bound:
 		_bound = _build_runtime_skeleton(rig.get("bones", []))
 	return _bound
+
+func get_step_cycle_distance() -> float:
+	return _last_cycle_distance
 
 func notify_landing(impact_speed: float = 0.0) -> void:
 	# A stronger initial compression and a critically damped recovery make
@@ -370,7 +374,8 @@ func update_motion(
 	# which caused visible skating during slow walks and acceleration.
 	# Step length/cadence follows actual speed; the run pose blend is kept
 	# separate so a low-intensity jog does not inherit a full-sprint stride.
-	var cycle_distance := lerpf(2.65, 3.60, run_weight)
+	_last_cycle_distance = lerpf(2.65, 3.60, run_weight)
+	var cycle_distance := _last_cycle_distance
 	var swing_fraction := lerpf(WALK_SWING_FRACTION, RUN_SWING_FRACTION, run_weight)
 	# Advance the feet using measured displacement from move_and_slide(), not
 	# an estimated speed. This is the key anti-skate correction: the gait phase
