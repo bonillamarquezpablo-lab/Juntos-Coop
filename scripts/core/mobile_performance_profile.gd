@@ -27,6 +27,7 @@ func get_device_profile() -> Dictionary:
 		"model": _device_model,
 		"target_fps": _target_fps,
 		"preferred_display_hz": _preferred_display_hz,
+		"actual_display_hz": float(DisplayServer.screen_get_refresh_rate()),
 		"refresh_request_applied": _refresh_request_applied
 	}
 
