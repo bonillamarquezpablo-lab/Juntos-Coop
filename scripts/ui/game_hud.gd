@@ -516,6 +516,9 @@ func update_metrics(snapshot: Dictionary, player_count: int, hearts_collected: i
 	var p95_ms := float(snapshot.get("frame_ms_p95", 0.0))
 	var p99_ms := float(snapshot.get("frame_ms_p99", 0.0))
 	var max_ms := float(snapshot.get("frame_ms_max", 0.0))
+	var engine_process_ms := float(snapshot.get("engine_process_ms", 0.0))
+	var physics_process_ms := float(snapshot.get("physics_process_ms", 0.0))
+	var actual_display_hz := float(device_profile.get("actual_display_hz", 0.0))
 	var draw_calls := int(snapshot.get("draw_calls", 0))
 	var memory_mb := float(snapshot.get("static_memory_mb", 0.0))
 	# Keep the persistent HUD informative without laying a long diagnostics
@@ -523,15 +526,18 @@ func update_metrics(snapshot: Dictionary, player_count: int, hearts_collected: i
 	# through the label tooltip and the Inspector report.
 	_metrics_label.text = "%d/%d FPS · %.1f ms · P95 %.1f" % [fps, target_fps, average_ms, p95_ms]
 	_metrics_label.tooltip_text = (
-		"Rendimiento\nFPS reales: %d\nObjetivo del dispositivo: %d FPS\nPantalla solicitada: %.0f Hz\nCumplimiento: %.0f %%\n"
-		+ "Media: %.2f ms\nP95: %.2f ms\nP99: %.2f ms\nPico: %.2f ms\nEscala 3D: %.2f\n"
+		"Rendimiento\nFPS reales: %d\nObjetivo del dispositivo: %d FPS\nPantalla actual: %.0f Hz · solicitada: %.0f Hz\nCumplimiento: %.0f %%\n"
+		+ "Fotograma: %.2f ms · Motor: %.2f ms · Física: %.2f ms\nP95: %.2f ms\nP99: %.2f ms\nPico: %.2f ms\nEscala 3D: %.2f\n"
 		+ "Objetos: %d\nDraw calls: %d\nPrimitivas: %d\nMemoria estática: %.1f MB"
 	) % [
 		fps,
 		target_fps,
+		actual_display_hz,
 		float(device_profile.get("preferred_display_hz", 0.0)),
 		target_achievement * 100.0,
 		average_ms,
+		engine_process_ms,
+		physics_process_ms,
 		p95_ms,
 		p99_ms,
 		max_ms,
