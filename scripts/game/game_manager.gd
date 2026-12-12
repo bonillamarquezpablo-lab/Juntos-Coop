@@ -421,6 +421,7 @@ func _start_solo_from_profile(resume_saved_run: bool) -> void:
 	world.reset_collectibles()
 	world.reset_item_pickups()
 	world.reset_score_pickups()
+	world.set_free_exploration_mode(open_world)
 	for collectible_id: Variant in _collected_hearts.keys():
 		world.set_heart_collected(int(collectible_id))
 	for pickup_id: Variant in _collected_pickups.keys():
@@ -464,6 +465,7 @@ func _start_host() -> void:
 	world.reset_collectibles()
 	world.reset_item_pickups()
 	world.reset_score_pickups()
+	world.set_free_exploration_mode(true)
 	_current_checkpoint_id = 1
 	_run_elapsed_seconds = 0.0
 	_elapsed_save_timer = 0.0
@@ -515,6 +517,7 @@ func _on_connected_to_server() -> void:
 	world.reset_collectibles()
 	world.reset_item_pickups()
 	world.reset_score_pickups()
+	world.set_free_exploration_mode(true)
 	world.set_gate_open(true)
 	ObjectiveTracker.begin_exploration(world.get_discovered_count(), world.get_discovery_total())
 	is_solo_mode = false
@@ -593,7 +596,7 @@ func apply_game_snapshot(
 		ObjectiveTracker.begin_level(not is_solo_mode, world.HEART_POSITIONS.size())
 		_apply_level_objective_text()
 	_current_checkpoint_id = checkpoint_id
-	_current_checkpoint_position = checkpoint_position if checkpoint_id > 0 else world.get_level_spawn_position(_active_level_id)
+	_current_checkpoint_position = checkpoint_position if checkpoint_id > 0 else world.get_camp_spawn_position(0) if _free_exploration_mode else world.get_level_spawn_position(_active_level_id)
 	_run_elapsed_seconds = maxf(elapsed_seconds, 0.0)
 	_victory_reached = victory_reached
 	_expedition_completed = victory_reached
@@ -622,10 +625,13 @@ func apply_game_snapshot(
 	for pickup_id: int in collected_score_pickups:
 		_collected_score_pickups[pickup_id] = true
 		world.set_score_pickup_collected(pickup_id)
+	world.set_free_exploration_mode(_free_exploration_mode)
 	var restored_discovery_ids: Array[String] = []
 	for discovery_id: String in discovered_locations:
 		restored_discovery_ids.append(discovery_id)
 	_restore_world_discoveries(restored_discovery_ids)
+	if _free_exploration_mode:
+		ObjectiveTracker.set_progress(&"discover_world", world.get_discovered_count())
 	if not _dedicated_server:
 		GameProfile.restore_score_state(_score_points, _score_pickup_ids_as_array(), _active_level_id)
 	InventoryService.restore(inventory_snapshot)
@@ -699,8 +705,11 @@ func apply_solo_recovery_state() -> void:
 @rpc("authority", "call_remote", "reliable")
 func apply_coop_rejoin_state() -> void:
 	is_solo_mode = false
-	ObjectiveTracker.begin_level(true, world.HEART_POSITIONS.size())
-	ObjectiveTracker.restore_progress(_collected_hearts.size(), _gate_open, _victory_reached)
+	if _free_exploration_mode:
+		ObjectiveTracker.begin_exploration(world.get_discovered_count(), world.get_discovery_total())
+	else:
+		ObjectiveTracker.begin_level(true, world.HEART_POSITIONS.size())
+		ObjectiveTracker.restore_progress(_collected_hearts.size(), _gate_open, _victory_reached)
 	if is_instance_valid(hud):
 		hud.set_objective(ObjectiveTracker.get_active_summary())
 		hud.set_network_status("Tu compañero ha vuelto. La aventura cooperativa continúa.")
@@ -1377,6 +1386,7 @@ func _enter_open_world_mode(return_to_camp: bool) -> void:
 	world.reset_collectibles()
 	world.reset_item_pickups()
 	world.reset_score_pickups()
+	world.set_free_exploration_mode(true)
 	for pickup_id: Variant in _collected_pickups.keys():
 		world.set_item_collected(int(pickup_id))
 	for pickup_id: Variant in _collected_score_pickups.keys():
@@ -1447,6 +1457,7 @@ func _restore_menu(message: String) -> void:
 	_pad_visual_state = [false, false]
 	InventoryService.clear()
 	ObjectiveTracker.reset()
+	world.set_free_exploration_mode(false)
 	world.set_active_checkpoint(_current_checkpoint_id)
 	world.set_gate_open(false)
 	world.reset_collectibles()
