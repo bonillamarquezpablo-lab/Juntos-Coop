@@ -118,7 +118,7 @@ El APK sigue siendo de desarrollo, no una publicación para Google Play. La CI n
 
 ## Rendimiento
 
-El renderizador Mobile, materiales compartidos y MultiMesh para vegetación se conservan. Se priorizan optimizaciones basadas en mediciones, sin bajar densidad, resolución o calidad visual por defecto. El objetivo sigue siendo 60 FPS en dispositivos compatibles; no se declara conseguido en todos los móviles sin mediciones reales.
+El renderizador Mobile, los materiales compartidos y MultiMesh para vegetación se conservan. El perfil de dispositivo fija un objetivo de 90 FPS para Xiaomi 12X y hasta 120 FPS para paneles compatibles como Galaxy S26 Ultra. La animación visible del rig se evalúa a frecuencia de presentación, mientras el Skeleton3D espejo se sincroniza a un máximo de 60 Hz. Las referencias de coleccionables y cristales se cachean al construir el mundo para evitar asignaciones y búsquedas por NodePath en el bucle de render. La resolución 3D puede adaptarse gradualmente entre 1.00 y 0.86 si se detectan caídas sostenidas; geometría, sombras, assets, densidad y HUD se conservan. El HUD de diagnóstico separa FPS reales/objetivo, frecuencia actual/solicitada, tiempo de fotograma, proceso y física. Estos FPS son objetivos, no resultados garantizados: hacen falta sesiones físicas en Xiaomi 12X y Galaxy S26 Ultra para validar temperatura, estabilidad y percentiles reales.
 
 ## Firma Android
 
