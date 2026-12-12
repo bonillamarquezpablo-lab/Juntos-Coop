@@ -1,5 +1,15 @@
 # Cambios
 
+## 0.8.37 — Expediciones sin callejones sin salida (Android build 56)
+- Al completar una expedición, el progreso, el tiempo, los recuerdos y la medalla se guardan y la partida pasa automáticamente al mundo abierto, sin congelar al personaje ni exigir cerrar una pantalla de resultado.
+- El resultado queda resumido en el HUD mientras los controles táctiles siguen activos y el jugador conserva la posición de llegada para continuar explorando.
+- Añade un botón táctil persistente «CAMPAMENTO» durante la exploración libre; al acercarse a una estación, el botón de interacción sustituye temporalmente ese acceso para evitar solapamientos.
+- Añade «REGRESAR AL CAMPAMENTO» al menú de pausa y la tecla M en teclado. Ambos regresos actualizan el punto de reaparición persistente.
+- Las expediciones continúan teniendo su propio guardado y medallas; el estado del mundo abierto se conserva por separado.
+- La recuperación de sesión cooperativa convierte también un resultado completado en exploración libre, sin dejar al jugador remoto bloqueado en la meta.
+- No modifica los modelos, las proporciones ni los rigs de los personajes; mantiene el mapa, las regiones, las mecánicas y el contenido existente.
+- Añade regresiones para la transición automática, los controles no modales, el botón de campamento y la prioridad de las interacciones con estaciones.
+
 ## 0.8.36 — Mundo abierto y ciclo de expediciones (Android build 55)
 - La aventura nueva comienza en el campamento central, en un modo de exploración libre separado de los estados y medallas de cada expedición.
 - El tablón del campamento pasa a ser el punto de entrada a las misiones: el jugador puede explorar, descubrir las cinco regiones y elegir cuándo iniciar cualquiera de las tres expediciones ya jugables.
