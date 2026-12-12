@@ -102,6 +102,14 @@ var _ground_texture: Texture2D
 var _path_texture: Texture2D
 var item_pickups: Dictionary = {}
 var score_pickups: Dictionary = {}
+# Cache animated child nodes once at construction time. Iterating Dictionary.keys()/values()
+# and resolving "Visual" by NodePath every rendered frame allocates temporary arrays
+# and performs repeated scene-tree lookups at 90/120 Hz.
+var _animated_item_visuals: Array[Node3D] = []
+var _animated_score_visuals: Array[Node3D] = []
+var _score_visual_phase_offsets: Array[float] = []
+var _animated_discovery_crystals: Array[MeshInstance3D] = []
+var _discovery_visual_phase_offsets: Array[float] = []
 var discovery_areas: Dictionary = {}
 var discovery_markers: Dictionary = {}
 var discovery_labels: Dictionary = {}
@@ -161,12 +169,9 @@ func _process(delta: float) -> void:
 	for heart in heart_nodes:
 		if is_instance_valid(heart) and heart.visible:
 			heart.rotate_y(delta * 1.8)
-	for pickup_value: Variant in item_pickups.values():
-		var pickup := pickup_value as Area3D
-		if is_instance_valid(pickup) and pickup.visible:
-			var visual := pickup.get_node_or_null("Visual") as Node3D
-			if is_instance_valid(visual):
-				visual.rotate_y(delta * 1.35)
+	for visual: Node3D in _animated_item_visuals:
+		if is_instance_valid(visual) and visual.is_visible_in_tree():
+			visual.rotate_y(delta * 1.35)
 	_pickup_animation_clock += delta
 	# The campfire is a shared visual effect. Animate one flame and one
 	# non-shadowing light instead of spawning particles or lights every frame.
@@ -180,20 +185,18 @@ func _process(delta: float) -> void:
 	if is_instance_valid(_coast_beacon_light):
 		_coast_beacon_light.light_energy = 0.74 + sin(_pickup_animation_clock * 1.15) * 0.08
 
-	for pickup_id: Variant in score_pickups.keys():
-		var score_pickup := score_pickups[pickup_id] as Area3D
-		if is_instance_valid(score_pickup) and score_pickup.visible:
-			var visual := score_pickup.get_node_or_null("Visual") as Node3D
-			if is_instance_valid(visual):
-				visual.rotate_y(delta * 1.8)
-				visual.position.y = 0.14 + sin(_pickup_animation_clock * 2.2 + float(pickup_id)) * 0.075
+	for index: int in range(_animated_score_visuals.size()):
+		var visual := _animated_score_visuals[index]
+		if is_instance_valid(visual) and visual.is_visible_in_tree():
+			visual.rotate_y(delta * 1.8)
+			visual.position.y = 0.14 + sin(_pickup_animation_clock * 2.2 + _score_visual_phase_offsets[index]) * 0.075
 
 	_discovery_animation_clock += delta
-	for discovery_value: Variant in discovery_crystals.values():
-		var crystal := discovery_value as MeshInstance3D
-		if is_instance_valid(crystal):
+	for index: int in range(_animated_discovery_crystals.size()):
+		var crystal := _animated_discovery_crystals[index]
+		if is_instance_valid(crystal) and crystal.is_visible_in_tree():
 			crystal.rotate_y(delta * 0.72)
-			crystal.position.y = 1.08 + sin(_discovery_animation_clock * 1.6 + float(crystal.get_instance_id() % 17)) * 0.10
+			crystal.position.y = 1.08 + sin(_discovery_animation_clock * 1.6 + _discovery_visual_phase_offsets[index]) * 0.10
 
 	# Refresh the 30-minute day cycle at 2 Hz. A half-second step is visually
 	# imperceptible at this cycle speed, while avoiding repeated procedural-sky
@@ -1772,6 +1775,7 @@ func _create_item_pickup(item_id: StringName, pickup_id: int, pickup_position: V
 	area.body_entered.connect(_on_item_pickup_body_entered.bind(item_id, pickup_id))
 	add_child(area)
 	item_pickups[pickup_id] = area
+	_animated_item_visuals.append(visual_root)
 
 func _on_item_pickup_body_entered(body: Node3D, item_id: StringName, pickup_id: int) -> void:
 	if is_instance_valid(body) and body.is_in_group("players"):
@@ -1840,6 +1844,8 @@ func _create_score_pickup(pickup_id: int, pickup_position: Vector3) -> void:
 	area.body_entered.connect(_on_score_pickup_body_entered.bind(pickup_id, SCORE_PICKUP_VALUE))
 	add_child(area)
 	score_pickups[pickup_id] = area
+	_animated_score_visuals.append(visual)
+	_score_visual_phase_offsets.append(float(pickup_id))
 
 func _on_score_pickup_body_entered(body: Node3D, pickup_id: int, score_value: int) -> void:
 	if is_instance_valid(body) and body.is_in_group("players"):
@@ -2550,6 +2556,8 @@ func _build_discovery_sites() -> void:
 		crystal.position.y = 1.08
 		marker.add_child(crystal)
 		discovery_crystals[discovery_id] = crystal
+		_animated_discovery_crystals.append(crystal)
+		_discovery_visual_phase_offsets.append(float(crystal.get_instance_id() % 17))
 
 		var hint := Label3D.new()
 		hint.name = "DiscoveryHint"

@@ -4,14 +4,14 @@ class_name AdaptiveRenderQuality
 # Mobile-friendly frame pacing: keep native resolution when the frame budget
 # is healthy, and only make small 3D-buffer adjustments after sustained load.
 # The 2D HUD and all scene assets remain at their original quality.
-const WINDOW_SECONDS: float = 0.55
-const MIN_SCALE: float = 0.90
+const WINDOW_SECONDS: float = 0.42
+const MIN_SCALE: float = 0.86
 const MAX_SCALE: float = 1.0
-const SCALE_STEP_DOWN: float = 0.02
-const SCALE_STEP_UP: float = 0.01
-const DOWNSCALE_BUDGET_RATIO: float = 1.08
-const RECOVER_BUDGET_RATIO: float = 0.86
-const SLOW_FRAME_BUDGET_RATIO: float = 1.16
+const SCALE_STEP_DOWN: float = 0.03
+const SCALE_STEP_UP: float = 0.015
+const DOWNSCALE_BUDGET_RATIO: float = 1.04
+const RECOVER_BUDGET_RATIO: float = 0.90
+const SLOW_FRAME_BUDGET_RATIO: float = 1.10
 
 var _viewport: Viewport
 var _active: bool = false
@@ -56,6 +56,9 @@ func set_active(active: bool) -> void:
 func get_render_scale() -> float:
 	return _render_scale
 
+func get_min_render_scale() -> float:
+	return MIN_SCALE
+
 func _process(delta: float) -> void:
 	if not _active or delta <= 0.0:
 		return
@@ -70,11 +73,11 @@ func _process(delta: float) -> void:
 
 	var average_frame_ms := _window_frame_ms_total / float(_window_frame_count)
 	var slow_frame_ratio := float(_window_slow_frames) / float(_window_frame_count)
-	if average_frame_ms >= frame_budget_ms * DOWNSCALE_BUDGET_RATIO and slow_frame_ratio >= 0.18:
+	if average_frame_ms >= frame_budget_ms * DOWNSCALE_BUDGET_RATIO and slow_frame_ratio >= 0.12:
 		# React sooner to sustained GPU pressure, but lower resolution in
 		# measured steps. Geometry, shadows, textures and HUD remain intact.
 		_set_render_scale(maxf(MIN_SCALE, _render_scale - SCALE_STEP_DOWN))
-	elif average_frame_ms <= frame_budget_ms * RECOVER_BUDGET_RATIO and slow_frame_ratio <= 0.05:
+	elif average_frame_ms <= frame_budget_ms * RECOVER_BUDGET_RATIO and slow_frame_ratio <= 0.03:
 		# Recover more slowly than we downscale to avoid visible oscillation.
 		_set_render_scale(minf(MAX_SCALE, _render_scale + SCALE_STEP_UP))
 	_reset_window()
