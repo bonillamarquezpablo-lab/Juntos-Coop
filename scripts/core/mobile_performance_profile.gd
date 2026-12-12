@@ -44,7 +44,13 @@ func _configure_device_profile() -> void:
 		_profile_name = "android-refresh-fallback"
 		return
 
-	var build_class: Variant = JavaClassWrapper.wrap("android.os.Build")
+	var java_wrapper: Variant = Engine.get_singleton("JavaClassWrapper") if Engine.has_singleton("JavaClassWrapper") else null
+	if java_wrapper == null:
+		_target_fps = mini(MAX_GAME_FPS, maxi(60, int(round(DisplayServer.screen_get_refresh_rate()))))
+		Engine.max_fps = _target_fps
+		_profile_name = "android-refresh-fallback"
+		return
+	var build_class: Variant = java_wrapper.wrap("android.os.Build")
 	_device_manufacturer = str(build_class.MANUFACTURER).to_lower()
 	_device_model = str(build_class.MODEL).to_lower()
 	var device_codename := str(build_class.DEVICE).to_lower()
@@ -65,7 +71,7 @@ func _configure_device_profile() -> void:
 		return
 
 	var display: Variant = activity.getWindowManager().getDefaultDisplay()
-	var maximum_supported_hz := _get_max_supported_refresh_rate(display)
+	var maximum_supported_hz := _get_max_supported_refresh_rate(display, java_wrapper)
 	if xiaomi_12x:
 		_target_fps = XIAOMI_12X_GAME_FPS
 		_profile_name = "xiaomi-12x-balanced-90"
@@ -78,12 +84,12 @@ func _configure_device_profile() -> void:
 	# The game cap and the display refresh preference are intentionally distinct.
 	_preferred_display_hz = minf(maximum_supported_hz, float(MAX_GAME_FPS))
 	if _preferred_display_hz < 60.0:
-		_preferred_display_hz = float(_target_fps)
+		_preferred_display_hz = 0.0
 
 	Engine.max_fps = _target_fps
 	_request_display_refresh_rate(android_runtime, activity, _preferred_display_hz)
 
-func _get_max_supported_refresh_rate(display: Variant) -> float:
+func _get_max_supported_refresh_rate(display: Variant, java_wrapper: Variant) -> float:
 	if display == null:
 		return 0.0
 	var best_rate := 0.0
@@ -95,16 +101,19 @@ func _get_max_supported_refresh_rate(display: Variant) -> float:
 			var refresh_rate := float(mode.getRefreshRate())
 			if refresh_rate > best_rate and refresh_rate <= float(MAX_GAME_FPS) + 0.5:
 				best_rate = refresh_rate
-	else:
-		# JNI may expose the Display.Mode[] as a Java array instead of a
-		# GDScript Array. java.lang.reflect.Array handles both API variants.
-		var java_array := JavaClassWrapper.wrap("java.lang.reflect.Array")
+	elif modes != null and java_wrapper != null:
+		# JNI exposes Display.Mode[] as a Java array instead of a GDScript Array.
+		var java_array: Variant = java_wrapper.wrap("java.lang.reflect.Array")
 		var mode_count := int(java_array.getLength(modes))
 		for mode_index in range(mode_count):
 			var mode: Variant = java_array.get(modes, mode_index)
 			var refresh_rate := float(mode.getRefreshRate())
 			if refresh_rate > best_rate and refresh_rate <= float(MAX_GAME_FPS) + 0.5:
 				best_rate = refresh_rate
+		var reflection_exception: Variant = java_wrapper.get_exception()
+		if reflection_exception != null:
+			push_warning("JUNTOS_REFRESH_MODES: no se pudo enumerar los modos de pantalla: %s" % str(reflection_exception))
+			java_wrapper.get_exception()
 	if best_rate <= 0.0:
 		best_rate = float(display.getRefreshRate())
 	return best_rate
@@ -121,8 +130,9 @@ func _request_display_refresh_rate(android_runtime: Variant, activity: Variant, 
 func _apply_preferred_refresh_rate(refresh_rate: float) -> void:
 	if not OS.has_feature("android") or refresh_rate < 60.0:
 		return
-	var android_runtime: Variant = Engine.get_singleton("AndroidRuntime")
-	if android_runtime == null:
+	var android_runtime: Variant = Engine.get_singleton("AndroidRuntime") if Engine.has_singleton("AndroidRuntime") else null
+	var java_wrapper: Variant = Engine.get_singleton("JavaClassWrapper") if Engine.has_singleton("JavaClassWrapper") else null
+	if android_runtime == null or java_wrapper == null:
 		return
 	var activity: Variant = android_runtime.getActivity()
 	if activity == null:
@@ -135,9 +145,9 @@ func _apply_preferred_refresh_rate(refresh_rate: float) -> void:
 		return
 	attributes.preferredRefreshRate = refresh_rate
 	window.setAttributes(attributes)
-	var java_exception: Object = JavaClassWrapper.get_exception()
+	var java_exception: Variant = java_wrapper.get_exception()
 	if java_exception == null:
 		_refresh_request_applied = true
 	else:
 		push_warning("JUNTOS_REFRESH_REQUEST: Android no aceptó la preferencia de %.1f Hz: %s" % [refresh_rate, str(java_exception)])
-		JavaClassWrapper.get_exception()
+		java_wrapper.get_exception()
