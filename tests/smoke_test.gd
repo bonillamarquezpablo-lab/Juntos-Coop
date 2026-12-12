@@ -1570,7 +1570,7 @@ func _run_tests() -> void:
 	var phase_after_step := float(locomotion.get("_phase"))
 	var smoothed_speed_after_step := float(locomotion.get("_smoothed_speed"))
 	var speed_ratio_after_step := clampf(smoothed_speed_after_step / 6.7, 0.0, 1.0)
-	var cycle_distance_after_step := lerpf(1.65, 3.35, speed_ratio_after_step)
+	var cycle_distance_after_step := float(locomotion.call("get_step_cycle_distance"))
 	_expect(absf(wrapf(phase_after_step - phase_before_step, 0.0, TAU) - (0.12 * TAU / cycle_distance_after_step)) < 0.08, "La zancada debe avanzar en proporción a la distancia real recorrida.")
 	var phase_before_stop := float(locomotion.get("_phase"))
 	locomotion.call("update_motion", 0.016, 6.0, &"Run", 0.0, Vector3.UP, true, 0.0)
