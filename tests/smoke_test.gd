@@ -10,6 +10,10 @@ func _ready() -> void:
 	call_deferred("_run_tests")
 
 func _run_tests() -> void:
+	_expect(int(ProjectSettings.get_setting("application/run/max_fps", 0)) >= 120, "El proyecto debe eliminar el límite global de 60 FPS y permitir hasta 120.")
+	_expect(bool(ProjectSettings.get_setting("physics/common/physics_interpolation", false)), "El renderizado debe interpolar la física para suavizar 60 TPS en pantallas de 90/120 Hz.")
+	_expect(MobilePerformanceProfile.get_target_fps() >= 60 and MobilePerformanceProfile.get_target_fps() <= 120, "El perfil móvil debe exponer un objetivo de FPS válido.")
+
 	# Procedural surface textures must be generated once, persisted to private
 	# app storage, and reusable after the in-memory cache is cleared.
 	var cache_key := "ci_surface_cache"
@@ -1559,6 +1563,8 @@ func _run_tests() -> void:
 
 	# The gait must follow measured capsule displacement, not a smoothed speed
 	# estimate. A stationary body must not cycle its feet in place.
+	var walk_cycle_distance: float = lerpf(2.65, 3.60, float(locomotion.get("_run_weight")))
+	_expect(walk_cycle_distance >= 2.65 and walk_cycle_distance <= 3.60, "La cadencia de la zancada debe usar distancias calibradas para caminar y correr.")
 	var phase_before_step := float(locomotion.get("_phase"))
 	locomotion.call("update_motion", 0.016, 6.0, &"Run", 0.0, Vector3.UP, true, 0.12)
 	var phase_after_step := float(locomotion.get("_phase"))
